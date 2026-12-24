@@ -262,20 +262,18 @@ struct EntryView: View {
     }
 }
 
-/// The 5-bar logo: same bars and colors as `BARRAS` in scripts/iconos_pwa.py (viewBox 64, rounded, bottoms at y = 54).
+/// The brand mark: the generated launch monito (`LaunchLogo`, scripts/iconos_pwa.py) on the brand tile, so its dark halo
+/// blends in on both themes. Same as the app icon, not a hand-drawn copy.
 private struct Logo: View {
-    private static let bars: [(x: CGFloat, h: CGFloat, rgb: UInt32)] = [
-        (6, 16, 0x3987e5), (17, 24, 0x199e70), (28, 32, 0x9085e9), (39, 39, 0xe5632f), (50, 46, 0xc0417f),
-    ]
     var body: some View {
-        Canvas { ctx, size in
-            let k = size.width / 64
-            for bar in Self.bars {
-                let rect = CGRect(x: bar.x * k, y: (54 - bar.h) * k, width: 8 * k, height: bar.h * k)
-                let color = Color(red: Double(bar.rgb >> 16 & 0xff) / 255, green: Double(bar.rgb >> 8 & 0xff) / 255,
-                                  blue: Double(bar.rgb & 0xff) / 255)
-                ctx.fill(Path(roundedRect: rect, cornerRadius: 4 * k), with: .color(color))
+        GeometryReader { geo in
+            ZStack {
+                Color(red: 0x11 / 255, green: 0x1a / 255, blue: 0x24 / 255)
+                Image("LaunchLogo").resizable().scaledToFit().scaleEffect(1.3)
             }
+            .frame(width: geo.size.width, height: geo.size.height)
+            .clipShape(RoundedRectangle(cornerRadius: geo.size.width * 0.22, style: .continuous))
         }
+        .accessibilityHidden(true)
     }
 }

@@ -1,6 +1,12 @@
 package com.ahilallevas.app
 
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -31,9 +37,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -263,15 +266,13 @@ private fun Campo(valor: String, alCambiar: (String) -> Unit, etiqueta: String, 
     )
 }
 
-/** The 5-bar logo: same bars and colors as `BARRAS` in scripts/iconos_pwa.py (viewBox 64, rounded, bottoms at y = 54). */
+/**
+ * The brand mark: the generated splash monito (`ic_splash`, scripts/iconos_pwa.py) on the brand tile, so its dark halo
+ * blends in on both themes. Same as the app icon, not a hand-drawn copy.
+ */
 @Composable
 private fun Logo(modifier: Modifier) {
-    val bars = listOf(Triple(6f, 16f, 0xFF3987E5), Triple(17f, 24f, 0xFF199E70), Triple(28f, 32f, 0xFF9085E9),
-        Triple(39f, 39f, 0xFFE5632F), Triple(50f, 46f, 0xFFC0417F))
-    Canvas(modifier) {
-        val k = size.width / 64f
-        for ((x, h, argb) in bars) {
-            drawRoundRect(Color(argb), Offset(x * k, (54f - h) * k), Size(8f * k, h * k), CornerRadius(4f * k))
-        }
+    Box(modifier.clip(RoundedCornerShape(22.dp)).background(colorResource(R.color.marca_fondo)), contentAlignment = Alignment.Center) {
+        Image(painterResource(R.drawable.ic_splash), contentDescription = null, modifier = Modifier.fillMaxSize().scale(1.3f))
     }
 }

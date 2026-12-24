@@ -19,4 +19,16 @@ class PullRefreshTest {
         assertEquals("https://ahilallevas.com/hoy", PullRefresh.reloadTarget("about:blank", "https://ahilallevas.com/hoy", base))
         assertEquals(base, PullRefresh.reloadTarget(null, null, base))
     }
+
+    @Test fun reloadsAtOnceUnlessTheWebAcceptedTheRefresh() {
+        assertFalse(PullRefresh.recargarYa("\"espera\""))
+        assertTrue(PullRefresh.recargarYa("\"falta\""))
+        assertTrue(PullRefresh.recargarYa("null"))
+        assertTrue(PullRefresh.recargarYa(null))
+    }
+
+    @Test fun onlyATrueAnswerSkipsTheReload() {
+        assertFalse(PullRefresh.recargarTras(true))
+        assertTrue(PullRefresh.recargarTras(false))
+    }
 }

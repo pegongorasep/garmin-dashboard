@@ -34,7 +34,9 @@ import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.viewinterop.AndroidView
@@ -70,6 +72,14 @@ class MainActivity : ComponentActivity() {
 
     @Volatile private var urlActual: String? = null
 
+    private val principal = android.os.Handler(android.os.Looper.getMainLooper())
+    /** The web shell painted its first screen (the system splash waits for it, up to [ArranqueWeb.LIMITE_MS]). */
+    private var webPintada by mutableStateOf(false)
+    private var arranqueAgotado by mutableStateOf(false)
+    private var sondeo = 0
+    /** Waiting for `AhiDatos.actualizar()`: gets the result (true = refreshed). Null when no pull is running. */
+    private var refrescoPendiente: ((Boolean) -> Unit)? = null
+
     private val elegirArchivo =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
             val cb = selector ?: return@registerForActivityResult
@@ -93,7 +103,10 @@ class MainActivity : ComponentActivity() {
 
     @SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
     override fun onCreate(savedInstanceState: Bundle?) {
-        installSplashScreen()
+        installSplashScreen().setKeepOnScreenCondition {
+            ArranqueWeb.mantener(pantalla.value != null, pantalla.value == Pantalla.WEB, webPintada, arranqueAgotado)
+        }
+        principal.postDelayed({ arranqueAgotado = true }, ArranqueWeb.LIMITE_MS)
         super.onCreate(savedInstanceState)
         // Android 15+ dibuja bajo las barras: fondo de la marca detrás y barras con íconos claros.
         TemaApp.cargar(this)
@@ -225,10 +238,23 @@ class MainActivity : ComponentActivity() {
         capa.setProgressBackgroundColorSchemeColor(Paleta.superficie.toArgb())
         capa.setOnChildScrollUpCallback { _, _ -> !PullRefresh.canPull(w.scrollY, w.canScrollVertically(-1)) }
         capa.setOnRefreshListener {
-            val destino = PullRefresh.reloadTarget(w.url, urlActual, BuildConfig.BASE_URL)
-            if (w.url.isNullOrBlank() || w.url == "about:blank") w.loadUrl(destino ?: BuildConfig.BASE_URL) else w.reload()
+            val recargar = {
+                val destino = PullRefresh.reloadTarget(w.url, urlActual, BuildConfig.BASE_URL)
+                if (w.url.isNullOrBlank() || w.url == "about:blank") w.loadUrl(destino ?: BuildConfig.BASE_URL) else w.reload()
+            }
+            // The web refreshes its data in place; no answer (or none in time, or false) falls back to the full reload.
+            val fin = object : (Boolean) -> Unit {
+                override fun invoke(ok: Boolean) {
+                    if (refrescoPendiente !== this) return
+                    refrescoPendiente = null
+                    if (PullRefresh.recargarTras(ok)) recargar() else capa.isRefreshing = false
+                }
+            }
+            refrescoPendiente = fin
+            w.evaluateJavascript(PullRefresh.SCRIPT) { r -> if (PullRefresh.recargarYa(r)) fin(false) }
+            principal.postDelayed({ fin(false) }, PullRefresh.TIMEOUT_MS)
         }
-        alTerminarCarga = { capa.isRefreshing = false }
+        alTerminarCarga = { refrescoPendiente = null; capa.isRefreshing = false }
         return capa
     }
 
@@ -238,6 +264,7 @@ class MainActivity : ComponentActivity() {
     private fun crearWebView(ctx: Context, estado: Bundle?): WebView {
         val base = BuildConfig.BASE_URL
         val w = WebView(ctx)
+        w.setBackgroundColor(Paleta.fondo.toArgb())   // the theme's page colour from the first frame, never the default white
         // Explicit MATCH_PARENT: with the default WRAP_CONTENT params, CSS vh/dvh resolve to 0.
         w.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         webView = w
@@ -253,7 +280,9 @@ class MainActivity : ComponentActivity() {
             setAcceptThirdPartyCookies(w, false)
         }
         w.addJavascriptInterface(
-            PuenteJs(applicationContext, { urlActual }, base) { cerrarSesionLocal() },
+            PuenteJs(applicationContext, { urlActual }, base, { cerrarSesionLocal() },
+                { ok -> refrescoPendiente?.invoke(ok) },
+                { pasos -> pasos.forEach { p -> principal.postDelayed({ w.performHapticFeedback(p.constante) }, p.retrasoMs) } }),
             "AhiApp",
         )
 
@@ -264,6 +293,7 @@ class MainActivity : ComponentActivity() {
 
             override fun onPageFinished(view: WebView, url: String?) {
                 alTerminarCarga?.invoke()
+                sondearPintado(view)
             }
 
             override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
@@ -307,6 +337,21 @@ class MainActivity : ComponentActivity() {
         destinoAviso = null
         if (estado != null) w.restoreState(estado) else w.loadUrl(aviso ?: base)
         return w
+    }
+
+    /** After the page finished loading, asks it every [ArranqueWeb.SONDEO_MS] whether it painted; the splash waits for that. */
+    private fun sondearPintado(view: WebView) {
+        if (webPintada || arranqueAgotado) return
+        val mio = ++sondeo
+        val paso = object : Runnable {
+            override fun run() {
+                if (mio != sondeo || webPintada || arranqueAgotado || webView !== view) return
+                view.evaluateJavascript(ArranqueWeb.SONDA) { r ->
+                    if (ArranqueWeb.pintada(r)) webPintada = true else principal.postDelayed(this, ArranqueWeb.SONDEO_MS)
+                }
+            }
+        }
+        paso.run()
     }
 
     /** Hilo principal. Si la web mandó a /entrar estando en la app, la sesión venció. */

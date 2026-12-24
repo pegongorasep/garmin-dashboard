@@ -157,7 +157,25 @@ final class WebViewController: UIViewController {
     private var openedPendingOuting = false
     private var lastURL: URL?
 
+    /// Pull to refresh: the web re-fetches its data in place (`AhiDatos.actualizar()`); a missing function, a `false` or no
+    /// answer in `PullRefresh.timeout` seconds falls back to the full reload.
     @objc private func reloadPage() {
+        refreshToken += 1
+        let token = refreshToken
+        let finish: (Any?) -> Void = { [weak self] result in
+            guard let self, self.refreshToken == token else { return }
+            self.refreshToken += 1   // answered: the timeout below must not fire
+            if PullRefresh.needsReload(after: result) { self.reloadFully() } else { self.endRefreshing() }
+        }
+        webView.callAsyncJavaScript(PullRefresh.script, arguments: [:], in: nil, in: .page) { outcome in
+            if case .success(let value) = outcome { finish(value) } else { finish(nil) }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + PullRefresh.timeout) { finish(nil) }
+    }
+
+    private var refreshToken = 0
+
+    private func reloadFully() {
         if webView.url != nil, webView.url?.absoluteString != "about:blank" {
             webView.reload()
         } else if let target = PullRefresh.reloadTarget(current: nil, last: lastURL, base: base) {
@@ -320,6 +338,8 @@ final class BridgeHandler: NSObject, WKScriptMessageHandler {
         case .share(let text, let url):
             guard let content = BridgeCall.shareContent(text: text, url: url) else { return }
             presenter()?.present(UIActivityViewController(activityItems: [content], applicationActivities: nil), animated: true)
+        case .haptic(let kind):
+            Task { @MainActor in Haptics.play(kind) }
         case .connectWatch:
             Task { @MainActor in
                 guard let host = self.presenter() else { return }
@@ -334,6 +354,22 @@ final class BridgeHandler: NSObject, WKScriptMessageHandler {
             Task { @MainActor in AppSettings.shared.setLanguage(code) }
         case .theme(let theme):
             Task { @MainActor in AppSettings.shared.setTheme(theme) }
+        }
+    }
+}
+
+/// Plays the pulses of `AhiApp.vibra` with UIKit's feedback generators (the system's haptics setting applies by itself).
+@MainActor
+enum Haptics {
+    static func play(_ kind: HapticKind) {
+        for step in kind.pulses {
+            DispatchQueue.main.asyncAfter(deadline: .now() + step.delay) {
+                switch step.pulse {
+                case .lightImpact: UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                case .mediumImpact: UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                case .success: UINotificationFeedbackGenerator().notificationOccurred(.success)
+                }
+            }
         }
     }
 }

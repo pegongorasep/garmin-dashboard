@@ -14,6 +14,10 @@ class PuenteJs(
     private val base: String,
     /** Se llama en el hilo principal (el puente corre en el hilo JavaBridge). */
     private val alSesionCerrada: () -> Unit = {},
+    /** Called on the main thread with the answer of `AhiDatos.actualizar()` (pull to refresh). */
+    private val alRefrescoListo: (Boolean) -> Unit = {},
+    /** Plays haptic pulses on the main thread (needs a view); null in tests. */
+    private val alVibrar: (List<Haptica.Paso>) -> Unit = {},
 ) {
     private val principal = Handler(Looper.getMainLooper())
 
@@ -68,5 +72,19 @@ class PuenteJs(
     fun tema(tema: String?) {
         if (!confiable()) return
         principal.post { TemaApp.aplicar(contexto, tema) }
+    }
+
+    /** Pull to refresh: the web answers `AhiDatos.actualizar()` here (`true` = data refreshed, no reload needed). */
+    @JavascriptInterface
+    fun refrescoListo(ok: Boolean) {
+        if (confiable()) principal.post { alRefrescoListo(ok) }
+    }
+
+    /** A short haptic: "toque" | "listo" | "festejo"; anything else is ignored (docs/CONTRATO_APP.md §2). */
+    @JavascriptInterface
+    fun vibra(tipo: String?) {
+        if (!confiable()) return
+        val pasos = Haptica.pasos(tipo, android.os.Build.VERSION.SDK_INT)
+        if (pasos.isNotEmpty()) principal.post { alVibrar(pasos) }
     }
 }

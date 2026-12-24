@@ -51,7 +51,7 @@ public struct Palette: Equatable {
 
     public static let dark = Palette(background: RGB(0x111A24), surface: RGB(0x1A2532), ink: RGB(0xE9EEF4), ink2: RGB(0xC0CBD8),
                                      accent: RGB(0x52CFC2), onAccent: RGB(0x111A24), error: RGB(0xFF8A80), trailOutline: RGB(0x0B1219))
-    public static let light = Palette(background: RGB(0xEEF3F7), surface: RGB(0xFFFFFF), ink: RGB(0x1D2A3A), ink2: RGB(0x44546A),
+    public static let light = Palette(background: RGB(0xF5F0E6), surface: RGB(0xFFFDF9), ink: RGB(0x23262B), ink2: RGB(0x54504A),
                                       accent: RGB(0x177E75), onAccent: RGB(0xFFFFFF), error: RGB(0xB42318), trailOutline: RGB(0xFFFFFF))
 
     public static func of(isLight: Bool) -> Palette { isLight ? light : dark }

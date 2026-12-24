@@ -8,9 +8,10 @@ public enum BridgeCall: Equatable {
     case theme(String?)                // AhiApp.tema("light"|"dark")
     case share(text: String?, url: String?)   // AhiApp.compartir(texto, url)
     case connectWatch                  // AhiApp.conectarReloj()
+    case haptic(HapticKind)            // AhiApp.vibra("toque"|"listo"|"festejo"); other kinds are ignored
 
     /// The function names, as the web calls them. Adding one means writing it in the contract and in Android too.
-    public static let functionNames = ["salir", "sesionCerrada", "idioma", "tema", "compartir", "conectarReloj"]
+    public static let functionNames = ["salir", "sesionCerrada", "idioma", "tema", "compartir", "conectarReloj", "vibra"]
 
     /// Parses the message the user script posts: `{fn: String, args: [Any]}`. Unknown functions are ignored (nil).
     public static func parse(_ body: Any) -> BridgeCall? {
@@ -24,6 +25,7 @@ public enum BridgeCall: Equatable {
         case "tema": return .theme(str(0))
         case "compartir": return .share(text: str(0), url: str(1))
         case "conectarReloj": return .connectWatch
+        case "vibra": return HapticKind(name: str(0)).map { .haptic($0) }
         default: return nil
         }
     }

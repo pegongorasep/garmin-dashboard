@@ -72,10 +72,10 @@ private fun Color.toArgbInt(): Int = toArgb()
 /** The one palette of every native screen. Values are diseno/tokens.json (oscuro / claro); read inside composition to follow the theme. */
 object Paleta {
     private val claro get() = TemaApp.claro
-    val fondo get() = if (claro) Color(0xFFEEF3F7) else Color(0xFF111A24)          // page
-    val superficie get() = if (claro) Color(0xFFFFFFFF) else Color(0xFF1A2532)     // surface
-    val tinta get() = if (claro) Color(0xFF1D2A3A) else Color(0xFFE9EEF4)          // ink
-    val tinta2 get() = if (claro) Color(0xFF44546A) else Color(0xFFC0CBD8)         // ink-2
+    val fondo get() = if (claro) Color(0xFFF5F0E6) else Color(0xFF111A24)          // page
+    val superficie get() = if (claro) Color(0xFFFFFDF9) else Color(0xFF1A2532)     // surface
+    val tinta get() = if (claro) Color(0xFF23262B) else Color(0xFFE9EEF4)          // ink
+    val tinta2 get() = if (claro) Color(0xFF54504A) else Color(0xFFC0CBD8)         // ink-2
     val acento get() = if (claro) Color(0xFF177E75) else Color(0xFF52CFC2)         // accent
     val sobreAcento get() = if (claro) Color(0xFFFFFFFF) else Color(0xFF111A24)    // on-accent
     val error get() = if (claro) Color(0xFFB42318) else Color(0xFFFF8A80)          // bad-texto
