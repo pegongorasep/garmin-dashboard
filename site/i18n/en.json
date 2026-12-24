@@ -482,6 +482,8 @@
 "sitio.hace_h": "{n} h ago",
 "sitio.hace_min": "{n} min ago",
 "sitio.hace_momento": "just now",
+"sitio.hecha_sub": "{dist} in {min} min",
+"sitio.hecha_sub_min": "{min} min",
 "sitio.hoy.aria": "Session version",
 "sitio.hoy.elegiste": "You chose {e}; I suggested {r}. Listen to your body.",
 "sitio.hoy.hola": "Hi {nombre}, let's go",

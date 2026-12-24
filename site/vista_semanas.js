@@ -273,7 +273,15 @@ function filaCorrida(estado, titulo, c, extra = {}) {
       c.ritmo_ref_s ? h("p", {}, T("sitio.ritmo_fc", { fc: (datos.progreso || {}).fc_ref, r: mmss(U.pace(c.ritmo_ref_s)) })) : null)].filter(Boolean) });
 }
 
-const filaHecha = (e) => filaCorrida(estadoSesion(e), `${e.name} · ${e.fecha ? fechaCorta(e.fecha) : ""}`, e.corrida);
+/** The closed row of a done session says which activity filled it («5 km en 31 min»), so the list agrees with «¡Sesión cumplida!». */
+function resumenHecha(c) {
+  if (!c || c.minutos == null) return null;
+  const dist = c.km != null ? Tm("sitio.km_n", { n: fmt(U.dist(c.km)) }) : "";
+  return T(dist ? "sitio.hecha_sub" : "sitio.hecha_sub_min", { dist, min: fmt(c.minutos, 0) });
+}
+
+const filaHecha = (e) => filaCorrida(estadoSesion(e), `${e.name} · ${e.fecha ? fechaCorta(e.fecha) : ""}`, e.corrida,
+  { sub: resumenHecha(e.corrida) });
 
 function filaExtra(x) {
   const texto = T(x.carrera ? "sitio.dia.carrera" : "sitio.extra");
