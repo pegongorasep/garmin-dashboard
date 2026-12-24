@@ -262,18 +262,10 @@ struct EntryView: View {
     }
 }
 
-/// The brand mark: the generated launch monito (`LaunchLogo`, scripts/iconos_pwa.py) on the brand tile, so its dark halo
-/// blends in on both themes. Same as the app icon, not a hand-drawn copy.
+/// The brand mark: the loose monito (`BrandMark`, scripts/iconos_pwa.py) straight on the page colour; its navy outline reads
+/// on the light and the dark page alike. Same figure as the web's header, not a hand-drawn copy.
 private struct Logo: View {
     var body: some View {
-        GeometryReader { geo in
-            ZStack {
-                Color(red: 0x11 / 255, green: 0x1a / 255, blue: 0x24 / 255)
-                Image("LaunchLogo").resizable().scaledToFit().scaleEffect(1.3)
-            }
-            .frame(width: geo.size.width, height: geo.size.height)
-            .clipShape(RoundedRectangle(cornerRadius: geo.size.width * 0.22, style: .continuous))
-        }
-        .accessibilityHidden(true)
+        Image("BrandMark").resizable().scaledToFit().accessibilityHidden(true)
     }
 }

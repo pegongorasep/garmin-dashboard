@@ -33,3 +33,16 @@ def test_ios_icon_is_current(files):
         expected = data if isinstance(data, bytes) else data.encode()
         assert (iconos_pwa.IOS_ICONSET / name).read_bytes() == expected, f"{name} is stale: run scripts/iconos_pwa.py --variant ios"
         assert Path(iconos_pwa.IOS_ICONSET / name).exists()
+
+
+def test_launch_files_are_current_and_follow_the_system_appearance():
+    launch = iconos_pwa.ios_launch_files()
+    for name, data in launch.items():
+        expected = data if isinstance(data, bytes) else data.encode()
+        assert (iconos_pwa.IOS_ASSETS / name).read_bytes() == expected, f"{name} is stale: run scripts/iconos_pwa.py --variant ios"
+    colors = json.loads(launch["LaunchBackground.colorset/Contents.json"])["colors"]
+    plain, = [c for c in colors if "appearances" not in c]
+    dark, = [c for c in colors if "appearances" in c]
+    assert plain["color"]["components"]["red"] == "0.961"      # Arena page #f5f0e6 in light
+    assert dark["color"]["components"]["red"] == "0.067"       # #111a24 in dark
+    assert _ihdr(launch["BrandMark.imageset/BrandMark.png"])[:2] == (288, 288)

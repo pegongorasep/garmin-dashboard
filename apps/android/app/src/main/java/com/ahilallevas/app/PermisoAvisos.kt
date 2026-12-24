@@ -40,7 +40,7 @@ fun PermisoAvisos(alPermitir: () -> Unit, alAhoraNo: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Image(painterResource(R.drawable.ic_splash), contentDescription = null, modifier = Modifier.size(96.dp))
+        Image(painterResource(R.drawable.ic_marca), contentDescription = null, modifier = Modifier.size(96.dp))
         Spacer(Modifier.height(16.dp))
         Text(
             stringResource(R.string.push_permiso_titulo),

@@ -35,3 +35,14 @@ def test_play_graphics_sizes_and_opacity():
 def test_play_graphics_are_current():
     for name, data in iconos_pwa.play_files().items():
         assert (iconos_pwa.PLAY_DIR / name).read_bytes() == data, f"{name} is stale: run scripts/iconos_pwa.py --variant play"
+
+
+def test_android_splash_follows_the_system_theme():
+    import re
+    res = iconos_pwa.ANDROID_RES
+    light = re.search(r'pagina_arranque">(#\w+)<', (res / "values/colors.xml").read_text()).group(1)
+    dark = re.search(r'pagina_arranque">(#\w+)<', (res / "values-night/colors.xml").read_text()).group(1)
+    assert (light, dark) == ("#f5f0e6", "#111a24")
+    themes = (res / "values/themes.xml").read_text()
+    assert "windowSplashScreenBackground\">@color/pagina_arranque" in themes
+    assert "drawable/ic_marca.xml" in iconos_pwa.android_files()
