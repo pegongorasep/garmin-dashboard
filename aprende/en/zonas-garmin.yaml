@@ -26,7 +26,7 @@ secciones:
       - "Enter your zones and your max heart rate, and tap “Save”."
   - titulo: "What the app does next"
     parrafos:
-      - "Sync your watch. The app downloads your Garmin data on its own every day; if you see the “Sync” button, you can bring it forward. It uses your running zones first and, if there are none, the general ones. Check in “My zones” that they arrived. If they didn't, change them from the Garmin app."
+      - "Sync your watch. The app downloads your Garmin data on its own every day; if you see the “Get my watch data” button, you can bring it forward. It uses your running zones first and, if there are none, the general ones. Check in “My zones” that they arrived. If they didn't, change them from the Garmin app."
 en_tu_plan: "With Garmin zones, your sessions show the heart rate and “My zones” becomes read-only. If they look like factory zones, your Plan may suggest setting them up, even if you used “%HRR” without changing the percentages. If you've already checked them, close the notice with “Got it”."
 mito:
   dice: "the zones that come on the watch are already mine."

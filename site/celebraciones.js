@@ -304,7 +304,7 @@ const CELEBRA = (() => {
     const brillos = vistas.map(() => el("circle", { r: 34, fill: "var(--viaje-dorado)", opacity: 0 }, svg));
     const cosas = vistas.map((id) => suelta(svg, id));
     const rotulos = vistas.map((_, i) => {
-      const lineas = partir((datos.nombres || [])[i], 36), t = texto(svg, "", { x: CX, y: lineas.length > 1 ? 108 : 116, "font-size": 11, opacity: 0 });
+      const lineas = partir((datos.nombres || [])[i], 36), t = texto(svg, "", { x: CX, y: lineas.length > 1 ? 108 : 116, "font-size": 12, opacity: 0 });
       if (lineas.length > 1) lineas.forEach((l, j) => { const r = el("tspan", { x: CX, dy: j ? 13 : 0 }, t); r.textContent = l; });
       else t.textContent = lineas[0] || "";
       return t;

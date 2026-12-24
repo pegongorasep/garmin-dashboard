@@ -400,8 +400,11 @@ const DS = (() => {
   // ---------- estado ----------
 
   /** Insignia redonda de estado. Recibe la clase ("ok"|"warn"|"bad"|"nd"), el símbolo y, si va sola, su etiqueta accesible. */
-  const insignia = (clase, simbolo, etiqueta) =>
-    h("span", { class: `badge ${clase}`, role: etiqueta ? "img" : null, "aria-label": etiqueta || null }, simbolo);
+  // a «✕» badge is read as «problem» by screen readers (the glyph alone is read as a multiplication sign)
+  const insignia = (clase, simbolo, etiqueta) => {
+    const dicha = etiqueta || (simbolo === "✕" ? T("sitio.ds.problema") : null);
+    return h("span", { class: `badge ${clase}`, role: dicha ? "img" : null, "aria-label": dicha }, simbolo);
+  };
 
   /** Línea de estado: insignia + texto. Recibe la clase, el símbolo, el texto y, si hace falta, la etiqueta accesible de la insignia. */
   const estado = (clase, simbolo, texto, etiqueta) => h("p", { class: "estado" }, insignia(clase, simbolo, etiqueta), texto);

@@ -5,6 +5,8 @@
   const { ico, insignia, estado, chip } = DS;
 
   const ZONA_VAR = { Z1: "var(--z1)", Z2: "var(--z2)", Z3: "var(--z3)", Z4: "var(--z4)", Z5: "var(--z5)" };
+  // legible on each fill
+  const ZONA_TEXTO = { Z1: "var(--on-z1)", Z2: "var(--on-z2)", Z3: "var(--on-z3)", Z4: "var(--on-z4)", Z5: "var(--on-z5)" };
 
   /** Anillo de avance del plan. Recibe { pct (0–100), titulo, texto, etiqueta (aria-label del anillo) }. */
   const anilloPlan = ({ pct = 0, titulo, texto, etiqueta } = {}) => {
@@ -99,7 +101,8 @@
     for (const k of zones) {
       if (dist.minutos[k] <= 0) continue;   // un tramo vacío no se pinta: así el primero y el último con datos llevan las esquinas redondas
       const seg = h("div", {
-        style: `flex:${dist.minutos[k]} 1 0;background:${ZONA_VAR[k]}`, tabindex: "0",
+        style: `flex:${dist.minutos[k]} 1 0;background:${ZONA_VAR[k]};color:${ZONA_TEXTO[k]}`,
+        tabindex: "0",
         "aria-label": T("sitio.zb.seg", { k, m: fmt(dist.minutos[k]), p: fmt(pct(k), 0) }),
       });
       if (etiquetas) {

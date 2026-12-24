@@ -30,7 +30,7 @@ secciones:
       - "Escribe tus zonas y tu pulso máximo, y toca «Guardar»."
   - titulo: "Qué hace la app después"
     parrafos:
-      - "Sincroniza tu reloj. La app baja tus datos de Garmin sola cada día; si ves el botón «Sincronizar», puedes adelantarlo. Primero usa las zonas de carrera y, si no hay, las generales. Revisa en «Mis zonas» que hayan llegado. Si no llegaron, cámbialas desde la app de Garmin."
+      - "Sincroniza tu reloj. La app baja tus datos de Garmin sola cada día; si ves el botón «Traer mis datos del reloj», puedes adelantarlo. Primero usa las zonas de carrera y, si no hay, las generales. Revisa en «Mis zonas» que hayan llegado. Si no llegaron, cámbialas desde la app de Garmin."
 en_tu_plan: "Con zonas de Garmin, tus sesiones muestran las pulsaciones y «Mis zonas» queda solo para leer. Si parecen las de fábrica, tu Plan puede sugerirte configurarlas, incluso si usaste «% FCR» sin cambiar los porcentajes. Si ya las revisaste, cierra el aviso con «Entendido»."
 mito:
   dice: "las zonas que trae el reloj ya son las mías."
