@@ -366,7 +366,7 @@ def tu_semana(hoy: date, data: dict, config: dict, plan: dict, semanas_hoy: list
     return {"inicio": ini.isoformat(), "fin": fin.isoformat(), "desde": desde.isoformat(timespec="minutes"),
             "pasada": hoy.weekday() == 0,   # Monday: the week that just ended («Tu semana pasada»)
             "sesiones_hechas": p["hechas"] if total else None, "sesiones_total": total,
-            "km": st["km_todo"], "minutos": st["minutos"], "corridas": st["corridas"], "dias_activos": dias_activos,
+            "km": st["km_todo"], "minutos": st.get("minutos_todo", st["minutos"]), "corridas": st["corridas"], "dias_activos": dias_activos,
             "carrera": _carrera_semana(ini, fin, carreras), "destacado": destacado}
 
 

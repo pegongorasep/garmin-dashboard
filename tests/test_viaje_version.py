@@ -158,25 +158,55 @@ def _con_sobrante(web_ctx):
     return uid, cl
 
 
-def test_leftover_km_complete_the_route_chosen_today_and_the_stamp_is_dated_today(web_ctx):
-    import datetime as dt
-    from sqlalchemy import select
-    from web.modelos import Sello
-    uid, cl = _con_sobrante(web_ctx)
-    web_ctx.app.state.reloj = lambda: dt.datetime(2026, 12, 10, 12, 0, tzinfo=dt.timezone.utc)
-    r = post(cl, "izamal" + SUF)
-    assert r.status_code == 200 and r.json()["estado"] == "llego" and r.json()["llegada_ahora"] is True
+def _km_en_ruta(web_ctx, uid):
+    """(km on the route in progress, km saved for the next route) of a person, straight from the engine."""
+    from web import viaje_estado
+    from web.modelos import Usuario
     with web_ctx.sesiones() as db:
-        sello = db.scalar(select(Sello).where(Sello.usuario_id == uid, Sello.ruta == "izamal" + SUF))
-        assert sello.ultima == dt.date(2026, 12, 10) and sello.fecha == dt.date(2026, 12, 10)   # not the day of the 80 km run
+        u = db.get(Usuario, uid)
+        viaje = viaje_estado.viaje_de(db, u)
+        t = viaje_estado.tramo_abierto(db, viaje)
+        return round(viaje_estado.km_actual(db, u, viaje), 3), (t.retenido_km or 0.0), (t.traido_km or 0.0)
 
 
-def test_choosing_the_route_just_finished_does_not_spend_the_leftover_again(web_ctx):
+def test_leftovers_larger_than_the_route_never_complete_it_and_the_rest_stays_saved(web_ctx):
+    """Simulation 2: a route chosen with saved km read «Hecha» 20/20 at once. At least max(1 km, 10 %) must still be done."""
+    uid, cl = _con_sobrante(web_ctx)   # 45 km left over
+    ruta = datos_viaje.ruta_de("yucatan", "izamal" + SUF)
+    r = post(cl, "izamal" + SUF)
+    assert r.status_code == 200 and r.json()["estado"] == "en_camino" and "llegada_ahora" not in r.json()
+    km, guardados, traido = _km_en_ruta(web_ctx, uid)
+    falta = max(1.0, 0.1 * ruta["km"])
+    assert abs(km - (ruta["km"] - falta)) < 0.01 and abs(traido - km) < 0.01
+    assert abs(guardados - (45 - km)) < 0.01   # what did not fit is kept, not lost
+
+
+def test_leftovers_smaller_than_the_route_are_all_used(web_ctx):
+    uid, cl = listo(web_ctx)
+    empezar(cl, "progreso")
+    total = datos_viaje.ruta_de("yucatan", "progreso")["km"]
+    garmin(web_ctx, uid, "a", "2026-11-26", total + 3)
+    assert cl.get("/api/viaje").json()["estado"] == "llego"
+    post(cl, "izamal" + SUF)
+    km, guardados, traido = _km_en_ruta(web_ctx, uid)
+    assert abs(km - 3.0) < 0.01 and guardados == 0.0 and abs(traido - 3.0) < 0.01
+
+
+def test_the_kept_remainder_is_offered_to_the_following_route(web_ctx):
     uid, cl = _con_sobrante(web_ctx)
-    primero = post(cl, "izamal" + SUF).json()
-    assert primero["estado"] == "llego" and primero["sobrante"] == 25.0
-    segundo = post(cl, "izamal" + SUF).json()   # «Hacer la ida» on the «llegaste» screen, or a double tap
-    assert segundo["sobrante"] == 25.0 and "llegada_ahora" not in segundo
+    post(cl, "izamal" + SUF)
+    km1, guardados1, _ = _km_en_ruta(web_ctx, uid)
+    post(cl, "chichen" + SUF)   # leaves Izamal half way: its km stay on it; the saved remainder goes to the new route
+    km2, guardados2, traido2 = _km_en_ruta(web_ctx, uid)
+    assert guardados1 > 0 and traido2 > 0 and abs((traido2 + guardados2) - guardados1) < 0.02
+    assert abs(km2 - traido2) < 0.01
+
+
+def test_hoy_card_says_what_the_person_started_with_and_what_stays_saved(web_ctx):
+    uid, cl = _con_sobrante(web_ctx)
+    post(cl, "izamal" + SUF)
+    trae = hoy_viaje(cl)["trae"]
+    assert trae["km"] > 0 and trae["guardados"] > 0
 
 
 def test_passport_counts_destinations_whichever_version_and_does_not_list_them_as_pending(web_ctx):
@@ -210,3 +240,61 @@ def test_default_version_follows_what_the_person_does(web_ctx):
         garmin(web_ctx, uid, f"r{i + 1}", dia, 5.0)
     assert cl.get("/api/viaje").json()["version"] == "correr"   # 4 runs against 3 walks
     assert cl.get("/api/viaje?pais=holanda").json()["version"] == "correr"
+
+
+# --- auto-start of the next route when nobody chooses (behaviour change, simulation 2) ------------------------------------------------
+
+def _dia(web_ctx, dia):
+    import datetime as dt
+    y, mth, d = map(int, dia.split("-"))
+    web_ctx.app.state.reloj = lambda: dt.datetime(y, mth, d, 12, 0, tzinfo=dt.timezone.utc)
+
+
+def _arribo_caminando(web_ctx):
+    """A walker finishes Progreso (walking version) on 2026-11-26 with 5 km to spare."""
+    uid, cl = listo(web_ctx)
+    post(cl, "progreso" + SUF)
+    total = datos_viaje.ruta_de("yucatan", "progreso" + SUF)["km"]
+    garmin(web_ctx, uid, "a", "2026-11-26", total + 5, "walking")
+    assert cl.get("/api/viaje").json()["estado"] == "llego"
+    return uid, cl
+
+
+def test_auto_start_after_two_full_days_not_before_and_keeps_the_version(web_ctx):
+    uid, cl = _arribo_caminando(web_ctx)
+    _dia(web_ctx, "2026-11-28")   # day D+2: still waiting
+    assert cl.get("/api/viaje").json()["estado"] == "llego"
+    _dia(web_ctx, "2026-11-29")   # D+3: two full days passed
+    d = cl.get("/api/viaje").json()
+    assert d["estado"] == "en_camino" and d["version"] == "caminar" and d["ruta"]["id"].endswith(SUF) and d["ruta"]["id"] != "progreso" + SUF
+    assert cl.get("/api/viaje").json()["ruta"]["id"] == d["ruta"]["id"]   # idempotent on repeated reads
+    hoy = hoy_viaje(cl)
+    assert hoy["auto"] is True and abs(hoy["trae"]["km"] - 5.0) < 0.01 and "desde_hoy" not in hoy
+
+
+def test_no_auto_start_for_a_trip_never_started_or_abandoned_on_purpose(web_ctx):
+    uid, cl = listo(web_ctx)
+    _dia(web_ctx, "2026-12-20")
+    assert cl.get("/api/viaje").json()["estado"] == "sin_empezar"
+    post(cl, "progreso" + SUF)
+    cl.post("/api/viaje/abandonar", data={"csrf": token(cl), "ruta": "progreso" + SUF})
+    _dia(web_ctx, "2026-12-30")
+    assert cl.get("/api/viaje").json()["estado"] == "sin_ruta"
+
+
+def test_changing_an_auto_started_route_within_a_week_moves_all_its_km(web_ctx):
+    uid, cl = _arribo_caminando(web_ctx)
+    _dia(web_ctx, "2026-11-29")
+    auto = cl.get("/api/viaje").json()["ruta"]["id"]
+    garmin(web_ctx, uid, "b", "2026-11-30", 2.0, "walking")
+    _dia(web_ctx, "2026-12-01")
+    otra = next(r["id"] for r in cl.get("/api/viaje").json()["rutas"] if r["id"] not in (auto, "progreso" + SUF))
+    km_auto, _, _ = _km_en_ruta(web_ctx, uid)
+    assert km_auto >= 7.0 - 0.01   # 5 carried + 2 walked on the auto route
+    post(cl, otra)
+    km, guardados, traido = _km_en_ruta(web_ctx, uid)
+    ruta = datos_viaje.ruta_de("yucatan", otra)
+    esperado = min(7.0, ruta["km"] - max(1.0, 0.1 * ruta["km"]))
+    assert abs(km - esperado) < 0.01   # nothing stayed behind on the auto route
+    volver = next(r for r in cl.get("/api/viaje").json()["rutas"] if r["id"] == auto)
+    assert not volver.get("avance_km")   # the auto route keeps no km: they all moved

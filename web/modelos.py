@@ -611,6 +611,9 @@ class ViajeTramo(Base):
     previo_km: Mapped[float | None] = mapped_column()
     sentido: Mapped[str | None] = mapped_column(sa.String(10))
     abierto: Mapped[date | None] = mapped_column(sa.Date)   # the person's local day this tramo was opened (nulo = de antes: `creado`)
+    auto_inicio: Mapped[bool | None] = mapped_column()   # started by the system because nobody chose after an arrival (see `viaje_estado.auto_iniciar`)
+    traido_km: Mapped[float | None] = mapped_column()   # leftover km applied to this tramo when it was opened (what the card says it started with)
+    retenido_km: Mapped[float | None] = mapped_column()   # leftover km that did not fit: kept saved (not counted here) for the next route
 
 
 class Sello(Base):

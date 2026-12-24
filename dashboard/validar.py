@@ -100,15 +100,23 @@ def _version_vale(x: dict) -> bool:
     return "version" not in x or (isinstance(x["version"], str) and 0 < len(x["version"]) <= 120 and str(x.get("ruta_id", "")).endswith("__caminata"))
 
 
+def _trae_vale(x) -> bool:
+    """`trae` of a trip card: {km, guardados}, two km numbers (leftovers applied and leftovers kept saved)."""
+    return (isinstance(x, dict) and set(x) == {"km", "guardados"}
+            and all(not isinstance(x[k], bool) and isinstance(x[k], (int, float)) and 0 <= x[k] <= 100000 for k in x))
+
+
 def _viaje_grupo_vale(x) -> bool:
     """Una tarjeta de `ui.viajes_grupo`: dos formas exactas, sin fechas."""
     tarjeta = {"estado", "grupo_id", "grupo", "ruta_id", "ruta", "sentido", "km", "total", "lugares", "corredores"}
     formas = {"en_camino": tarjeta | {"pct", "falta"}, "llego": tarjeta}
-    if not isinstance(x, dict) or set(x) - {"paso", "zona", "km_antes", "llegada", "version", "mi_km"} != formas.get(str(x.get("estado")), None):
+    if not isinstance(x, dict) or set(x) - {"paso", "zona", "km_antes", "llegada", "version", "mi_km", "trae", "auto"} != formas.get(str(x.get("estado")), None):
         return False
     if "mi_km" in x and (isinstance(x["mi_km"], bool) or not isinstance(x["mi_km"], (int, float)) or not 0 <= x["mi_km"] <= x["km"] + 0.1):
         return False
     if "paso" in x and (x["estado"] != "en_camino" or not (_paso_vale(x["paso"]) or _premio_vale(x["paso"]))):
+        return False
+    if ("trae" in x and not (x["estado"] == "en_camino" and _trae_vale(x["trae"]))) or ("auto" in x and x["auto"] is not True):
         return False
     if "llegada" in x and not _llegada_vale(x["llegada"], x["estado"]):
         return False
@@ -207,7 +215,7 @@ def problemas(datos: dict) -> list:
     if viaje is not None:
         tarjeta = {"estado", "ruta_id", "ruta", "sentido", "km", "total", "lugares", "foto"}
         formas = {"invitar": {"estado", "ocultar"}, "en_camino": tarjeta | {"pct", "falta"}, "llego": tarjeta}
-        if not isinstance(viaje, dict) or set(viaje) - {"reloj", "paso", "viste", "mascota", "zona", "km_antes", "llegada", "version", "desde_hoy"} != formas.get(viaje.get("estado"), None):
+        if not isinstance(viaje, dict) or set(viaje) - {"reloj", "paso", "viste", "mascota", "zona", "km_antes", "llegada", "version", "desde_hoy", "trae", "auto"} != formas.get(viaje.get("estado"), None):
             out.append("ui.viaje no vale")
         elif "lugares" in viaje and not (
                 _lugares_valen(viaje["lugares"]) and _foto_vale(viaje["foto"])
@@ -215,6 +223,8 @@ def problemas(datos: dict) -> list:
                 and ("falta" not in viaje or _falta_vale(viaje["falta"]))
                 and ("zona" not in viaje or _zona_vale(viaje["zona"])) and ("mascota" not in viaje or _mascota_vale(viaje["mascota"]))
                 and ("km_antes" not in viaje or (viaje["estado"] == "en_camino" and _km_antes_vale(viaje["km_antes"], viaje["km"])))
+                and ("trae" not in viaje or (viaje["estado"] == "en_camino" and _trae_vale(viaje["trae"])))
+                and ("auto" not in viaje or viaje["auto"] is True)
                 and ("desde_hoy" not in viaje or (viaje["estado"] == "en_camino" and viaje["desde_hoy"] is True))
                 and ("llegada" not in viaje or _llegada_vale(viaje["llegada"], viaje["estado"]))
                 and ("paso" not in viaje or (_paso_vale(viaje["paso"]) or _premio_vale(viaje["paso"]))) and ("viste" not in viaje or (viaje["estado"] != "invitar" and _viste_vale(viaje["viste"])))):

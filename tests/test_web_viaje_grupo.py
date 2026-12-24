@@ -871,3 +871,91 @@ def test_cada_miembro_abre_su_tramo_con_su_propio_hoy(web_ctx):
         t = {x.usuario_id: x for x in db.scalars(sa.select(ViajeTramo).where(ViajeTramo.usuario_id.is_not(None), ViajeTramo.cerrado.is_(False)))}
     assert (t[m.ids["Ana"]].desde, t[m.ids["Ana"]].previo_km) == (D(2026, 11, 23), 3.0)
     assert (t[m.ids["Beto"]].desde, t[m.ids["Beto"]].previo_km) == (D(2026, 11, 24), 5.0)
+
+
+# --- leftovers never complete the route they are applied to (simulation 2) ------------------------------------------------------------
+
+def test_group_leftovers_larger_than_the_route_are_capped_and_the_rest_stays_saved(m):
+    llegar(m)
+    m.corre("Ana", 25, 90.0)
+    m.dia(26)
+    r = m.elegir("izamal").json()   # Izamal is 70 km: at least 10 % (7 km) must still be walked
+    assert r["estado"] == "en_camino" and abs(r["km"] - 63.0) < 0.1
+    with m.ctx.sesiones() as db:
+        tr = list(db.scalars(sa.select(ViajeTramo).where(ViajeTramo.ruta == "izamal")))
+        assert abs(sum(t.traido_km or 0 for t in tr) - 63.0) < 0.1
+        guardado = sum(t.retenido_km or 0 for t in tr)
+        assert guardado > 30   # 100+ km were left over: the rest is kept, not lost
+
+
+def test_group_leftovers_smaller_than_the_route_are_all_used(m):
+    llegar(m)   # leftovers: 3 + 10
+    m.dia(26)
+    r = m.elegir("izamal").json()
+    assert abs(r["km"] - 13.0) < 0.1
+    with m.ctx.sesiones() as db:
+        assert sum(t.retenido_km or 0 for t in db.scalars(sa.select(ViajeTramo).where(ViajeTramo.ruta == "izamal"))) == 0
+
+
+def test_group_kept_remainder_goes_to_the_following_route(m):
+    llegar(m)
+    m.corre("Ana", 25, 90.0)
+    m.dia(26)
+    m.elegir("izamal")
+    r = m.elegir("progreso").json()   # leaves Izamal: its 63 km stay there, the kept remainder is offered to Progreso (35 km): capped again
+    assert r["estado"] == "en_camino" and abs(r["km"] - 31.5) < 0.1
+
+
+def test_choosing_a_group_route_writes_one_chat_line(m):
+    from web.modelos import ChatMensaje
+    m.elegir("progreso")
+    m.elegir("progreso")   # nothing changes: no second line
+    with m.ctx.sesiones() as db:
+        lineas = list(db.scalars(sa.select(ChatMensaje).where(ChatMensaje.grupo_id == m.gid, ChatMensaje.dato["tipo"].as_string() == "ruta")))
+        assert len(lineas) == 1 and lineas[0].autor_id == m.ids["Ana"] and lineas[0].dato["lugar"] == "Progreso"
+    texto = m.cl["Ana"].get(f"/api/grupos/{m.gid}/chat").json()
+    assert "Ana" in json.dumps(texto, ensure_ascii=False) and "eligió la ruta: Progreso" in json.dumps(texto, ensure_ascii=False)
+
+
+# --- auto-start of the next group route (behaviour change, simulation 2) ---------------------------------------------------------------
+
+def test_group_auto_start_after_three_full_days_once_with_one_chat_line(m):
+    from web.modelos import ChatMensaje
+    llegar(m, exacto=True)   # crosses on the 23rd
+    m.dia(25)
+    assert m.ver().json()["estado"] == "llego"
+    m.dia(26)   # 3 days after: still waiting
+    assert m.ver().json()["estado"] == "llego"
+    m.dia(27)   # 4th day: three full days passed
+    r = m.ver().json()
+    assert r["estado"] == "en_camino" and r["ruta"]["id"] != "progreso"
+    ruta = r["ruta"]["id"]
+    assert m.ver().json()["ruta"]["id"] == ruta   # idempotent
+    with m.ctx.sesiones() as db:
+        lineas = list(db.scalars(sa.select(ChatMensaje).where(ChatMensaje.grupo_id == m.gid, ChatMensaje.dato["tipo"].as_string() == "ruta_auto")))
+        assert len(lineas) == 1 and lineas[0].autor_id is None
+        assert all(t.auto_inicio for t in db.scalars(sa.select(ViajeTramo).where(ViajeTramo.ruta == ruta)))
+    texto = json.dumps(m.cl["Ana"].get(f"/api/grupos/{m.gid}/chat").json(), ensure_ascii=False)
+    assert "nadie había elegido" in texto
+
+
+def test_group_never_chosen_or_abandoned_never_auto_starts(m):
+    m.dia(30)
+    assert m.ver().json()["estado"] == "sin_empezar"
+    m.elegir("progreso")
+    abandonar(m, "progreso")
+    m.dia(29)
+    assert m.ver().json()["estado"] in ("sin_ruta", "sin_empezar")
+
+
+def test_group_change_of_an_auto_started_route_moves_all_its_km(m):
+    llegar(m, exacto=True)
+    m.dia(27)
+    auto = m.ver().json()["ruta"]["id"]
+    m.corre("Ana", 28, 6.0)
+    m.dia(28)
+    otra = "progreso" if auto != "progreso" else "izamal"
+    r = m.elegir(otra).json()
+    assert r["estado"] == "en_camino" and abs(r["km"] - 6.0) < 0.1
+    por = {x["id"]: x for x in r["rutas"]}
+    assert not por[auto].get("avance_km")

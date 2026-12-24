@@ -442,6 +442,9 @@ def _viaje_en_tu_semana(db: Session, usuario: Usuario, salida: dict, estado_viaj
     """`hoy.tu_semana.viaje` {km, lugar}: los km que avanzó en Tu viaje esa semana y a dónde va (solo con la ruta en camino y km > 0: sin ruta activa, ya llegó o la dejó, no hay «rumbo a»).
     `hoy` viene de la caché compartida: se copia antes de tocarlo. Nunca tumba el data.json."""
     ts = (salida.get("hoy") or {}).get("tu_semana")
+    if ts and estado_viaje.get("estado") == "llego":   # arrived and nobody chose yet (the auto-start has not happened): the Sunday notice says so
+        salida["hoy"] = {**salida["hoy"], "tu_semana": {**ts, "viaje_espera": True}}
+        return
     if not ts or estado_viaje.get("estado") != "en_camino":
         return
     try:

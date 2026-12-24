@@ -140,7 +140,7 @@ def test_la_llegada_se_detecta_desde_hoy_y_dura_tres_dias(m):
     c = colores(m)
     assert [q["color"] for q in t["corredores"]] == [c["Beto"], c["Ana"], c["Carla"]]
     assert hoy(m, "Beto", dia=26) == [t]   # 3 días después todavía
-    assert hoy(m, "Beto", dia=27) == []
+    assert [x["estado"] for x in hoy(m, "Beto", dia=27)] == ["en_camino"]   # 4 days after the arrival nobody chose: the next route started by itself
     assert len(m.sellos()) == 3
 
 

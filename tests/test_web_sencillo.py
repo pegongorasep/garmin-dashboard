@@ -63,9 +63,10 @@ def test_varios_grupos_en_su_orden(web_ctx):
     r = sencillo(m)
     assert r == {"viajes": [
         {"tipo": "grupo", "grupo_id": g2, "estado": "en_camino", "admin": True, "puede_elegir": True},
-        {"tipo": "grupo", "grupo_id": m.gid, "estado": "en_camino", "admin": True, "puede_elegir": True},
-        {"tipo": "grupo", "grupo_id": g4, "estado": "sin_ruta", "admin": False, "puede_elegir": True},   # el estado ya no manda: sin actividad, por nombre (Beta, Llegaron, Zeta)
+        # choosing a route writes a system chat line (today): Alfa, Llegaron and Los Fieras tie on recency and go by name
         {"tipo": "grupo", "grupo_id": g6, "estado": "llego", "admin": True, "puede_elegir": True},
+        {"tipo": "grupo", "grupo_id": m.gid, "estado": "en_camino", "admin": True, "puede_elegir": True},
+        {"tipo": "grupo", "grupo_id": g4, "estado": "sin_ruta", "admin": False, "puede_elegir": True},   # el estado ya no manda: sin actividad, por nombre (Beta, Zeta)
         {"tipo": "grupo", "grupo_id": g3, "estado": "sin_ruta", "admin": True, "puede_elegir": True},
         {"tipo": "personal", "estado": "sin_ruta"}], "puede_empezar": True}
     assert g5 not in [v.get("grupo_id") for v in r["viajes"]]   # en pausa: no sale

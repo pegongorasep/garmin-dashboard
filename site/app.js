@@ -403,7 +403,8 @@ function tarjetaTuSemana(d) {
     h("p", {}, T("sitio.ts.cifras", { km: fmt(U.dist(r.km)), t: tiempo })),
     logro ? h("p", {}, logro) : null,
     v ? h("p", { class: "nota" }, T("sitio.ts.viaje", { km: fmt(v.km), lugar: v.lugar })) : null,
-    idx >= 0 ? DS.boton(T("sitio.ts.ver"), { variante: "texto", chico: true, onclick: verSemana }) : null);
+    // without Entreno there is no week to open
+    idx >= 0 && hayEntreno() ? DS.boton(T("sitio.ts.ver"), { variante: "texto", chico: true, onclick: verSemana }) : null);
   return el;
 }
 
@@ -571,6 +572,16 @@ function titularNodo(t, clase) {
   return h("span", { class: clase, role: "heading", "aria-level": "1" }, ...partes);
 }
 
+/** One line about the leftover km of the route just chosen (`trae`: {km, guardados}); the group says it as the group's. */
+function traeTexto(trae, grupo) {
+  const sufijo = grupo ? "_g" : "";
+  const km = fmt(trae.km, 1);
+  const guardados = fmt(trae.guardados, 1);
+  if (trae.km > 0 && trae.guardados > 0) return T(`sitio.viaje.trae${sufijo}_guardados`, { km, guardados });
+  if (trae.km > 0) return T(`sitio.viaje.trae${sufijo}`, { km });
+  return T(`sitio.viaje.trae${sufijo}_solo_guardados`, { guardados });
+}
+
 function tarjetaCamino(v) {
   const grupo = typeof v.grupo === "string", llego = v.estado === "llego", regreso = v.sentido === "regreso", num = (n) => fmt(n, n % 1 ? 1 : 0);
   const nombre = v.version || v.ruta;   // walking: «<ruta> · versión caminata»
@@ -585,19 +596,24 @@ function tarjetaCamino(v) {
   const faltaBase = llego ? T(grupo ? "sitio.viaje.hoy_g_sigue" : "sitio.viaje.hoy_sigue")
     : tit ? "" : v.falta ? T("sitio.viaje.hoy_falta", { n: num(v.falta.km), lugar: v.falta.lugar }) : "";
   const cuentaHoy = v.desde_hoy && !llego ? T("sitio.viaje.cuenta_hoy") : "";   // first card of a new trip
+  const traeCard = v.trae ? traeTexto(v.trae, grupo) : "";
   const hayParte = grupo && typeof v.mi_km === "number";   // the viewer's share of the group's km
   const tuParte = hayParte ? T("sitio.viaje.hoy_tu_parte", { km: num(v.mi_km) }) : "";
-  const falta = [faltaBase, cuentaHoy, tuParte].filter(Boolean).join(" · ");
+  const autoTxt = v.auto && !llego ? T(grupo ? "sitio.viaje.auto_g" : "sitio.viaje.auto", { ruta: nombre }) : "";   // started by the system
+  const falta = [faltaBase, traeCard ? "" : cuentaHoy, tuParte].filter(Boolean).join(" · ");
+  const avisos = [autoTxt, traeCard].filter(Boolean);   // long sentences: they wrap under the footer instead of being cut
   const km = typeof v.km === "number" ? T("sitio.viaje.hoy_km", { km: num(v.km), total: fmt(v.total, 0) }) : "";
   const abrir = grupo ? "sitio.viaje.g_abrir" : "sitio.viaje.hoy_abrir";
   const grande = tit ? titularNodo(tit, "vr-titular") : null;
   const clase = tit ? "card viaje-ruta vr-con-titular ancha" : "card viaje-ruta ancha";
   const el = h("a", { class: clase, href: (grupo ? `#juntos/${v.grupo_id}/viaje` : "#viaje/mio"),
-    "aria-label": [grande ? grande.textContent : titulo, falta, km, T(abrir)].filter(Boolean).join(". ") },
+    "aria-label": [grande ? grande.textContent : titulo, falta, ...avisos, km, T(abrir)].filter(Boolean).join(". ") },
     h("span", { class: "vr-cab" }, h("span", { class: tit ? "vr-t vr-et" : "vr-t" }, titulo)),
     grande,
     v.lugares ? h("span", { class: v.monitos === false ? "vr-dib vr-sin" : "vr-dib", "aria-hidden": "true" }) : null,
     h("span", { class: "vr-pie" }, h("span", { class: "vr-falta" }, falta), h("span", { class: "vr-km" }, km)),
+    ...avisos.map((texto) => h("span", { class: "vr-aviso" }, texto)),
+    autoTxt ? h("span", { class: "vr-cambiar" }, T("sitio.viaje.cambiar")) : null,
     renglonPie(v));
   // sin el código (sin red) la tarjeta se queda con sus textos
   if (v.lugares) cargarViajeHoy(hayMascota(v, v.corredores)).then(() => VIAJE_HOY.pintar(el, v, (((ui().primer_inicio || {}).barras) || {}).llave)).catch(() => {});

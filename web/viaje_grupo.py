@@ -28,7 +28,8 @@ from .deps import actual, formulario, get_db
 from .moderation.hidden import hidden_for
 from .modelos import Ajustes, Grupo, MiembroGrupo, Sello, Viaje, ViajeTramo
 from .viaje import SEMANAS_META, _lado, _t, filas_viaje, id_de_version, pasaporte, respuesta_viaje, textos_viaje, version_de, version_pedida
-from .viaje_estado import marcar_nuevos, rutas_inscritas, sentido_de, vista_hoy
+from .viaje_estado import (AUTO_AVISO_DIAS, AUTO_CAMBIO_DIAS, AUTO_DIAS_GRUPO, marcar_nuevos, proxima_ruta, rutas_inscritas, sentido_de,
+                           trae_de, vista_hoy)
 from .viaje_estado import viaje_de as viaje_personal
 
 log = logging.getLogger(__name__)
@@ -94,6 +95,10 @@ class _Datos:
     def descuento(self, t: ViajeTramo) -> float:
         """The discount of a tramo that can still be spent (see `viaje_km.descuento_de`)."""
         return viaje_km.descuento_de(t, self.suyas(t))
+
+    def gastado(self, t: ViajeTramo) -> float:
+        """What the next tramo of that person inherits (`viaje_km.gastado_de`: without the leftovers kept saved)."""
+        return viaje_km.gastado_de(t, self.suyas(t))
 
     def suyas(self, t: ViajeTramo) -> list:
         """Las actividades que pueden contar en un tramo (sin lo que ya estaba hecho el día en que se abrió)."""
@@ -319,18 +324,22 @@ def elegir(db: Session, grupo_id: int, pais: str, ruta_id: str, hoy: date, senti
     seguir: dict[int, ViajeTramo] = {}
     for t in d.tramos:
         if not t.cerrado:
-            t.km_fijo = round(d.km_vivo(t), 3)
+            auto = t.auto_inicio and t.abierto is not None and (hoy - t.abierto).days <= AUTO_CAMBIO_DIAS
+            t.km_fijo = 0.0 if auto else round(d.km_vivo(t), 3)   # started by the system: its km all move to the route now chosen
             t.cerrado = True
             seguir[t.usuario_id] = t
     if not seguir and viaje.ruta is None and not viaje.abandonado:
         seguir = _tras_llegar(db, d, activos)
     suyos = _hoys(db, activos, hoy, ahora)
     hechos = _km_de_hoy(db, {u: suyos[u] for u in activos if u not in seguir})
+    nuevos: list[ViajeTramo] = []
     for u in activos:
         ant = seguir.get(u)
-        desde, descuento, previo = v.siguiente_tramo(ant, suyos[u], hechos.get(u, 0.0), d.descuento(ant) if ant is not None else None)
-        db.add(ViajeTramo(viaje_id=viaje.id, ruta=ruta_id, usuario_id=u, desde=desde, descuento_km=descuento, previo_km=previo,
-                          sentido=sentido, abierto=suyos[u]))
+        desde, descuento, previo = v.siguiente_tramo(ant, suyos[u], hechos.get(u, 0.0), d.gastado(ant) if ant is not None else None)
+        nuevos.append(ViajeTramo(viaje_id=viaje.id, ruta=ruta_id, usuario_id=u, desde=desde, descuento_km=descuento, previo_km=previo,
+                                 sentido=sentido, abierto=suyos[u]))
+    _topar_sobrantes(d, nuevos, {u for u in activos if u in seguir}, ruta, sentido)
+    db.add_all(nuevos)
     if not activos:
         db.add(_marca(viaje, ruta_id, hoy, sentido))
     viaje.ruta = ruta_id
@@ -338,6 +347,68 @@ def elegir(db: Session, grupo_id: int, pais: str, ruta_id: str, hoy: date, senti
     viaje.abandonado = False
     db.flush()
     revisar(db, grupo_id, hoy, commit=False)
+
+
+def _topar_sobrantes(d: "_Datos", nuevos: list[ViajeTramo], con_previo: set, ruta: dict, sentido: str) -> None:
+    """Caps the leftover km the new tramos carry in, as one group: the route is never completed by leftovers alone (`v.tope_sobrante`
+    with the group's total). Each member keeps its share of what fits (`traido_km`); the rest stays saved for the next route (`retenido_km`)."""
+    sobrantes = {}
+    for t in nuevos:
+        if t.usuario_id in con_previo:
+            sobra = v.km_tramo(v.sin_previo(d.acts.get(t.usuario_id, []), t.desde, t.previo_km), t.desde, t.descuento_km)
+            if sobra > 0:
+                sobrantes[id(t)] = (t, sobra)
+    total = sum(s for _, s in sobrantes.values())
+    if total <= 0:
+        return
+    previos = sum(t.km_fijo or 0.0 for t in _de_la_ruta(d.tramos, ruta["id"], sentido) if t.cerrado)
+    usado, _retenido = v.tope_sobrante(total, ruta["km"], previos)
+    for t, sobra in sobrantes.values():
+        t.traido_km = round(sobra * usado / total, 3)
+        t.retenido_km = round(sobra - t.traido_km, 3)
+
+
+def auto_iniciar(db: Session, grupo_id: int, hoy: date) -> bool:
+    """Behaviour: after an ARRIVAL (never for a group that never chose, nor after abandoning on purpose), if `AUTO_DIAS_GRUPO` full days pass
+    without a route, starts the recommended next one (same version as the one just finished, with the capped leftovers of `elegir`), marks
+    its tramos `auto_inicio` and writes ONE chat line «the trip to X started (nobody had chosen)». Idempotent. True if it started one."""
+    viaje = viaje_de(db, grupo_id)
+    if viaje is None or viaje.ruta is not None or viaje.abandonado or viaje.llegada is None or (hoy - viaje.llegada).days <= AUTO_DIAS_GRUPO:
+        return False
+    viaje = viaje_de(db, grupo_id, bloquear=True)   # only now the row is locked; a second request sees the route already open
+    if viaje.ruta is not None:
+        return False
+    d = _Datos(db, viaje, grupo_id, hoy, miembros=True)
+    if not d.tramos or not d.tramos[-1].terminado:
+        return False
+    caminar = version_de(d.tramos[-1].ruta) == "caminar"
+    hechas = _terminadas(d.tramos, "ida") | _terminadas(d.tramos, "regreso")
+    ritmo = sum(v.ritmo_semanal(d.acts.get(u.id, []), hoy) for m, u in d.miembros if not m.pausado)
+    pais, ruta = proxima_ruta(viaje.pais, lambda p: _rutas_del_pais(p, "es", caminar), hechas, ritmo)
+    try:
+        elegir(db, grupo_id, pais, ruta, hoy)
+    except ValueError:
+        db.rollback()
+        return False
+    viaje = viaje_de(db, grupo_id)
+    for t in db.scalars(select(ViajeTramo).where(ViajeTramo.viaje_id == viaje.id, ViajeTramo.cerrado.is_(False))):
+        t.auto_inicio = True
+    _linea_ruta(db, grupo_id, None, pais, ruta, "ida")
+    db.commit()
+    return True
+
+
+def _linea_ruta(db: Session, gid: int, usuario_id: int | None, pais: str, ruta_id: str, sentido: str) -> None:
+    """The ONE chat line when the group gets a route (`usuario_id` None = nobody chose: auto-started). The key carries the id of the last tramo,
+    so choosing the same route again (nothing changed) writes nothing, and a later change to another route writes its own line."""
+    from . import chat   # here: `chat` imports `avisos`, which imports this module
+    viaje = viaje_de(db, gid)
+    if viaje is None or viaje.ruta != ruta_id:
+        return   # nothing was started (e.g. the arrival came first)
+    ultimo = db.scalar(select(func.max(ViajeTramo.id)).where(ViajeTramo.viaje_id == viaje.id))
+    es, en = ruta_de(pais, ruta_id), ruta_de(pais, ruta_id, "en")
+    if es is not None:
+        chat.linea_de_ruta(db, gid, usuario_id, es, {"nombre": (en or es)["nombre_en"] or (en or es)["nombre"]}, f"ruta:{gid}:{viaje.id}:{ultimo}")
 
 
 def _tras_llegar(db: Session, d: "_Datos", activos: list[int]) -> dict[int, ViajeTramo]:
@@ -550,6 +621,8 @@ def _tarjeta_hoy(db: Session, grupo_id: int, yo: int, hoy: date, idioma: str, pe
     viaje = viaje_de(db, grupo_id)
     if viaje is None:
         return None
+    if auto_iniciar(db, grupo_id, hoy):
+        viaje = viaje_de(db, grupo_id)
     d = _Datos(db, viaje, grupo_id, miembros=True, viewer=yo)
     _revisar(db, viaje, d, hoy)
     _lugares(db, viaje, d)
@@ -575,8 +648,10 @@ def _tarjeta_hoy(db: Session, grupo_id: int, yo: int, hoy: date, idioma: str, pe
     km = None if llego else sum(d.km_vivo(t) for t in tramos)
     antes = None if km is None else _km_antes(d, tramos, km)
     mi_km = round(sum(d.km_vivo(t) for t in tramos if t.usuario_id == yo), 1)   # «Tu parte»: what the viewer put into this route
+    auto = not llego and any(t.auto_inicio and t.abierto is not None and (hoy - t.abierto).days <= AUTO_AVISO_DIAS for t in tramos)
+    trae = None if llego else trae_de(tramos, hoy, dias=1)   # members live in different time zones: a day of margin
     return {"estado": "llego" if llego else "en_camino", **vista_hoy(pais, ruta, sentido, viaje.pais, km, idioma, pendientes), "corredores": _corredores_hoy(d, tramos, yo),
-            **({} if antes is None else {"km_antes": antes}), **({"mi_km": mi_km} if mi_km > 0 else {})}
+            **({} if antes is None else {"km_antes": antes}), **({"mi_km": mi_km} if mi_km > 0 else {}), **({"trae": trae} if trae else {}), **({"auto": True} if auto else {})}
 
 
 def para_hoy(db: Session, usuario, hoy: date, idioma: str = "es", pendientes: list | None = None) -> list[dict]:
@@ -623,6 +698,9 @@ def armar(db: Session, request: Request, usuario, grupo: Grupo, admin: bool, pai
     d = _Datos(db, viaje, grupo.id, hoy, miembros=True, viewer=usuario.id)
     if viaje is not None:
         _revisar(db, viaje, d, hoy)
+        if auto_iniciar(db, grupo.id, hoy):
+            viaje = viaje_de(db, grupo.id)
+            d = _Datos(db, viaje, grupo.id, hoy, miembros=True, viewer=usuario.id)
         _lugares(db, viaje, d)
         db.commit()
     admin = puede_elegir(admin, viaje)   # from here on «admin» means «may choose the route»: texts and `puede_elegir` follow it
@@ -736,12 +814,14 @@ def elegir_ruta(gid: int, request: Request, form=Depends(formulario), usuario=De
     try:
         try:
             elegir(db, gid, pais, ruta, hoy, sentido, request.app.state.reloj)
+            _linea_ruta(db, gid, usuario.id, pais, ruta, sentido)
             db.commit()
         except IntegrityError:   # otra pestaña lo inició al mismo tiempo: se trata como un cambio de ruta
             db.rollback()
             if not puede_elegir(es_admin, viaje_de(db, gid, bloquear=True)):
                 return JSONResponse({"error": "Solo quien administra el grupo."}, status_code=403, headers=_SIN_CACHE)
             elegir(db, gid, pais, ruta, hoy, sentido, request.app.state.reloj)
+            _linea_ruta(db, gid, usuario.id, pais, ruta, sentido)
             db.commit()
     except ValueError:
         db.rollback()

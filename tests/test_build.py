@@ -832,6 +832,7 @@ def test_tu_semana_de_caminante_sin_plan_cuenta_dias_y_km():
     ts = out["hoy"]["tu_semana"]
     assert ts["dias_activos"] == 3 and ts["km"] == 12.6 and ts["sesiones_total"] is None and ts["corridas"] == 0
     assert ts["carrera"] is None
+    assert ts["minutos"] == 120   # walks count in the minutes too: «6 days · 19.5 km · 0 min» was wrong (simulation 2)
     revisar_privacidad(out)
 
 
