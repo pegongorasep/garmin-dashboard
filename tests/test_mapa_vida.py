@@ -525,3 +525,29 @@ console.log(JSON.stringify({ opening, dragged, before, halfway, still, arrived, 
     assert result["halfway"] not in (result["opening"], result["dragged"]) and result["still"]
     assert result["arrived"] == result["opening"]
     assert result["done"] and result["followed"] and result["atOnce"] and result["stopped"]
+
+
+@con_node
+def test_the_found_counter_is_remembered_per_account_on_the_phone():
+    script = """
+const store = {};
+globalThis.localStorage = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); } };
+let llave = 7;
+globalThis.ui = () => ({ primer_inicio: { barras: { llave } } });
+globalThis.h = (tag, attrs, ...children) => ({ tag, attrs, textContent: children.join(""), children });
+const d = { pais: { id: "yucatan" }, mapa: { vida_total: 27, vida: [{ dibujo: "toh", nombre: "Pájaro toh", dato: "x" }] } };
+const strip = () => MAPA_VIDA.strip(d).children[0].textContent;
+const line = { textContent: "" };
+const under = { querySelector: () => line };
+const antes = strip();
+MAPA_VIDA.discover({ d, strip: under }, "Pájaro toh");
+const mismoTelefono = strip();
+llave = 8;
+const otraCuenta = strip();
+llave = 7;
+console.log(JSON.stringify({ antes, mismoTelefono, otraCuenta, guardado: store["encontradas-7"] }));
+process.exit(0);
+"""
+    result = _node(script, files=("viaje_dibujos.js", "mapa_vida.js", *ART))
+    assert '"n":0' in result["antes"] and '"n":1' in result["mismoTelefono"] and '"n":0' in result["otraCuenta"]
+    assert result["guardado"] == '["yucatan|Pájaro toh"]'

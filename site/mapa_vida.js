@@ -145,9 +145,35 @@ const MAPA_VIDA = (() => {
   }
 
   // ── the counter ──
-  const found = new Set();   // memory only: it starts over when the page loads again
+  // remembered on this phone per account (the same key as the celebrations); without a key or storage it lives in memory only
+  const storageKey = () => {
+    const bars = ((typeof ui === "function" ? ui() : {}).primer_inicio || {}).barras || {};
+    return bars.llave === undefined || bars.llave === null ? null : `encontradas-${bars.llave}`;
+  };
+  const readFound = () => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(storageKey()));
+      return new Set(Array.isArray(saved) ? saved.filter((key) => typeof key === "string") : []);
+    } catch (e) { return new Set(); }
+  };
+  let foundKey;   // the account key `found` was read for (the data may arrive after this script loads)
+  let found = new Set();
+  const foundSet = () => {
+    const key = storageKey();
+    if (key !== foundKey) {
+      const carried = foundKey ? [] : [...found];   // what was found before the account key was known stays; another account starts clean
+      foundKey = key;
+      if (key) found = new Set([...carried, ...readFound()]);
+    }
+    return found;
+  };
+  const saveFound = () => {
+    const key = storageKey();
+    if (!key) return;
+    try { localStorage.setItem(key, JSON.stringify([...found])); } catch (e) { /* no storage: memory only */ }
+  };
   const hasArt = (d) => !!(d && d.mapa && d.mapa.vida_total && (d.mapa.vida || []).some((item) => drawings[item.dibujo]));
-  const countFound = (country) => [...found].filter((key) => key.startsWith(`${country}|`)).length;
+  const countFound = (country) => [...foundSet()].filter((key) => key.startsWith(`${country}|`)).length;
   const countText = (d) => T("sitio.viaje.encontraste", { n: countFound(d.pais.id), m: d.mapa.vida_total });
 
   /** The strip under the map: the counter, and room for the balloon that does not fit on it. null for a country without art. */
@@ -156,7 +182,8 @@ const MAPA_VIDA = (() => {
     return h("div", { class: "mv-strip" }, h("p", { class: "mv-count", "aria-live": "polite" }, countText(d)));
   }
   function discover({ d, strip: under }, name) {
-    found.add(`${d.pais.id}|${name}`);
+    foundSet().add(`${d.pais.id}|${name}`);
+    saveFound();
     const line = under && under.querySelector && under.querySelector(".mv-count");
     if (line) line.textContent = countText(d);
   }
@@ -293,5 +320,5 @@ const MAPA_VIDA = (() => {
       + `<g class="mv-art">${drawing.art}</g></svg>`;
   }
 
-  return { add, kit, drawings, places, things, thingsSVG, placeReaction, placeBalloon, strip, wire, showPlace, react, preview, close };
+  return { add, kit, drawings, places, things, thingsSVG, placeReaction, placeBalloon, strip, discover, wire, showPlace, react, preview, close };
 })();
