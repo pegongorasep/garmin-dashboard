@@ -317,7 +317,7 @@ def _novedades(db: Session, uid: int, hoy: date, idioma: str, filas_premios: lis
     """`ui.novedades`: everything won in the last weeks (prizes first, then garments) as `paso`-like items {cosa, titulo|nombre, dato, zona}: the phone
     celebrates the ones it has not seen yet, so a person away for weeks hears about all of it. Never breaks the data.json."""
     try:
-        return [*premios.recientes(db, uid, hoy, idioma, filas=filas_premios), *viaje_estado.cosas_nuevas(db, uid, hoy, idioma)]
+        return viaje_estado.resumir_novedades([*premios.recientes(db, uid, hoy, idioma, filas=filas_premios), *viaje_estado.cosas_nuevas(db, uid, hoy, idioma)], idioma)
     except Exception:   # noqa: BLE001 - the card works without it
         log.exception("ui.novedades de usuario %s", uid)
         db.rollback()

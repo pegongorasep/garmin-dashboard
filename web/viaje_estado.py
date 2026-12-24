@@ -451,6 +451,16 @@ def marcar_nuevos(db: Session, usuario_id: int, hoy: date, pendientes: list) -> 
             paso["nuevo"] = True
 
 
+def resumir_novedades(items: list[dict], idioma: str, maximo: int = 5) -> list[dict]:
+    """More than `maximo` things won while away become ONE summary item (so the carousel stays short): {cosa «resumen_nuevas», nombre «Ganaste 7
+    cosas mientras no estabas», dato, zona, lista: [«<name> · el 15 de enero»], cosas: [the ids]}. Pure; up to `maximo` items pass untouched."""
+    if len(items) <= maximo:
+        return items
+    lista = [" · ".join(x for x in (str(i.get("titulo") or i.get("nombre") or ""), i.get("cuando")) if x) for i in items]
+    return [{"cosa": "resumen_nuevas", "nombre": i18n.t("viaje.novedades_resumen", idioma, n=len(items)), "dato": "", "zona": items[0].get("zona", ""),
+             "lista": lista, "cosas": [i["cosa"] for i in items]}]
+
+
 def cosas_nuevas(db: Session, usuario_id: int, hoy: date, idioma: str, dias: int = 28) -> list[dict]:
     """Every garment the person won by crossing a place for the FIRST time in the last `dias` days, newest first, for the «while you were away»
     celebration: [{cosa, nombre, dato, zona}]. One query; place ids and dates never reach the output."""
@@ -461,7 +471,7 @@ def cosas_nuevas(db: Session, usuario_id: int, hoy: date, idioma: str, dias: int
         ~sa.exists().where(antes.usuario_id == PasoLugar.usuario_id, antes.pais == PasoLugar.pais, antes.lugar == PasoLugar.lugar,
                            antes.fecha < desde)).group_by(PasoLugar.pais, PasoLugar.lugar).order_by(sa.func.min(PasoLugar.fecha).desc())).all()
     salida, vistas = [], set()
-    for pais, lugar, _fecha in filas:
+    for pais, lugar, fecha in filas:
         try:
             x = vestuario_motor.vestuario(pais)["lugares"].get(lugar)
         except Exception:   # noqa: BLE001 - an unknown zone just has no garment
@@ -469,7 +479,9 @@ def cosas_nuevas(db: Session, usuario_id: int, hoy: date, idioma: str, dias: int
         if not x or x["cosa"] in vistas:
             continue
         vistas.add(x["cosa"])
-        salida.append({"cosa": x["cosa"], "nombre": i18n.t(f"viaje.cosa.{x['cosa']}", idioma), "dato": x["dato_en"] if idioma == "en" else x["dato"], "zona": pais})
+        cuando = premios.cuando_de(date.fromisoformat(str(fecha)[:10]), hoy, idioma)   # the day it was earned, not «today»
+        salida.append({"cosa": x["cosa"], "nombre": i18n.t(f"viaje.cosa.{x['cosa']}", idioma), "dato": x["dato_en"] if idioma == "en" else x["dato"], "zona": pais,
+                       **({"cuando": cuando} if cuando else {})})
     return salida
 
 

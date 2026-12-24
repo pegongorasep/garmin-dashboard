@@ -45,16 +45,31 @@ def _lugares_valen(lugares) -> bool:
 
 def _paso_vale(paso) -> bool:
     """El globito de «cosa nueva» en Hoy: el id de la cosa, su nombre, la frase y el nombre del lugar (opcional; `nuevo`: True si la persona cruzó ese lugar en los últimos 7 días; nunca el id del lugar ni fechas)."""
-    return (isinstance(paso, dict) and set(paso) - {"lugar", "nuevo"} == {"cosa", "nombre", "dato"} and re.fullmatch(r"[a-z_]{3,16}", str(paso["cosa"])) is not None
+    return (isinstance(paso, dict) and set(paso) - {"lugar", "nuevo", "cuando"} == {"cosa", "nombre", "dato"} and re.fullmatch(r"[a-z_]{3,16}", str(paso["cosa"])) is not None
             and isinstance(paso["nombre"], str) and isinstance(paso["dato"], str)
-            and ("lugar" not in paso or isinstance(paso["lugar"], str)) and ("nuevo" not in paso or paso["nuevo"] is True))
+            and ("lugar" not in paso or isinstance(paso["lugar"], str)) and ("nuevo" not in paso or paso["nuevo"] is True)
+            and ("cuando" not in paso or (isinstance(paso["cuando"], str) and len(paso["cuando"]) <= 30)))
 
 
 def _premio_vale(paso) -> bool:
     """The «new prize» globito that takes the place of `paso` (dances B7): {cosa «premio_<zone>_<clave>», titulo, dato, zona}."""
-    return (isinstance(paso, dict) and set(paso) == {"cosa", "titulo", "dato", "zona"}
+    return (isinstance(paso, dict) and set(paso) - {"cuando"} == {"cosa", "titulo", "dato", "zona"}
+            and ("cuando" not in paso or (isinstance(paso["cuando"], str) and len(paso["cuando"]) <= 30))
             and re.fullmatch(r"premio_(yucatan|holanda|camino_primitivo)_(baile[123]|mascota|oro)", str(paso["cosa"])) is not None
             and paso["zona"] in ("yucatan", "holanda", "camino_primitivo") and isinstance(paso["titulo"], str) and isinstance(paso["dato"], str))
+
+
+def _resumen_vale(x) -> bool:
+    """The one summary item of a long absence: {cosa «resumen_nuevas», nombre, dato, zona, lista (≤ 60 short texts), cosas (their ids)}."""
+    return (isinstance(x, dict) and set(x) == {"cosa", "nombre", "dato", "zona", "lista", "cosas"} and x["cosa"] == "resumen_nuevas"
+            and all(isinstance(x[k], str) for k in ("nombre", "dato")) and _zona_vale(x["zona"])
+            and isinstance(x["lista"], list) and len(x["lista"]) <= 60 and all(isinstance(t, str) and len(t) <= 120 for t in x["lista"])
+            and isinstance(x["cosas"], list) and len(x["cosas"]) <= 60 and all(isinstance(t, str) and len(t) <= 60 for t in x["cosas"]))
+
+
+def _novedad_vale(x) -> bool:
+    """One item of `ui.novedades`: a prize, a garment or the long-absence summary."""
+    return _premio_vale(x) or _resumen_vale(x) or (isinstance(x, dict) and _zona_vale(x.get("zona")) and _paso_vale({k: v for k, v in x.items() if k != "zona"}))
 
 
 def _zona_vale(zona) -> bool:
@@ -250,9 +265,7 @@ def problemas(datos: dict) -> list:
             isinstance(row, dict) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(row.get("fecha"))) for row in recent)):
         out.append("actividades_recientes no vale")
     novedades = (datos.get("ui") or {}).get("novedades")   # «while you were away»: prizes and garments, `paso` shapes with fixed texts
-    if novedades is not None and not (isinstance(novedades, list) and len(novedades) <= 60 and all(
-            _premio_vale(x) or (isinstance(x, dict) and _zona_vale(x.get("zona")) and _paso_vale({k: v for k, v in x.items() if k != "zona"}))
-            for x in novedades)):
+    if novedades is not None and not (isinstance(novedades, list) and len(novedades) <= 60 and all(_novedad_vale(x) for x in novedades)):
         out.append("ui.novedades no vale")
     pendiente = (datos.get("ui") or {}).get("pendiente")   # the one thing waiting on Hoy: a text and an in-app link
     if pendiente is not None and not (isinstance(pendiente, dict) and set(pendiente) == {"tipo", "texto", "href"}

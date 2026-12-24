@@ -714,3 +714,19 @@ console.log(JSON.stringify({ titulo: c.titulo, filas: c.filas.map((f) => f.id) }
 """)
     assert r["titulo"].startswith("t_cosas") and '"n":4' in r["titulo"]
     assert r["filas"] == ["a", "premio_yucatan_oro", "premio_yucatan_mascota", "b"]
+
+
+@con_node
+def test_viajes_novedades_say_the_day_earned_and_a_long_absence_is_one_summary_card():
+    r = _node("""
+const u = { viaje: { zona: "yucatan", viste: ["x"] }, novedades: [
+  { cosa: "hamaca", nombre: "Hamaca", dato: "d", zona: "yucatan", cuando: "el 15 de enero" }] };
+const una = CELEBRA_HOY.contenidoViajes(CELEBRA_HOY.pasosViajes(u), {}, []);
+const resumen = { cosa: "resumen_nuevas", nombre: "Ganaste 7 cosas mientras no estabas", dato: "", zona: "yucatan",
+  lista: ["A · el 3 de enero", "B · el 4 de enero"], cosas: ["a", "b"] };
+const v = CELEBRA_HOY.contenidoViajes(CELEBRA_HOY.pasosViajes({ viaje: { zona: "yucatan", viste: ["x"] }, novedades: [resumen] }), {}, []);
+console.log(JSON.stringify({ una: una.filas[0].texto, titulo: v.titulo, lineas: v.lineas, filas: v.filas.length, nuevas: v.datos.nuevas }));
+""")
+    assert r["una"] == "Hamaca · el 15 de enero"
+    assert r["titulo"] == "Ganaste 7 cosas mientras no estabas" and r["lineas"] == ["A · el 3 de enero", "B · el 4 de enero"]
+    assert r["filas"] == 1 and r["nuevas"] == ["a", "b"]

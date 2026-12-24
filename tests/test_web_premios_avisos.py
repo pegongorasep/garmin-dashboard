@@ -177,3 +177,24 @@ def test_data_json_carries_novedades_and_pendiente_and_passes_the_whitelist(web_
     ui = cl.get("/data.json").json()["ui"]
     assert [n["cosa"] for n in ui["novedades"]] == ["premio_yucatan_mascota", "premio_yucatan_baile1"]   # 10 days away: still announced
     assert ui["pendiente"]["tipo"] == "mascota" and ui["pendiente"]["href"] == "#monito/yucatan"
+
+
+def test_novedades_say_the_day_they_were_earned_and_more_than_five_become_one_summary(web_ctx):
+    """Simulation 2: things won while away were presented as today's; a long absence must not queue a dozen cards."""
+    from web import viaje_estado
+    from web.modelos import PasoLugar
+    from dashboard import validar
+    with web_ctx.sesiones() as db:
+        ana = usuario(db)
+        db.add(PasoLugar(usuario_id=ana, pais="yucatan", ruta="cancun", clave="p", lugar="izamal", fecha=date(2026, 12, 10)))
+        db.commit()
+        cosa = viaje_estado.cosas_nuevas(db, ana, date(2026, 12, 30), "es")[0]
+        assert cosa["cuando"] == "el 10 de diciembre"
+        assert "cuando" not in viaje_estado.cosas_nuevas(db, ana, date(2026, 12, 10), "es")[0]   # earned today: nothing to say
+        assert viaje_estado.cosas_nuevas(db, ana, date(2026, 12, 30), "en")[0]["cuando"] == "on December 10"
+    siete = [{"cosa": f"cosa_{'abcdefg'[i]}", "nombre": f"N{i}", "dato": "d", "zona": "yucatan", "cuando": "el 3 de enero"} for i in range(7)]
+    assert viaje_estado.resumir_novedades(siete[:5], "es") == siete[:5]
+    uno = viaje_estado.resumir_novedades(siete, "es")
+    assert len(uno) == 1 and uno[0]["nombre"] == "Ganaste 7 cosas mientras no estabas" and len(uno[0]["lista"]) == 7
+    assert uno[0]["lista"][0] == "N0 · el 3 de enero" and uno[0]["cosas"][0] == "cosa_a"
+    assert validar._novedad_vale(uno[0]) and validar._novedad_vale(siete[0])

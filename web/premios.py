@@ -301,6 +301,14 @@ def textos(zona: str, clave: str, elegida: bool, idioma: str) -> tuple[str, str]
 DIAS_AUSENTE = 28   # `recientes`: how far back «while you were away» looks (the phone remembers what it already celebrated)
 
 
+def cuando_de(fecha: date, hoy: date, idioma: str) -> str | None:
+    """«el 15 de enero» / «on January 15» for something earned on an earlier day than `hoy`; None for today (nothing to say)."""
+    if fecha >= hoy:
+        return None
+    mes = i18n.t("motor.meses_largos", idioma).split(",")[fecha.month - 1]
+    return i18n.t("motor.el_dia", idioma, d=fecha.day, mes=mes)
+
+
 def recientes(db: Session, uid: int, hoy: date, idioma: str, dias: int = DIAS_AUSENTE, filas: list | None = None) -> list[dict]:
     """Every prize won in the last `dias` days (never the silent backfill), most important first (gold, pet, dances high to low), each in the shape
     of `globito`: [{cosa «premio_<zona>_<clave>», titulo, dato, zona}]. «While you were away»: the phone celebrates the ones it has not seen.
@@ -316,7 +324,8 @@ def recientes(db: Session, uid: int, hoy: date, idioma: str, dias: int = DIAS_AU
     salida = []
     for p in ganados:
         titulo, dato = textos(p.zona, p.clave, p.eleccion is not None, idioma)
-        salida.append({"cosa": f"premio_{p.zona}_{p.clave}", "titulo": titulo, "dato": dato, "zona": p.zona})
+        cuando = cuando_de(p.fecha, hoy, idioma)
+        salida.append({"cosa": f"premio_{p.zona}_{p.clave}", "titulo": titulo, "dato": dato, "zona": p.zona, **({"cuando": cuando} if cuando else {})})
     return salida
 
 

@@ -99,19 +99,36 @@ const CELEBRA_HOY = (() => {
         premiosLlegada.push({ id, texto: q.titulo, href: q.href, ver: T("sitio.celebra.ver") });
       }
     }
-    const filasCosas = lista.map((x) => ({ id: x.paso.cosa, texto: [nombreDe(x), x.paso.titulo ? "" : x.paso.lugar, x.grupo].filter(Boolean).join(" · "),
-      href: verMonito(x.paso.zona || x.zona), ver: T("sitio.celebra.ver") }));
+    // a long absence: ONE summary item with a list
+    const unico = !nuevas.length && lista.length === 1 ? lista[0].paso : null;
+    const resumen = unico && unico.cosa === "resumen_nuevas" ? unico : null;
+    // «Faja · el 15 de enero»: the day it was earned is said when it was not today
+    const textoDe = (x) => {
+      const lugar = x.paso.titulo ? "" : x.paso.lugar;
+      return [nombreDe(x), lugar, x.grupo, x.paso.cuando].filter(Boolean).join(" · ");
+    };
+    const filaCosa = (x) => ({
+      id: resumen ? resumen.cosas[0] : x.paso.cosa,
+      texto: resumen ? T("sitio.celebra.todo_monito") : textoDe(x),
+      href: verMonito(x.paso.zona || x.zona),
+      ver: T("sitio.celebra.ver"),
+    });
+    const filasCosas = lista.map(filaCosa);
     const filas = [...filasLlegada, ...premiosLlegada, ...filasCosas];
-    const lineas = !nuevas.length && lista.length === 1 && lista[0].paso.dato ? [lista[0].paso.dato] : [];
+    const lineas = resumen ? resumen.lista : !nuevas.length && lista.length === 1 && lista[0].paso.dato ? [lista[0].paso.dato] : [];
     const primera = lista[0] || nuevas[0], fuente = primera.fuente || {};
-    const cosas = [...premiosLlegada.map((r) => ({ id: r.id, nombre: r.texto })), ...lista.map((x) => ({ id: x.paso.cosa, nombre: nombreDe(x) }))];
+    const deResumen = resumen ? resumen.cosas.map((id, i) => ({ id, nombre: resumen.lista[i] || "" })) : null;
+    const cosasLista = deResumen || lista.map((x) => ({ id: x.paso.cosa, nombre: nombreDe(x) }));
+    const cosas = [...premiosLlegada.map((r) => ({ id: r.id, nombre: r.texto })), ...cosasLista];
     let titulo;
     if (nuevas.length) {
       const ll = nuevas[0].llegada, grupo = nuevas[0].grupo || "", otra = ll.veces >= 2;   // a group arrival says whose it is
       if (grupo && otra) titulo = T("sitio.celebra.g_t_otra_vez", { ruta: ll.ruta, n: ll.veces, grupo });
       else if (grupo) titulo = T("sitio.celebra.g_t_llegaste", { ruta: ll.ruta, grupo });
       else titulo = otra ? T("sitio.celebra.t_otra_vez", { ruta: ll.ruta, n: ll.veces }) : T("sitio.celebra.t_llegaste", { ruta: ll.ruta });
-    } else titulo = lista.length === 1 ? T("sitio.celebra.t_cosa", { nombre: nombreDe(primera) }) : T("sitio.celebra.t_cosas", { n: lista.length });
+    } else if (resumen) titulo = resumen.nombre;
+    else if (lista.length === 1) titulo = T("sitio.celebra.t_cosa", { nombre: nombreDe(primera) });
+    else titulo = T("sitio.celebra.t_cosas", { n: lista.length });
     return {
       escena: "cosa", titulo, lineas, filas,
       marcas: Object.fromEntries([...nuevas.map((x) => x.llegada.id), ...cosas.map((c) => c.id)].map((id) => [id, 1])),
@@ -123,7 +140,9 @@ const CELEBRA_HOY = (() => {
   const pasosViajes = (u) => {
     const items = [], v = (u || {}).viaje;
     const mira = (x) => ({ viste: x.viste, foto: x.foto, reloj: x.reloj });
-    if (v && v.paso) items.push({ paso: v.paso, zona: v.paso.zona || v.zona, fuente: mira(v) });
+    // the card's own «new thing» does not know the day it was earned: the novedades entry of the same thing does
+    const cuandoDe = (cosa) => ((((u || {}).novedades || []).find((n) => n && n.cosa === cosa)) || {}).cuando;
+    if (v && v.paso) items.push({ paso: { ...v.paso, cuando: cuandoDe(v.paso.cosa) }, zona: v.paso.zona || v.zona, fuente: mira(v) });
     for (const g of (u || {}).viajes_grupo || []) {
       if (!g || !g.paso) continue;
       // the Viajes card's corredores carry no `yo`: Python sends the viewer first (web/viaje_grupo._corredores_hoy)
