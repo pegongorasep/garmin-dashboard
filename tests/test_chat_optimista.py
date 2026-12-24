@@ -254,6 +254,53 @@ return out;
     assert out["sinRed"] is False and out["error500"] is False and out["despues"] is True and out["total"] == 4
 
 
+def test_refresh_with_notice_resolves_early_and_vibrates(web_ctx):
+    out = _correr(web_ctx, lambda m: "#viaje", """
+const out = {};
+const original2 = globalThis.fetch;
+let modo = "bien";
+let soltarGrupo = null;
+const pedidos = [];
+globalThis.fetch = (url, opciones = {}) => {
+  const u = String(url);
+  pedidos.push(u);
+  if (u.startsWith("data.json")) {
+    if (modo === "500") return Promise.resolve({ ok: false, status: 500, json: async () => ({}) });
+    const copia = JSON.parse(JSON.stringify(datos));
+    return Promise.resolve({ ok: true, status: 200, json: async () => copia });
+  }
+  if (/^\\/api\\/grupos\\/\\d+$/.test(u)) return new Promise((res) => { soltarGrupo = () => res({ ok: true, status: 200, json: async () => ({}) }); });
+  return original2(url, opciones);
+};
+const pulsos = [];
+window.AhiApp = { vibra: (k) => pulsos.push(k) };
+grupoCache.grupos["7"] = { id: 7 };
+out.sinOpcion = await AhiDatos.actualizar();
+out.avisoSinOpcion = !!document.getElementById("toast-accion");
+out.resuelveConGrupoColgado = await Promise.race([AhiDatos.actualizar({ aviso: true }), new Promise((r) => setTimeout(() => r("colgado"), 2000))]);
+out.avisoOk = (document.getElementById("toast-accion") || {}).textContent;
+out.pulsosOk = pulsos.slice();
+if (soltarGrupo) soltarGrupo();
+modo = "500";
+pulsos.length = 0;
+out.falla = await AhiDatos.actualizar({ aviso: true });
+const toast = document.getElementById("toast-accion") || {};
+out.avisoMal = toast.textContent;
+out.avisoMalClase = toast.className;
+out.pulsosMal = pulsos.slice();
+window.AhiApp = { vibra: () => { throw new Error("boom"); } };
+vibrarApp("toque");
+delete window.AhiApp;
+vibrarApp("toque");
+out.sinPuente = true;
+return out;
+""")
+    assert out["sinOpcion"] is True and out["avisoSinOpcion"] is False
+    assert out["resuelveConGrupoColgado"] is True and out["avisoOk"] == "Actualizado" and out["pulsosOk"] == ["listo"]
+    assert out["falla"] is False and out["avisoMal"] == "No se pudo actualizar" and "malo" in out["avisoMalClase"] and out["pulsosMal"] == []
+    assert out["sinPuente"]
+
+
 def test_skeleton_screens_no_longer_use_the_logo_loader():
     """The logo loader (`DS.cargando`) stays only for the app start (`#carga`, painted by index.html/vistas.js) and the catalog."""
     permitidos = {"componentes.js", "catalogo.js"}   # the definition, and its sample in /diseno

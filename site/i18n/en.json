@@ -905,6 +905,8 @@
 "sitio.red.red": "We couldn't reach the server. Try again.",
 "sitio.red.servidor": "The server had a problem ({codigo}). Try again in a moment.",
 "sitio.red.timeout": "It took too long to respond. Try again.",
+"sitio.refresco_mal": "Couldn't refresh",
+"sitio.refresco_ok": "Updated",
 "sitio.reloj.ahora_no": "Not now",
 "sitio.reloj.dar_permiso": "Give permission",
 "sitio.reloj.parado_act": "No activities have arrived from your watch in {n} days",

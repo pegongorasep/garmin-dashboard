@@ -15,7 +15,7 @@ public enum PullRefresh {
     /// Returns "ok" (refreshed), "falso" (the web could not) or "falta" (no such function: server-rendered or old page).
     public static let script = """
     if (!window.AhiDatos || typeof window.AhiDatos.actualizar !== 'function') return 'falta';
-    try { return (await window.AhiDatos.actualizar()) === true ? 'ok' : 'falso'; } catch (e) { return 'falso'; }
+    try { return (await window.AhiDatos.actualizar({ aviso: true })) === true ? 'ok' : 'falso'; } catch (e) { return 'falso'; }
     """
 
     /// Only an "ok" answer ends the spinner without reloading; anything else (missing function, false, error, no answer) reloads.

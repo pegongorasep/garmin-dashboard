@@ -196,6 +196,7 @@ function chatPendienteEnviar(S, p) {
       if (!m || !m.id) throw new Error("");
       chatPendienteQuitar(S, p);
       chatConfirmado(S, m.id);
+      vibrarApp("listo");
       S.alConfirmar(m);
     } catch (e) {
       if (!S.pend.includes(p)) return;

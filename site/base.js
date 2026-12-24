@@ -87,6 +87,7 @@ function avisarAccion(texto, malo) {
   el.setAttribute("role", malo ? "alert" : "status");
   el.textContent = texto;
   document.body.append(el);
+  if (!malo) vibrarApp("listo");
   setTimeout(() => retirarSuave(el), malo ? 6000 : 2500);
 }
 const ACCIONES_EN_VUELO = new Set();
@@ -168,6 +169,11 @@ function avisarIdiomaApp(idioma) {
 /** Inside the native app only: tells it the web's theme, "light" | "dark" (docs/CONTRATO_APP.md §2). No-op in plain Chrome/PWA. */
 function avisarTemaApp(tema) {
   try { if (window.AhiApp && window.AhiApp.tema) window.AhiApp.tema(tema); } catch (e) {}
+}
+/** Inside the native app only: a short haptic pulse, kind "toque" | "listo" | "festejo" (docs/CONTRATO_APP.md §2).
+ *  No-op in plain Chrome/PWA and in apps older than 1.1.0 (no `vibra`); never throws. */
+function vibrarApp(tipo) {
+  try { if (window.AhiApp && typeof window.AhiApp.vibra === "function") window.AhiApp.vibra(tipo); } catch (e) {}
 }
 /** Plural simple: Tn("sitio.corrida", 3) usa sitio.corrida_1 o sitio.corrida_n con {n}. */
 const Tn = (base, n, vars) => T(`${base}_${n === 1 ? "1" : "n"}`, { n, ...(vars || {}) });

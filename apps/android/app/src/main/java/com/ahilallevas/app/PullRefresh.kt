@@ -18,7 +18,7 @@ object PullRefresh {
      */
     const val SCRIPT = "(function(){var d=window.AhiDatos;if(!d||typeof d.actualizar!=='function')return 'falta';" +
         "var f=function(ok){window.AhiApp&&window.AhiApp.refrescoListo(!!ok)};" +
-        "try{d.actualizar().then(f,function(){f(false)})}catch(e){return 'falta'}return 'espera'})()"
+        "try{d.actualizar({aviso:true}).then(f,function(){f(false)})}catch(e){return 'falta'}return 'espera'})()"
 
     /** True when the function is missing: the page must be fully reloaded right away. */
     fun recargarYa(resultado: String?): Boolean = resultado?.trim()?.trim('"') != "espera"

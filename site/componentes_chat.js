@@ -491,6 +491,7 @@
       btnVer.setAttribute("aria-label", si ? verMenos : verMas);
       if (resumen) resumen.setAttribute("aria-expanded", String(si));
       pinta();
+      if (!sinAviso) vibrarApp("toque");
       if (alExpandir && !sinAviso) alExpandir(si);
     };
     nodo.ocupado = (si) => {

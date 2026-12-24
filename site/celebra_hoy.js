@@ -221,7 +221,9 @@ const CELEBRA_HOY = (() => {
     l.actual = nueva;
     if (vieja && vieja.nodo && vieja.nodo.isConnected && !vieja.cerrada) vieja.nodo.replaceWith(t.nodo);
     else l.donde().prepend(t.nodo);
-    t.abrir({ jugar: !o.juega || o.juega() });
+    const jugar = !o.juega || o.juega();
+    if (jugar) vibrarApp("festejo");
+    t.abrir({ jugar });
   }
 
   /** Arma o cancela la espera de cada lugar según se vea. Se llama al pintar, al cambiar de vista y al volver a la app. */

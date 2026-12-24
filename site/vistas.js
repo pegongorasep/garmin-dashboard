@@ -644,36 +644,48 @@ async function recargarDatos(soloViaje = false) {
     repintarVistas();
   } catch (e) { console.error("recargarDatos:", e); }
 }
-/** Refreshes everything the page shows without a reload: data.json, the groups list and each cached group, then repaints through
- *  `repintarVistas` (scroll and open/closed state stay as that path keeps them). Returns true when data.json arrived and was painted,
- *  false otherwise; never throws. Calls made while one is running share it (one set of requests). The native apps call it
- *  to pull-to-refresh (docs/CONTRATO_APP.md). */
+/** Refreshes what the page shows without a reload: data.json and the groups list (fetched in parallel), repainted through
+ *  `repintarVistas` (scroll and open/closed state stay as that path keeps them). Resolves true as soon as they are painted; the cached
+ *  groups are re-fetched afterwards in the background. Resolves false when data.json did not arrive; never throws. Calls made
+ *  while one is running share it (one set of requests). `{ aviso: true }` (the apps' pull to refresh) also shows «Actualizado» /
+ *  «No se pudo actualizar» through `avisarAccion`; the first call's option wins. Used by the apps (docs/CONTRATO_APP.md). */
 let refrescoEnCurso = null;
-function actualizarPagina() {
+function actualizarPagina(opciones) {
   if (refrescoEnCurso) return refrescoEnCurso;
+  const conAviso = !!(opciones && opciones.aviso === true);
   refrescoEnCurso = refrescarTodo()
     .catch((e) => { console.warn("actualizarPagina:", e); return false; })
+    .then((ok) => {
+      if (conAviso) avisarAccion(T(ok ? "sitio.refresco_ok" : "sitio.refresco_mal"), !ok);
+      return ok;
+    })
     .finally(() => { refrescoEnCurso = null; });
   return refrescoEnCurso;
 }
 async function refrescarTodo() {
+  const pedidoLista = nGrupos() > 0 ? grupoGet("/api/grupos").catch(() => null) : null;
   const resp = await pedirDatosNuevos();
   if (!resp.ok) return false;
   const nuevos = await resp.json();
   const hayGrupos = Number((nuevos.ui || {}).grupos || 0) > 0 || nGrupos() > 0;
-  if (hayGrupos) {
-    const lista = await grupoGet("/api/grupos").catch(() => null);
-    if (lista) grupoCache.lista = lista;
-    const ids = Object.keys(grupoCache.grupos);
-    await Promise.all(ids.map((id) => grupoBajar(id).catch(() => null)));
-  }
+  const lista = hayGrupos ? await (pedidoLista || grupoGet("/api/grupos").catch(() => null)) : null;
+  if (lista) grupoCache.lista = lista;
   datos = nuevos;
   pintarEncabezado();
   repintarVistas();
-  const montada = document.querySelectorAll("#vista-grupo .chat-chico");
-  montada.forEach((el) => { if (el.llenar) el.llenar(); });
-  chatPonerGlobitos();
+  repintarChats();
+  refrescarGruposAtras();
   return true;
+}
+function repintarChats() {
+  document.querySelectorAll("#vista-grupo .chat-chico").forEach((el) => { if (el.llenar) el.llenar(); });
+  chatPonerGlobitos();
+}
+/** Background half of the refresh: each cached group is fetched again (in parallel) and the chats repainted when they are back. */
+function refrescarGruposAtras() {
+  const ids = Object.keys(grupoCache.grupos);
+  if (!ids.length) return;
+  Promise.all(ids.map((id) => grupoBajar(id).catch(() => null))).then(repintarChats).catch(() => {});
 }
 // Otras páginas de la web (p. ej. la vista previa de «Quiero un plan») cargan estos scripts solo para pintar piezas (tarjetaPlan):
 // sin #app no arranca nada.
@@ -684,8 +696,11 @@ window.addEventListener("franja:lista", () => recargarDatos());
 /** Hook for the Android app (`evaluateJavascript`): a native sync (Health Connect) changed data on the server while this page is open;
  *  re-fetch data.json quietly, like after `franja:lista` (no bar, no reload). Plain Chrome never calls it. */
 window.AhiDatos = { refrescar: () => recargarDatos() };
-/** Pull-to-refresh for the apps: `AhiDatos.actualizar()` -> Promise<boolean> (see `actualizarPagina`). */
-window.AhiDatos.actualizar = () => actualizarPagina();
+document.addEventListener("click", (ev) => {   // light tap on the bottom tabs (apps only)
+  if (ev.target && ev.target.closest && ev.target.closest(".tabs a")) vibrarApp("toque");
+});
+/** Pull-to-refresh for the apps: `AhiDatos.actualizar({ aviso: true })` -> Promise<boolean> (see `actualizarPagina`). */
+window.AhiDatos.actualizar = (opciones) => actualizarPagina(opciones);
 window.addEventListener("franja:mes", () => {   // llegó otro mes del historial: «Llevamos N de 12 meses» de Hoy se pone al día
   const barras = (((datos || {}).ui || {}).primer_inicio || {}).barras;
   if (barras && barras.vista === "historial") recargarDatos();
