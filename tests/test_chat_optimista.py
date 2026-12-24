@@ -324,3 +324,18 @@ def test_skeleton_screens_no_longer_use_the_logo_loader():
     assert 'role: "status", "aria-busy": "true"' in nav and "solo-lector" in nav
     css = (SITE / "componentes.css").read_text(encoding="utf-8")
     assert "prefers-reduced-motion: reduce) { .esq { animation: none; }" in css and "@media (prefers-reduced-motion: reduce) { .cb-entra" in css
+
+
+def test_day_separator_only_moves_forward_and_never_repeats_hoy(web_ctx):
+    """P: notices and messages compare the same local days; a timestamp out of order never adds a second «Hoy» below newer lines."""
+    out = _correr(web_ctx, lambda m: f"#juntos/{m.gid}/chat", """
+const ahoraIso = new Date().toISOString(), ayer = new Date(Date.now() - 86400000).toISOString();
+const S = chatS;
+S.pend = [];
+const m = (id, creado, tipo = "texto") => ({ id, tipo, yo: false, texto: `t${id}`, creado, autor: { id: 7, nombre: "Otra" }, reacciones: [] });
+S.msgs = [m(1, ayer), m(2, ahoraIso), m(3, ayer, "auto"), m(4, ahoraIso)];   // id 3 is a notice stamped «yesterday» after today's line
+const nodos = chatNodos(S);
+const dias = nodos.filter((n) => n.className === "cb-dia").map((n) => n.textContent);
+return { dias, total: nodos.length };
+""")
+    assert out["dias"] == ["Ayer", "Hoy"] and out["total"] == 6   # two separators, four lines: no second «Hoy»

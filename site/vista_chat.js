@@ -18,6 +18,8 @@ function chatRefrescarLista() {
 let chatS = null;   // el chat a la vista (null si no hay): su estado, su temporizador y sus nodos
 const chatFecha = (iso) => new Date(/Z$|[+-]\d\d:?\d\d$/.test(iso) ? iso : `${iso}Z`);   // el servidor manda UTC sin zona
 const chatClaveDia = (f) => `${f.getFullYear()}-${f.getMonth()}-${f.getDate()}`;
+// the local day as a number: days are compared in order
+const chatInicioDia = (f) => new Date(f.getFullYear(), f.getMonth(), f.getDate()).getTime();
 const chatDiaTexto = (f) => {
   const hoy = new Date(), ayer = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - 1);
   if (chatClaveDia(f) === chatClaveDia(hoy)) return T("sitio.gr.f.hoy");
@@ -76,12 +78,19 @@ function chatBurbuja(S, m, mismo) {
 /** Los nodos de la lista: separadores de día, avisos automáticos y burbujas (consecutivos del mismo autor y día: nombre y foto una sola vez). */
 function chatNodos(S) {
   const out = [];
-  let prev = null, diaPrev = null;
+  let prev = null, diaPrev = null, inicioPrev = -Infinity;
   const animar = S.pintado && !S.sinAnimar && !S.panel.hidden;
   const todos = [...S.msgs, ...S.pend.map((p) => ({ pendiente: p, yo: true, creado: p.creado }))];
   for (const m of todos) {
     const f = chatFecha(m.creado), dia = chatClaveDia(f);
-    if (dia !== diaPrev) { out.push(DS.chatDia(chatDiaTexto(f))); diaPrev = dia; prev = null; }
+    const inicio = chatInicioDia(f);
+    // a day separator only when the local day moves forward (the same rule for notices and messages)
+    if (dia !== diaPrev && inicio > inicioPrev) {
+      out.push(DS.chatDia(chatDiaTexto(f)));
+      diaPrev = dia;
+      inicioPrev = inicio;
+      prev = null;
+    }
     const clave = m.pendiente ? m.pendiente.tmp : m.id;
     const entra = animar && !S.vistos.has(clave);
     S.vistos.add(clave);
@@ -103,6 +112,19 @@ function chatNodos(S) {
   return out;
 }
 
+/** Scrolls the list to the newest message now and again once the layout (entry animation, fonts) has settled; a photo that loads later
+ *  also keeps it at the end while the person has not scrolled up (`alFondo`). */
+function chatBajar(S) {
+  const abajo = () => { if (chatVivo(S) && S.alFondo !== false && !S.panel.hidden) S.lista.scrollTop = S.lista.scrollHeight; };
+  S.lista.scrollTop = S.lista.scrollHeight;
+  requestAnimationFrame(abajo);
+  setTimeout(abajo, 350);
+  if (!S.escuchaFotos) {
+    S.escuchaFotos = true;
+    S.lista.addEventListener("load", abajo, true);
+  }
+}
+
 /** Repinta la lista. `abajo`: baja al final; `delta`: se agregaron anteriores arriba (el scroll no salta); si no, se queda donde estaba. */
 function chatPintar(S, { abajo = false, delta = false } = {}) {
   const oculto = S.panel.hidden, alto = S.lista.scrollHeight, top = S.lista.scrollTop;
@@ -111,7 +133,7 @@ function chatPintar(S, { abajo = false, delta = false } = {}) {
     : [DS.estadoVacio({ arte: ARTE.personas({ libres: true }), titulo: T("sitio.chat.vacio_t"), texto: T("sitio.chat.vacio_x") })]));
   S.anteriores.hidden = !S.hayAnteriores;
   if (oculto) { if (abajo) S.alFondo = true; }   // sin medidas: al mostrar el panel se baja o se vuelve a donde iba (`chatMostrar`)
-  else if (abajo) { S.lista.scrollTop = S.lista.scrollHeight; S.alFondo = true; }
+  else if (abajo) { chatBajar(S); S.alFondo = true; }
   else S.lista.scrollTop = delta ? top + (S.lista.scrollHeight - alto) : top;
   if (abajo || chatCerca(S)) { S.nuevos.hidden = true; S.visto = S.ultimo; }
   S.pintado = true;
@@ -514,7 +536,7 @@ function chatLleno(S, r) {
 /** El panel Chat pasó a la vista: se recuerda el scroll, se pide lo nuevo de inmediato (renueva la presencia), se marca leído y se sondea. */
 function chatMostrar(S) {
   if (!S.listo) return;
-  S.lista.scrollTop = S.alFondo ? S.lista.scrollHeight : S.top;
+  if (S.alFondo) chatBajar(S); else S.lista.scrollTop = S.top;
   if (S.alFondo) { S.nuevos.hidden = true; S.visto = S.ultimo; }
   chatMarcar(S);
   chatPedirYa();
