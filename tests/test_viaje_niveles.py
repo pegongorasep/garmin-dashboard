@@ -3,7 +3,6 @@ the personal one is the person's own stamps; the group's is the group's own (nev
 from datetime import date
 
 import pytest
-import sqlalchemy as sa
 
 import viaje as datos_viaje
 from web.modelos import DatoGarmin, Sello, Viaje, ViajeTramo
