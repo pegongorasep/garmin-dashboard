@@ -111,7 +111,7 @@ def test_permisos_y_validaciones(m, web_ctx):
     assert m.ver("Fuera").status_code == 404
     assert m.elegir("progreso", "Fuera").status_code == 404
     assert m.ver("Beto").status_code == 200
-    assert m.elegir("progreso", "Beto").status_code == 403   # miembro sin rol admin
+    # a plain member may start a group with no route (test_web_grupo_sin_ruta.py); with one running, only the admin
     assert m.elegir("nada").status_code == 400
     assert m.elegir("progreso", pais="atlantida").status_code == 400
     assert m.cl["Ana"].post(f"/api/grupos/{m.gid}/viaje/elegir", data={"csrf": "malo", "pais": "yucatan", "ruta": "progreso"}).status_code == 403
@@ -121,11 +121,11 @@ def test_permisos_y_validaciones(m, web_ctx):
 
 def test_sin_empezar_lista_blanca_y_puede_elegir(m):
     a, b = m.ver("Ana").json(), m.ver("Beto").json()
-    assert set(a) == CLAVES and a["estado"] == "sin_empezar" and a["puede_elegir"] is True and b["puede_elegir"] is False
+    assert set(a) == CLAVES and a["estado"] == "sin_empezar" and a["puede_elegir"] is True and b["puede_elegir"] is True   # no route yet: any member may start it
     assert a["personas"] == [] and a["otros"] == {"km": 0.0, "pct": 0.0} and a["ruta"] is None
     ids = [r["id"] for r in a["rutas"]]
     assert ids[:3] == ["cancun", "bacalar", "vuelta"] and "progreso" in ids and len(ids) == len(set(ids))   # de grupo y personales, sin repetir
-    assert a["textos"]["ritmo"] != b["textos"]["ritmo"]
+    assert a["textos"]["ritmo"] == b["textos"]["ritmo"]
     assert a["mapa"]["vida_total"] > len(a["mapa"]["vida"]) > 0
     assert set(a["rutas"][0]) == {"id", "nombre", "km", "dato", "dibujo", "paradas", "base", "caminata", "avance_km", "pct", "hecha", "recomendada",
                                    "en_curso", "detalle", "vista", "escenas", "escenas_regreso", "regreso_km", "regreso_pct", "sentido", "puede_regreso",
@@ -251,7 +251,6 @@ def test_tras_llegar_no_suma_hasta_que_el_admin_elija(m):
     assert m.ver().json()["estado"] == "llego"
     m.corre("Ana", 25, 7.0)
     m.dia(25)
-    assert m.elegir("progreso", "Beto").status_code == 403
     r = m.ver().json()
     assert r["estado"] == "llego" and r["km"] == 35
     r = m.elegir("izamal").json()   # empieza la siguiente: lo hecho tras la llegada (el 25) pasa a ella
@@ -559,8 +558,8 @@ def test_resumen_en_la_pagina_del_grupo(m, web_ctx):
         r = m.cl[quien].get(f"/api/grupos/{m.gid}")
         assert r.status_code == 200
         return r.json()["viaje"]
-    assert viaje("Ana") == {"estado": "sin_empezar", "ruta": None, "sentido": "ida"}   # solo el admin ve la invitación
-    assert viaje("Beto") is None
+    assert viaje("Ana") == {"estado": "sin_empezar", "ruta": None, "sentido": "ida"}   # the invitation shows to every member
+    assert viaje("Beto") == {"estado": "sin_empezar", "ruta": None, "sentido": "ida"}   # no route yet: any member may start it
     m.elegir("progreso")
     for q in ("Ana", "Beto"):
         v = viaje(q)
@@ -598,7 +597,6 @@ def test_grupo_en_holanda_ver_pais_y_cambiar_al_llegar(m):
     assert d["estado"] == "llego" and d["previa"] is False
     p = m.cl["Ana"].get(f"/api/grupos/{m.gid}/viaje?pais=holanda").json()
     assert p["previa"] is True and p["estado"] == "sin_empezar" and p["pais"]["id"] == "holanda" and p["personas"] == [] and "Escoge" in p["textos"]["ritmo"]
-    assert m.elegir("maastricht", "Beto", pais="holanda").status_code == 403
     r = m.elegir("maastricht", pais="holanda")
     d = r.json()
     assert r.status_code == 200 and d["estado"] == "en_camino" and d["pais"]["id"] == "holanda" and d["ruta"]["km"] == 225
@@ -660,7 +658,7 @@ def test_abandonar_solo_el_admin_con_csrf_e_idempotente(m, web_ctx):
     assert d["textos"]["llego_t"] == "" and m.sellos() == []
     assert abandonar(m, "progreso").json() == d == m.ver().json()
     miembro = m.ver("Beto").json()
-    assert miembro["estado"] == "sin_ruta" and miembro["puede_elegir"] is False
+    assert miembro["estado"] == "sin_ruta" and miembro["puede_elegir"] is True   # no active route: any member may pick
     for q in ("Ana", "Beto"):
         assert m.cl[q].get(f"/api/grupos/{m.gid}").json()["viaje"] == {"estado": "sin_ruta", "ruta": None, "sentido": "ida"}
     p = m.ver().json() and m.cl["Ana"].get(f"/api/grupos/{m.gid}/viaje?pais=holanda").json()

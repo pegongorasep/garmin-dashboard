@@ -84,9 +84,9 @@ def _borrar_grupo(db: Session, grupo_id: int) -> None:
     db.execute(sa.delete(Grupo).where(Grupo.id == grupo_id))
 
 
-def _salir(db: Session, grupo_id: int, usuario_id: int) -> None:
-    """Quita a la persona; si era la única se borra el grupo; si era la admin, la más antigua pasa a admin.
-    Antes fija sus km del viaje del grupo (si lo hay): se quedan en gris y sin su nombre."""
+def _salir(db: Session, grupo_id: int, usuario_id: int, linea: bool = False) -> None:
+    """Quita a la persona; si era la única se borra el grupo; si era la admin, la más antigua pasa a admin (y el chat lo dice).
+    Antes fija sus km del viaje del grupo (si lo hay): se quedan en gris y sin su nombre. Con `linea` el chat dice que salió."""
     _congelar_recibos(db, [usuario_id])
     _viaje().cierra(db, grupo_id, usuario_id)
     db.execute(sa.delete(ChatLeido).where(ChatLeido.grupo_id == grupo_id, ChatLeido.usuario_id == usuario_id))   # sus mensajes se quedan
@@ -98,8 +98,12 @@ def _salir(db: Session, grupo_id: int, usuario_id: int) -> None:
     if not resto:
         _borrar_grupo(db, grupo_id)
         return
+    from . import chat   # aquí adentro: chat -> grupos
+    if linea:
+        chat.linea_de_membresia(db, grupo_id, usuario_id, "salio")
     if not any(m.rol == "admin" for m in resto):
         resto[0].rol = "admin"
+        chat.linea_de_membresia(db, grupo_id, resto[0].usuario_id, "admin")
     db.execute(sa.update(InvitacionGrupo).where(InvitacionGrupo.creada_por == usuario_id).values(creada_por=None))
     db.execute(sa.update(Grupo).where(Grupo.id == grupo_id, Grupo.creado_por == usuario_id).values(creado_por=None))
 
@@ -360,6 +364,8 @@ def unir(request: Request, db: Session, usuario: Usuario, grupo: Grupo) -> str |
             return "muchos"
         db.add(MiembroGrupo(grupo_id=grupo.id, usuario_id=usuario.id))
         db.flush()
+        from . import chat   # aquí adentro: chat -> grupos
+        chat.linea_de_membresia(db, grupo.id, usuario.id, "entro")
         _viaje().entra(db, grupo.id, usuario.id, _viaje().hoy_de(request, db, usuario), request.app.state.reloj)
         db.commit()
     return None
@@ -470,7 +476,7 @@ def salir(gid: int, request: Request, form=Depends(formulario), usuario=Depends(
         return sin_sesion()
     if propio(request, usuario, db, gid) is None:
         return Response(status_code=404)
-    _salir(db, gid, usuario.id)
+    _salir(db, gid, usuario.id, linea=True)
     db.commit()
     return RedirectResponse("/grupos", 303)
 
@@ -513,6 +519,9 @@ def cambiar_admin(gid: int, uid: int, request: Request, form=Depends(formulario)
             return Response(status_code=403)
         if admin_de(p[0], objetivo) and sum(admin_de(p[0], m) for m, _ in miembros_de(db, gid)) <= 1:
             return Response(status_code=403)
+    if hacer and not admin_de(p[0], objetivo):
+        from . import chat   # aquí adentro: chat -> grupos
+        chat.linea_de_membresia(db, gid, uid, "admin")
     objetivo.rol = "admin" if hacer else "miembro"
     db.commit()
     return RedirectResponse(f"/grupos/{gid}", 303)
