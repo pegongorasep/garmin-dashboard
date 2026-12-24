@@ -38,7 +38,7 @@ def test_cambiar_en_ajustes_y_data_json(web_ctx):
     post(cl, "/unidades", unidades="furlongs")
     assert unidad(web_ctx, uid) == "mi"
     page = cl.get("/ajustes?ok=unidades").text
-    assert '<option value="mi" selected>' in page and "unidades cambiadas" in page
+    assert 'value="mi" aria-pressed="true"' in page and 'value="km" aria-pressed="false"' in page and "unidades cambiadas" in page
 
 
 def test_the_selector_shows_with_and_without_a_plan(web_ctx):

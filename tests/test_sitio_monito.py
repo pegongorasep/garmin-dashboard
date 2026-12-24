@@ -80,7 +80,7 @@ def test_tu_monito_abre_un_menu_chico_en_el_mapa_y_la_liga_usa_el_acento():
     assert "monito-menu-visto" in viaje and 'v-yo-mas v-pulso' in viaje and "sinMovimiento()" in viaje.split("v-yo-mas v-pulso")[0].split("let visto")[1]
     css = (SITE / "viaje.css").read_text(encoding="utf-8")
     liga = [r for r in css.splitlines() if r.startswith(".v-monito {")][0]
-    assert "color: var(--accent)" in liga and "font: 600 13px" in liga
+    assert "color: var(--accent)" in liga and "font: 600 var(--text-s)" in liga
     assert "var(--accent)" in [r for r in css.splitlines() if r.startswith(".v-yo-mas circle")][0]
     grupo = (SITE / "vista_grupo.js").read_text(encoding="utf-8")
     assert "DS.menuChico(l.boton" in grupo and "sitio.monito.menu_bailar" in grupo and "monito-menu-visto" in grupo

@@ -159,7 +159,8 @@ function lineaPendiente() {
   const p = ui().pendiente;
   if (!p || !p.texto || !p.href) return null;
   const texto = h("span", { class: "pendiente-t" }, p.texto);
-  return h("a", { class: "pendiente ancha", href: p.href }, texto, h("span", { "aria-hidden": "true" }, "›"));
+  const clase = p.tipo === "mascota" ? "pendiente ancha premio" : "pendiente ancha";
+  return h("a", { class: clase, href: p.href }, texto, h("span", { "aria-hidden": "true" }, "›"));
 }
 
 /** Aviso que se puede dar por «Entendido» (solo en tu propia cuenta de la web). Python da `ui.avisos[id]` = huella de lo que dice;
@@ -343,8 +344,8 @@ function pintarSemana(d) {
   const sems = semanasHoy(d), s = sems[semIdx];
   const caja = $("hoy-semana");
   if (!s) { caja.replaceChildren(); return; }
-  const accion = accionRegistrar(), corridas = tarjetaTusCorridas(d, s, accion);   // el «+» va en la lista; sin lista, en la semana
-  caja.replaceChildren(...[selectorSemana(d), tarjetaEstaSemana(d, s, corridas ? null : accion), corridas].filter(Boolean));
+  const corridas = tarjetaTusCorridas(d, s);
+  caja.replaceChildren(...[selectorSemana(d), tarjetaEstaSemana(d, s), corridas].filter(Boolean));
   DS.animar.unaVez();   // el selector repinta sin cambiar de vista
 }
 
@@ -514,19 +515,13 @@ function tarjetaPasos(b) {
   return ranura;
 }
 
-/** «+» de «Registrar actividad» para el encabezado de una tarjeta, solo con Garmin (`ui.primer_inicio.discreto`) y si se puede registrar; si no, null.
- *  Con Garmin el botón grande (`botonRegistrar`) se va, salvo que Hoy no tenga ninguna tarjeta donde ponerlo. */
-function accionRegistrar() {
+/** Under the cards of Hoy, only for someone with NO connected source (`ui.primer_inicio.con_fuente`, decided in Python):
+ *  a small link to log by hand. Everyone else finds «Anotar a mano» in the menu; the right way to use the app is a watch
+ *  or the phone. Old data without the key: nothing. */
+function botonRegistrar() {
   const pi = ui().primer_inicio || {};
-  return pi.discreto === true && pi.registrar ? { href: pi.registrar, etiqueta: T("sitio.pi.registrar_a") } : null;
-}
-
-/** «+ Registrar actividad» grande, bajo la sesión (lo decide Python, ui.primer_inicio): sin Garmin, o con Garmin si Hoy no tiene
- *  ninguna tarjeta donde poner el «+» (`hayTarjeta` = false). Sin la clave o sin permiso, null. */
-function botonRegistrar(hayTarjeta = true) {
-  const pi = ui().primer_inicio || {};
-  return pi.registrar && !(pi.discreto === true && hayTarjeta)
-    ? h("div", { class: "pi-registrar ancha" }, DS.boton(T("sitio.pi.registrar"), { variante: "sec", href: pi.registrar })) : null;
+  return pi.registrar && pi.con_fuente === false
+    ? h("p", { class: "pi-registrar-liga ancha" }, h("a", { href: pi.registrar }, T("sitio.pi.registrar_liga"))) : null;
 }
 
 /** Los primeros pasos: en tu cuenta, las barras (`barras`); al coach, la lista «Primeros pasos» (`pasos`). null si no hay nada
@@ -615,7 +610,8 @@ function tarjetaCamino(v) {
     : T(llego ? "sitio.viaje.hoy_llego_t" : regreso ? "sitio.viaje.hoy_regreso_t" : "sitio.viaje.hoy_t", { ruta: nombre });
   // with the headline the distance left is already said big above:
   // the footer keeps only the progress (and «Elige tu siguiente ruta» on arrival)
-  const faltaBase = llego ? T(grupo ? "sitio.viaje.hoy_g_sigue" : "sitio.viaje.hoy_sigue")
+  // a group card already has «Ver mapa completo»: no cut-off «Ve el mapa…»
+  const faltaBase = llego ? (grupo ? "" : T("sitio.viaje.hoy_sigue"))
     : tit ? "" : v.falta ? T("sitio.viaje.hoy_falta", { n: num(v.falta.km), lugar: v.falta.lugar }) : "";
   const cuentaHoy = v.desde_hoy && !llego ? T("sitio.viaje.cuenta_hoy") : "";   // first card of a new trip
   const traeCard = v.trae ? traeTexto(v.trae, grupo) : "";
@@ -623,8 +619,8 @@ function tarjetaCamino(v) {
   const tuParte = hayParte ? T(v.mi_tope ? "sitio.viaje.hoy_tu_parte_tope" : "sitio.viaje.hoy_tu_parte", { km: num(v.mi_km) }) : "";
   const autoTxt = v.auto && !llego ? T(grupo ? "sitio.viaje.auto_g" : "sitio.viaje.auto", { ruta: nombre }) : "";   // started by the system
   const falta = [faltaBase, traeCard ? "" : cuentaHoy, tuParte].filter(Boolean).join(" · ");
-  const incluye = v.mi_incluye ? T("sitio.viaje.parte_incluye", { km: fmt(v.mi_incluye, 1) }) : T("sitio.viaje.parte_desde_entrada");
-  const notaParte = hayParte ? incluye : "";   // says what «Tu parte» counts
+  // «Cuenta desde que entraste» lives on the trip page
+  const notaParte = hayParte && v.mi_incluye ? T("sitio.viaje.parte_incluye", { km: fmt(v.mi_incluye, 1) }) : "";
   const versionTxt = v.version && !v.corto ? T("sitio.viaje.version_caminata") : "";
   const avisos = [autoTxt, traeCard, notaParte, versionTxt].filter(Boolean);   // long sentences wrap under the footer
   const km = typeof v.km === "number" ? T("sitio.viaje.hoy_km", { km: num(v.km), total: fmt(v.total, 0) }) : "";
@@ -785,7 +781,6 @@ function renderHoySinPlan(d) {
     hijos: x.actividades.length === 1 ? [h("span", { class: "cf" }, DS.ico(x.actividades[0].icono || "punto"), h("span", {}, fmt(x.actividades[0].minutos, 0)))]
       : marcasVarias(x.actividades.map((a) => h("span", { class: "cf" }, DS.ico(a.icono || "punto")))), seleccionado: sel, alTocar: tocar }));
   const nada = !!(ui().primer_inicio || {}).sin_actividad;   // sin ni una actividad: fuera las tarjetas vacías
-  const accion = accionRegistrar(), enSemana = !nada;   // el «+» va en la tarjeta de la semana; si no sale, botón grande
   const racha = sl.racha_semanas || 0, invita = conViajes() ? {} : invitaciones();   // con Viajes las invitaciones viven allá; el coach y el build local las ven en Hoy
   $("vista-hoy").replaceChildren(...[
     saludoHoy(d),
@@ -796,7 +791,7 @@ function renderHoySinPlan(d) {
     buildSleepCard(d),
     invita.arriba,
     nada ? null : selector,
-    nada ? null : DS.tarjeta({ titulo: T("sitio.sl.titulo"), clase: "ancha", accion },
+    nada ? null : DS.tarjeta({ titulo: T("sitio.sl.titulo"), clase: "ancha" },
       sl.actividades ? DS.tiles({ etiqueta: T("sitio.sl.titulo") },
         DS.tile({ k: T("sitio.sl.minutos"), valor: fmt(sl.minutos, 0), unidad: T("sitio.sl.min"), deltas: dif(sl.minutos, sl.promedio_minutos, T("sitio.sl.min")) }),
         DS.tile({ k: T("sitio.sl.km"), valor: fmt(U.dist(sl.km), 1), unidad: U.label(), deltas: dif(sl.km, U.dist(sl.promedio_km), U.label()) }),
@@ -804,7 +799,7 @@ function renderHoySinPlan(d) {
         : DS.estadoVacio({ icono: null, titulo: T("sitio.sl.vacia"), texto: T("sitio.sl.vacia_x") }),
       h("div", { class: "cal-caja" }, ...dias)),
     tarjetaActividades(d),
-    botonRegistrar(enSemana),
+    botonRegistrar(),
     recordatorioCorrida(),
     sl.intensidad ? zonaBar(sl.intensidad) : null,
     cuentaRegresiva(d),
@@ -836,7 +831,7 @@ function renderHoy(d) {
     buildSleepCard(d),
     invita.arriba,
     tarjetaPlanTerminado(d) || tarjetaSigue(d),
-    botonRegistrar(sems.length > 0),
+    botonRegistrar(),
     recordatorioCorrida(),
     h("div", { id: "hoy-semana" }),
     tarjetaActividades(d),

@@ -7,9 +7,14 @@
   const chatDia = (texto) => h("div", { class: "cb-dia" }, h("span", {}, texto));
 
   /** Aviso automático del chat: un renglón gris centrado; con `href` se puede tocar (lleva a la actividad o al viaje). */
-  const chatAuto = ({ texto, href } = {}) => (href
-    ? h("a", { class: "cb-auto", href }, texto)
-    : h("div", { class: "cb-auto" }, texto));
+  const chatAuto = ({ texto, href, detalle } = {}) => {
+    // several walks or runs of one day joined in one line (Python): tap to see each one
+    if (Array.isArray(detalle) && detalle.length) {
+      return h("details", { class: "cb-auto cb-juntos" }, h("summary", {}, texto),
+        h("ul", {}, detalle.map((linea) => h("li", {}, linea))));
+    }
+    return href ? h("a", { class: "cb-auto", href }, texto) : h("div", { class: "cb-auto" }, texto);
+  };
 
   /** La foto de una burbuja: un botón con el espacio reservado por ancho/alto (aspect-ratio; no salta al cargar), el esqueleto detrás
    *  hasta que carga; al tocarlo abre el visor en grande (si `puede()`). */

@@ -95,7 +95,7 @@ function chatNodos(S) {
     const entra = animar && !S.vistos.has(clave);
     S.vistos.add(clave);
     if (m.tipo === "auto") {
-      const aviso = DS.chatAuto({ texto: m.texto, href: m.url });
+      const aviso = DS.chatAuto({ texto: m.texto, href: m.url, detalle: m.detalle });
       if (entra) aviso.classList.add("cb-entra");
       out.push(aviso);
       prev = null;

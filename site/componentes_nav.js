@@ -14,8 +14,8 @@
     h("header", { class: "encabezado" },
       h("div", { class: "encabezado-fila" }, marca(nombre),
         conAyuda ? botonIco("ayuda", T("sitio.ds.ayuda"), { onclick: onAyuda }) : null,
-        botonIco(tema === "oscuro" ? "sol" : "luna", T(tema === "oscuro" ? "sitio.ds.tema_claro" : "sitio.ds.tema_oscuro"),
-          { onclick: onTema }),
+        onTema ? botonIco(tema === "oscuro" ? "sol" : "luna", T(tema === "oscuro" ? "sitio.ds.tema_claro" : "sitio.ds.tema_oscuro"),
+          { onclick: onTema }) : null,
         conMenu ? botonIco("menu", T("sitio.ds.menu"), { expandido: menuAbierto, onclick: onMenu }) : null),
       actualizado ? h("p", { class: "act" }, actualizado) : null);
 

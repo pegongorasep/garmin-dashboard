@@ -1,6 +1,7 @@
 """Tu viaje (V2): `GET /api/viaje`, `POST /api/viaje/elegir` y `POST /api/viaje/abandonar`. Solo la propia persona: no hay ruta `/a/<id>/...` (ni el coach ni el grupo
 lo ven). La respuesta sale de una lista blanca de claves y nunca trae actividades, fechas de corridas ni ids (el único es el de la
 dirección de tu propia foto, `foto`, la cara del corredor); Python decide estado y textos."""
+import re
 from datetime import date, timedelta
 
 from fastapi import APIRouter, Depends, Request
@@ -17,8 +18,9 @@ from dashboard import viaje as v
 from .atleta import crudo_de
 from . import hora
 from dashboard import premios as motor_premios
-from . import perfil, premios, tubo, vestuario, viaje_estado, viaje_km, viaje_largo, viaje_niveles
+from . import perfil, premios, tubo, vestuario, viaje_estado, viaje_km, sello_marca, viaje_largo, viaje_llegada, viaje_niveles
 from .deps import actual, formulario, get_db
+from .moderation.hidden import hidden_for
 from .modelos import AvisoOculto, Grupo, MiembroGrupo, PasoLugar, Premio, Sello, Usuario, Viaje, ViajeTramo
 
 router = APIRouter()
@@ -195,7 +197,10 @@ def _sello(request: Request, pais: dict, ruta: dict | None, ruta_id: str, fila: 
             "dibujo": ruta["paradas"][-1]["dibujo"] if ruta else "", "km": km, "hecho": hecho, "fecha": fecha,
             "grupo": bool(grupo and hecho), "grupo_nombre": grupo_nombre, "detalle": detalle, **veces,
             **({"caminata": True, "version": _t(request, "viaje.sello_caminata")} if datos_viaje.es_caminata(ruta_id) else {}),
-            "reciente": bool(hecho and (hoy - fila.fecha).days <= 1 and not fila.de_paso), "de_paso": bool(hecho and fila.de_paso),
+            **sello_marca.marca_de(pais, ruta_id),
+            "reciente": bool(hecho and not fila.de_paso and viaje_llegada.es_reciente(fila.ultima or fila.fecha, hoy)),
+            "reciente_regreso": bool(hecho and not fila.de_paso and fila.ultimo_sentido == "regreso"
+                                     and viaje_llegada.es_reciente(fila.ultima or fila.fecha, hoy)), "de_paso": bool(hecho and fila.de_paso),
             **({"monito": monito} if (monito := _monito(request, pais, ruta, (viste or {}).get(pais['pais'], []))) and (hecho or inscrita) else {})}
 
 
@@ -266,7 +271,8 @@ def _sello_oro(request: Request, pais: dict, hecho: bool) -> dict:
     zona = pais["corto"]
     return {"id": f"{pais['pais']}/oro/z", "ruta": "oro", "nombre": _t(request, "viaje.sello_oro_nombre", zona=zona), "estado": "hecho" if hecho else "candado",
             "hecho": hecho, "dorado": True, "zona_oro": True, "numero": None, "cuentas": "", "grupo": False, "grupo_nombre": "", "fecha": "", "dibujo": "",
-            "detalle": _t(request, "viaje.sello_oro_hecho" if hecho else "viaje.sello_oro_falta", zona=zona), "reciente": False, "de_paso": False,
+            "detalle": _t(request, "viaje.sello_oro_hecho" if hecho else "viaje.sello_oro_falta", zona=zona),
+            **sello_marca.marca_de(pais, None, oro=True), "reciente": False, "de_paso": False,
             "por_ganar": False, "escenas": {}, "escenas_regreso": {}}
 
 
@@ -282,6 +288,7 @@ def pasaporte(db: Session, request: Request, usuario: Usuario, *, hoy: date, ins
     idioma = request.state.idioma
     alcanzados = premios.alcanzados_por_zona(db, usuario.id)
     con_oro = set(db.scalars(select(Premio.zona).where(Premio.usuario_id == usuario.id, Premio.clave == "oro")))   # dances B7
+    ocultos = hidden_for(db, usuario.id).people   # blocked or reported people never show their face to this person
     en_grupo = db.execute(select(Grupo.id, Grupo.nombre, Viaje.pais, Viaje.ruta).join(MiembroGrupo, MiembroGrupo.grupo_id == Grupo.id)
                           .join(Viaje, Viaje.grupo_id == Grupo.id)
                           .where(MiembroGrupo.usuario_id == usuario.id, MiembroGrupo.pausado.is_(False), Viaje.ruta.is_not(None))
@@ -325,6 +332,9 @@ def pasaporte(db: Session, request: Request, usuario: Usuario, *, hoy: date, ins
                                "grupo": True, "grupo_nombre": grupo_nombre})
         con_grupo = {x["ruta"] for x in camino}
         slots = [x for x in slots if not (x["estado"] == "candado" and x["ruta"] in con_grupo)] + camino
+        for x in slots:   # the faces of the people who did a group trip (only for a stamp already earned)
+            if x["hecho"] and x.get("grupo") and re.fullmatch(r"[a-z_]+/[a-z_0-9]+/g\d+", x["id"]):
+                x.update(sello_marca.caras_de_grupo(db, usuario.id, int(x["id"].rsplit("/g", 1)[1]), ocultos))
         for x in slots:   # V5: los huecos de rutas que van en camino (tuyas inscritas o de un grupo tuyo); el resto, plegado en el sitio
             x["por_ganar"] = x["estado"] == "en_camino" and not x["hecho"]
         extra = {}

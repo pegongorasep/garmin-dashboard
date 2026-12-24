@@ -40,7 +40,7 @@ const sellos = (n) => { const svg = todos(n).find((x) => x.tag === "svg" && x.at
 
 def pintar(b, **kw):
     return correr("""
-PI = { registrar: "/actividad/nueva", barras: %s };
+PI = { registrar: "/actividad/nueva", con_fuente: false, barras: %s };
 const pasos = tarjetaPrimerosPasos(), out = [pasos, botonRegistrar()].filter(Boolean), c = pasos;
 let visto = null;
 if (c) { c.alVerse(); visto = { ...guardado }; }
@@ -51,7 +51,7 @@ console.log(JSON.stringify({ n: out.length, una: c && c.attrs["data-una-vez"], t
 
 def test_grande_sin_garmin():
     r = pintar(barras("garmin", ["cuenta"], "garmin", ["plan", "grupo", "inbody"]))
-    assert r["n"] == 2 and r["ultimo"] == "sitio.pi.registrar" and r["una"] == "pasos-7-garmin-1"
+    assert r["n"] == 2 and r["ultimo"] == "sitio.pi.registrar_liga" and r["una"] == "pasos-7-garmin-1"
     assert "card pi-tarjeta pi-grande" in r["clases"] and "pi-msg" in r["clases"]
     assert r["botones"][:3] == [["sitio.pi.conectar", "/garmin"], ["sitio.pi.liga", None], ["sitio.pi.sin_garmin", None]]
     assert [b[1] for b in r["botones"][3:]] == ["/plan", "/grupo", "/inbody"]
@@ -65,7 +65,7 @@ def _reloj(app, puente):
     b = barras("reloj", ["cuenta"], "reloj", ["plan", "grupo", "inbody"])
     b["pasos"][1] = {"id": "reloj", "hecho": False, "url": None, "saltar": "paso_reloj"}
     return pintar(b) if False else correr("""
-PI = { registrar: "/actividad/nueva", barras: %s }; globalThis.EN_APP = %s; window.AhiApp = %s; let abierto = 0;
+PI = { registrar: "/actividad/nueva", con_fuente: false, barras: %s }; globalThis.EN_APP = %s; window.AhiApp = %s; let abierto = 0;
 if (%s) window.AhiApp.conectarReloj = () => { abierto++; };
 const c = tarjetaPrimerosPasos(); const bs = botones(c);
 if (bs.length && bs[0].al && bs[0].al.click) bs[0].al.click();
@@ -175,28 +175,23 @@ console.log(JSON.stringify(raiz.hijos));
     assert r == esperado
 
 
-def _registrar(pi, tiene_tarjeta=True):
+def _registrar(pi):
     return correr("""
 PI = %s;
-const out = [botonRegistrar(%s)].filter(Boolean);
-console.log(JSON.stringify({ grande: out.filter((x) => (x.attrs || {}).class === "pi-registrar ancha").length, accion: accionRegistrar() }));
-""" % (json.dumps(pi), json.dumps(tiene_tarjeta)))
+const out = [botonRegistrar()].filter(Boolean);
+console.log(JSON.stringify({ liga: out.filter((x) => (x.attrs || {}).class === "pi-registrar-liga ancha").length,
+  href: out.length ? botones(out[0])[0].attrs.href : null }));
+""" % json.dumps(pi))
 
 
-def test_con_garmin_el_boton_grande_se_va_y_queda_el_mas():
-    r = _registrar({"registrar": "/actividad/nueva", "discreto": True})
-    assert r == {"grande": 0, "accion": {"href": "/actividad/nueva", "etiqueta": "sitio.pi.registrar_a"}}
-
-
-def test_con_garmin_sin_tarjeta_donde_ponerlo_queda_el_boton_grande():
-    assert _registrar({"registrar": "/actividad/nueva", "discreto": True}, tiene_tarjeta=False)["grande"] == 1
-
-
-@pytest.mark.parametrize("pi,grande,accion", [({"registrar": "/r", "discreto": False}, 1, False), ({"registrar": "/r"}, 1, False),
-                                              ({"registrar": None, "discreto": True}, 0, False), ({"registrar": None, "discreto": False}, 0, False)])
-def test_sin_garmin_datos_viejos_o_sin_permiso(pi, grande, accion):
+@pytest.mark.parametrize("pi,liga", [
+    ({"registrar": "/actividad/nueva", "con_fuente": False}, 1),   # no source: a small link
+    ({"registrar": "/actividad/nueva", "con_fuente": True, "discreto": True}, 0),   # watch or phone: only the menu entry
+    ({"registrar": "/actividad/nueva"}, 0),   # old data without the key: nothing (never the old big button)
+    ({"registrar": None, "con_fuente": False}, 0)])
+def test_registrar_a_mano_solo_es_liga_chica_sin_fuente(pi, liga):
     r = _registrar(pi)
-    assert r["grande"] == grande and (r["accion"] is not None) == accion
+    assert r["liga"] == liga and (r["href"] == "/actividad/nueva") == bool(liga)
 
 
 @pytest.mark.parametrize("pi,sale", [({"registrar": "/r", "discreto": True}, False), ({"registrar": "/r", "discreto": False}, False),
@@ -281,7 +276,7 @@ def test_orden_de_hoy():
 def test_la_sesion_de_arriba_no_se_repite_y_las_demas_van_cerradas():
     r = _hoy(LISTA % 1)
     assert r["arriba"]["filas"] == ["hoy:b"]
-    assert r["lista"] == {"titulo": "sitio.otras_corridas", "accion": "mas", "filas": ["hecha:a", "pend:c"]}
+    assert r["lista"] == {"titulo": "sitio.otras_corridas", "accion": None, "filas": ["hecha:a", "pend:c"]}
 
 
 def test_el_aviso_de_hoy_queda_a_la_vista_fuera_de_la_fila_cerrada():
@@ -364,7 +359,7 @@ def test_no_tengo_reloj_confirma_con_un_aviso_que_quedo_guardado(ok, avisos):
     b = barras("reloj", ["cuenta"], "reloj", ["plan", "grupo", "inbody"])
     b["pasos"][1] = {"id": "reloj", "hecho": False, "url": None, "saltar": "paso_reloj"}
     r = correr("""
-PI = { registrar: "/actividad/nueva", barras: %s }; globalThis.EN_APP = false;
+PI = { registrar: "/actividad/nueva", con_fuente: false, barras: %s }; globalThis.EN_APP = false;
 const c = tarjetaPrimerosPasos(), boton = botones(c).find((x) => texto(x) === "sitio.pi.reloj_sin");
 (async () => { await boton.al.click(); console.log(JSON.stringify({ avisos, posts })); })();
 """ % json.dumps(b), ok=ok)

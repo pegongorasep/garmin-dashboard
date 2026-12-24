@@ -136,8 +136,8 @@ def test_passport_has_a_gold_zone_stamp_pending_then_gold(web_ctx):
     assert p["total"] == 0 and oro["id"] not in p["orden"]   # it is not a route stamp
 
 
-def test_recientes_lists_every_prize_of_the_last_weeks_in_priority_order(web_ctx):
-    """A person away for weeks must get every prize announced, not only the latest of the last two days."""
+def test_recientes_lists_only_today_and_yesterday_in_priority_order(web_ctx):
+    """A new phone or a person away for weeks must never hear about old prizes: only today and yesterday count."""
     with web_ctx.sesiones() as db:
         ana = usuario(db)
         premios.revisar(db, ana, HOY)   # silent backfill
@@ -146,23 +146,30 @@ def test_recientes_lists_every_prize_of_the_last_weeks_in_priority_order(web_ctx
         for clave in ("baile2", "mascota", "oro"):
             db.add(Premio(usuario_id=ana, zona="yucatan", clave=clave, fecha=day, avisado=True))
         db.commit()
-        later = day + timedelta(days=20)   # three weeks away
-        assert premios.globito(db, ana, later, "es") is None   # the old single globito has forgotten them
+        later = day + timedelta(days=1)   # yesterday still counts
         lista = premios.recientes(db, ana, later, "es")
         assert [p["cosa"] for p in lista] == ["premio_yucatan_oro", "premio_yucatan_mascota", "premio_yucatan_baile2"]
         assert all(p["titulo"] and p["zona"] == "yucatan" for p in lista)
-        assert premios.recientes(db, ana, day + timedelta(days=60), "es") == []
+        assert premios.recientes(db, ana, day + timedelta(days=2), "es") == []   # two days later: silent
+        assert premios.recientes(db, ana, day + timedelta(days=20), "es") == []   # a month-old pile never shows up on a new phone
 
 
-def test_novedades_cosas_lists_garments_crossed_while_away(web_ctx):
+def test_la_mas_nueva_keeps_at_most_one():
+    from web import viaje_estado
+    assert viaje_estado.la_mas_nueva([]) == []
+    assert viaje_estado.la_mas_nueva([{"cosa": "a"}, {"cosa": "b"}]) == [{"cosa": "a"}]
+
+
+def test_novedades_cosas_lists_garments_crossed_yesterday_not_older(web_ctx):
     from web import viaje_estado
     with web_ctx.sesiones() as db:
         ana = usuario(db)
         from web.modelos import PasoLugar
         db.add(PasoLugar(usuario_id=ana, pais="yucatan", ruta="cancun", clave="p", lugar="izamal", fecha=date(2026, 12, 10)))
         db.commit()
-        cosas = viaje_estado.cosas_nuevas(db, ana, date(2026, 12, 30), "es")
+        cosas = viaje_estado.cosas_nuevas(db, ana, date(2026, 12, 11), "es")
         assert [c["zona"] for c in cosas] == ["yucatan"] and cosas[0]["cosa"] and cosas[0]["nombre"]
+        assert viaje_estado.cosas_nuevas(db, ana, date(2026, 12, 12), "es") == []
         assert viaje_estado.cosas_nuevas(db, ana, date(2027, 3, 1), "es") == []
 
 
@@ -172,10 +179,10 @@ def test_data_json_carries_novedades_and_pendiente_and_passes_the_whitelist(web_
         hoy = web_ctx.app.state.reloj().date()
         premios.revisar(db, uid, hoy - timedelta(days=40))   # the first-revision mark, long before
         for clave in ("baile1", "mascota"):
-            db.add(Premio(usuario_id=uid, zona="yucatan", clave=clave, fecha=hoy - timedelta(days=10), avisado=True))
+            db.add(Premio(usuario_id=uid, zona="yucatan", clave=clave, fecha=hoy - timedelta(days=1), avisado=True))
         db.commit()
     ui = cl.get("/data.json").json()["ui"]
-    assert [n["cosa"] for n in ui["novedades"]] == ["premio_yucatan_mascota", "premio_yucatan_baile1"]   # 10 days away: still announced
+    assert [n["cosa"] for n in ui["novedades"]] == ["premio_yucatan_mascota"]   # two won yesterday: only the most important one
     assert ui["pendiente"]["tipo"] == "mascota" and ui["pendiente"]["href"] == "#monito/yucatan"
 
 
@@ -188,10 +195,10 @@ def test_novedades_say_the_day_they_were_earned_and_more_than_five_become_one_su
         ana = usuario(db)
         db.add(PasoLugar(usuario_id=ana, pais="yucatan", ruta="cancun", clave="p", lugar="izamal", fecha=date(2026, 12, 10)))
         db.commit()
-        cosa = viaje_estado.cosas_nuevas(db, ana, date(2026, 12, 30), "es")[0]
+        cosa = viaje_estado.cosas_nuevas(db, ana, date(2026, 12, 11), "es")[0]
         assert cosa["cuando"] == "el 10 de diciembre"
         assert "cuando" not in viaje_estado.cosas_nuevas(db, ana, date(2026, 12, 10), "es")[0]   # earned today: nothing to say
-        assert viaje_estado.cosas_nuevas(db, ana, date(2026, 12, 30), "en")[0]["cuando"] == "on December 10"
+        assert viaje_estado.cosas_nuevas(db, ana, date(2026, 12, 11), "en")[0]["cuando"] == "on December 10"
     siete = [{"cosa": f"cosa_{'abcdefg'[i]}", "nombre": f"N{i}", "dato": "d", "zona": "yucatan", "cuando": "el 3 de enero"} for i in range(7)]
     assert viaje_estado.resumir_novedades(siete[:5], "es") == siete[:5]
     uno = viaje_estado.resumir_novedades(siete, "es")

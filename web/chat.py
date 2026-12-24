@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 import viaje as datos_viaje
 from dashboard import i18n
 
-from . import avisos, fotos_chat, grupos, menciones
+from . import avisos, fotos_chat, grupos, menciones, premios
 from .moderation.hidden import Hidden, hidden_for
 from .db import deshacer
 from .deps import actual, formulario, get_db, settings as get_settings
@@ -200,6 +200,38 @@ def juntar_bailes(db: Session, gid: int, filas: list[ChatMensaje], idioma: str, 
     return salida
 
 
+def _lista_nombres(nombres: list[str], idioma: str) -> str:
+    """«Maru», «Maru y Gaby», «Maru, Gaby y Toño»."""
+    y = i18n.t("chat.auto.y", idioma)
+    return nombres[0] if len(nombres) == 1 else f"{', '.join(nombres[:-1])} {y} {nombres[-1]}"
+
+
+def juntar_actividades(items: list[dict], idioma: str, hoy) -> dict:
+    """The automatic walk/run lines of ONE day become ONE digest that leads with the newest news and sits where the newest line is (so each new
+    activity rewrites it and moves it to the end of the chat): «Chuy caminó 2.2 km · hoy también Paty y Sofi · 13.4 km en total»; tap to see each one.
+    `items` (oldest first): [{id, nombre, km, dia (date), texto}]. -> {message id: None (hidden) | {texto, detalle: [each line]}}, the digest on the
+    LAST line of each day with two or more. Pure; arrivals, entries and prizes never come here."""
+    por_dia: dict = {}
+    for it in items:
+        por_dia.setdefault(it["dia"], []).append(it)
+    salida: dict = {}
+    for dia, lista in por_dia.items():
+        if len(lista) < 2:
+            continue
+        ultimo = lista[-1]
+        otros = list(dict.fromkeys(i["nombre"] for i in reversed(lista[:-1]) if i["nombre"] != ultimo["nombre"]))   # newest first
+        total = f"{sum(i['km'] for i in lista):.1f}"
+        if otros:
+            cuando = premios.cuando_de(dia, hoy, idioma) or i18n.t("chat.auto.juntos_hoy", idioma)
+            texto = i18n.t("chat.auto.juntos_tambien", idioma, ultimo=ultimo["texto"], cuando=cuando, nombres=_lista_nombres(otros, idioma), km=total)
+        else:
+            texto = i18n.t("chat.auto.juntos_solo", idioma, ultimo=ultimo["texto"], km=total)
+        for i in lista[:-1]:
+            salida[i["id"]] = None
+        salida[ultimo["id"]] = {"texto": texto, "detalle": [i["texto"] for i in lista]}
+    return salida
+
+
 def _armar(db: Session, request: Request, usuario: Usuario, gid: int, admin: bool, filas: list[ChatMensaje], ocultos: Hidden | None = None) -> list[dict]:
     ocultos = ocultos or hidden_for(db, usuario.id)   # what this person reported or blocked: gone for them only
     ids_autor = {m.autor_id for m in filas if m.autor_id is not None}
@@ -220,14 +252,25 @@ def _armar(db: Session, request: Request, usuario: Usuario, gid: int, admin: boo
                 propias.setdefault(mid, set()).add(emoji)
     reacc = {mid: [{"emoji": e, "n": c[e], "mia": e in propias.get(mid, set())} for e in EMOJIS if e in c] for mid, c in cuenta.items()}
     noms = menciones.nombres(db, gid, set().union(*(menciones.ids_de(m.texto) for m in filas if m.tipo == "persona" and not m.borrado)) - ocultos.people)
-    salida = []
     juntos = juntar_bailes(db, gid, [m for m in filas if m.autor_id not in pausados], request.state.idioma)
+    visibles = []
     for m in sorted(filas, key=lambda x: (x.creado, x.id)):   # strictly by time: a line written late but dated earlier goes where it happened
         if (m.tipo == "auto" and m.autor_id in pausados) or ocultos.message(m) or (m.id in juntos and juntos[m.id] is None):
             continue
         j = _json(request, usuario, admin, m, autores, fotos, reacc, noms)
         if j is not None:
-            salida.append({**j, "texto": juntos[m.id]} if juntos.get(m.id) else j)
+            visibles.append((m, {**j, "texto": juntos[m.id]} if juntos.get(m.id) else j))
+    # the walks and runs of the same day join in one line (arrivals, entries and prizes stay apart)
+    candidatos = [{"id": m.id, "nombre": _pila(autores[m.autor_id]), "km": float(m.dato["km"]),
+                   "dia": m.creado.date() - timedelta(days=1 if m.dato.get("ayer") else 0), "texto": j["texto"]}
+                  for m, j in visibles if m.tipo == "auto" and isinstance(m.dato, dict) and m.dato.get("tipo") in ("corrida", "caminata")
+                  and m.autor_id in autores and isinstance(m.dato.get("km"), (int, float))]
+    unidos = juntar_actividades(candidatos, request.state.idioma, ahora().date())
+    salida = []
+    for m, j in visibles:
+        if m.id in unidos and unidos[m.id] is None:
+            continue
+        salida.append({**j, **unidos[m.id]} if unidos.get(m.id) else j)
     return salida
 
 

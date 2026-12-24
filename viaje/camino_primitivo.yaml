@@ -4,6 +4,7 @@
 # Opcionales en inglés: `nombre_en`, `corto_en` y `variante_en` del país (`variante` = subtítulo opcional del país, p. ej. el Camino Primitivo), `nombre_en` y `dato_en` de cada ruta, 6.º elemento de `inicio` ([id, nombre, longitud, latitud, dibujo, nombre en inglés]). Sin ellos sale el español.
 # Km desde Oviedo (aprox.) de fuentes públicas del Camino; ver docs/historial/PLAN_CAMINO.md. Fisterra es la continuación a pie hasta el fin del mundo.
 pais: camino_primitivo
+emblema: concha   # what the gold stamp of the zone draws next to the trophy (a drawing key of `site/viaje_sellos.js`)
 nombre: Camino de Santiago
 nombre_en: Camino de Santiago
 corto: Camino de Santiago

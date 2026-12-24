@@ -85,7 +85,7 @@ return { title: card.querySelector(".card-t").textContent, dates: texts("#vista-
   edit: box.querySelectorAll("a").map((a) => a.getAttribute("href")), all: card.querySelector(".acciones a").getAttribute("href") };
 """)
     assert seen["title"] == "Mis actividades" and seen["all"] == "#actividades"
-    assert seen["dates"] == ["Hoy, mié 25 · a mano", "Ayer, mar 24", "Mar 30 dic 2025"]   # three rows; «a mano» only outside the app
+    assert seen["dates"] == ["Hoy, mié 25 · anotada", "Ayer, mar 24", "Mar 30 dic 2025"]   # three rows; «a mano» only outside the app
     assert seen["values"][0] == "5 km30 min" and seen["values"][1].startswith("30 min")
     assert seen["closed"] == ["false"] * 3 and seen["before"] == ["", "", ""] and seen["open"] == "true"
     assert "De tu plan" in seen["detail"] and "Rodaje suave · hecha" in seen["detail"] and seen["tiles"]

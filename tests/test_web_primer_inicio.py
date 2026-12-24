@@ -170,10 +170,10 @@ def test_coach_ve_la_lista_sin_barras(web_ctx):
     _, coach = listo(web_ctx, "coach@x.com", con_plan=False)
     dar(atleta, "coach@x.com")
     saltar(atleta, "paso_inbody")   # saltar es de la tarjeta del atleta: al coach le sigue saliendo lo que falta
-    assert pi(coach, f"/a/{uid_a}/data.json") == {"registrar": f"/a/{uid_a}/actividad/nueva", "discreto": False,
+    assert pi(coach, f"/a/{uid_a}/data.json") == {"registrar": f"/a/{uid_a}/actividad/nueva", "discreto": False, "con_fuente": True,
                                                   "pasos": [{"id": "inbody", "url": f"/a/{uid_a}/cuerpo"}]}
     with web_ctx.sesiones() as db:
-        assert primer_inicio.de(db, db.get(Usuario, uid_a), f"/a/{uid_a}", editable=False) == {"registrar": None, "discreto": False, "pasos": []}
+        assert primer_inicio.de(db, db.get(Usuario, uid_a), f"/a/{uid_a}", editable=False) == {"registrar": None, "discreto": False, "con_fuente": True, "pasos": []}
 
 
 def test_ajustes_con_app_instalada_sin_copia_muestra_la_seccion_retirada(web_ctx):
@@ -280,3 +280,20 @@ def test_the_plan_is_optional_for_who_has_no_watch_and_the_checklist_completes_w
     saltar(cl, "paso_inbody")
     assert resumen(barras(cl)) == ("completa", 5, None, [])   # the optional plan never held it back
     assert not next(p for p in barras(cl)["pasos"] if p["id"] == "plan")["hecho"]
+
+
+def test_con_fuente_es_tubo_o_telefono_y_el_menu_trae_anotar_a_mano(web_ctx):
+    from types import SimpleNamespace as S
+    from web import calculo
+    solo = S(tubo=False, reloj=False)
+    assert primer_inicio.con_fuente(solo) is False
+    assert primer_inicio.con_fuente(S(tubo=True, reloj=False)) and primer_inicio.con_fuente(S(tubo=False, reloj=True))
+    uid, cl = nuevo(web_ctx)
+    assert pi(cl)["con_fuente"] is False   # no watch, no phone: the page offers a small link
+    with web_ctx.sesiones() as db:
+        db.get(Usuario, uid).repo_id = 123
+        db.commit()
+    assert pi(cl)["con_fuente"] is True
+    urls = [i["url"] for i in calculo.menu_de("es", "viajes")]
+    assert "/actividad/nueva" in urls and urls.index("/actividad/nueva") < urls.index("/salir")
+    assert [i["texto"] for i in calculo.menu_de("es", "viajes") if i["url"] == "/actividad/nueva"] == ["Anotar a mano"]

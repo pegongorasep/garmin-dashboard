@@ -32,6 +32,7 @@
 <script src="{{ '/franja.js'|est }}" data-campo="{{ csrf }}" data-solicitando="{{ t('sync.solicitando') }}" data-fallo="{{ t('sync.solicitud_error') }}"{% if sin_sesion %} data-sin-sesion="1"{% endif %}></script>
 <script src="{{ '/estaticos/un_envio.js'|est }}" data-offline="{{ t('sitio.red.offline') }}" data-timeout="{{ t('sitio.red.timeout') }}"></script>
 <script src="{{ '/estaticos/validacion.js'|est }}" data-vacio="{{ t('comun.val_vacio') }}" data-casilla="{{ t('comun.val_casilla') }}" data-correo="{{ t('comun.val_correo') }}"></script>
+<script src="{{ '/estaticos/toast_ok.js'|est }}" defer></script>
 {% block scripts %}{% endblock %}
 </body>
 </html>
