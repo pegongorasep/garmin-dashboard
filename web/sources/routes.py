@@ -12,7 +12,7 @@ from sqlalchemy import select
 from dashboard.metricas import noches
 
 from .. import auth, avisos, tube_farewell
-from ..app_nativa import _dueno, _error, _permite, _sin_sesion
+from ..app_nativa import _dueno, _error, _sin_sesion, permite_cuenta
 from ..deps import cuerpo, get_db
 from ..modelos import ConexionFuente, ahora
 from . import config, dedupe, standard, store
@@ -78,7 +78,7 @@ def _receive(request: Request, db):
             return None, None, JSONResponse({"error": "otra_cuenta"}, status_code=409)
         c.last_used_at = ahora()
         db.commit()
-    if not _permite(request):
+    if not permite_cuenta(request, u):
         return None, None, _error(429)
     if int(request.headers.get("content-length") or 0) > MAX_BYTES:
         return None, None, _error(413)
