@@ -82,3 +82,18 @@ def test_account_already_stuck_recovers_what_the_abandoned_route_lost(web_ctx):
         viaje_estado.revisar(db, usuario, date(2027, 1, 7))
         saved = viaje_estado.km_por_ruta(db, usuario, viaje, [{"id": "izamal__caminata", "km": 20.0}])
         assert round(saved["izamal__caminata"], 1) == 7.6
+
+
+def test_abandoned_walking_trip_lists_walking_routes_with_their_saved_km(web_ctx):
+    """«Abandonar ruta» promises to remember: the picker must show the walking Progreso with its km, and both versions with their own km."""
+    from test_web_viaje import corrida, token
+    uid, cl = listo(web_ctx)
+    assert cl.post("/api/viaje/elegir", data={"csrf": token(cl), "pais": "yucatan", "ruta": "progreso", "version": "caminar"}).status_code == 200
+    corrida(web_ctx, uid, "a", "2026-12-01", 6)
+    assert cl.post("/api/viaje/abandonar", data={"csrf": token(cl), "ruta": "progreso__caminata"}).status_code == 200
+    d = cl.get("/api/viaje").json()
+    assert d["estado"] == "sin_ruta"
+    fila = next(r for r in d["rutas"] if r["id"].startswith("progreso"))
+    assert fila["id"] == "progreso__caminata" and fila["avance_km"] == 6.0
+    assert fila["versiones"]["caminar"]["resumen"] == "6 de 10 km"
+    assert fila["versiones"]["correr"]["resumen"] == "0 de 35 km"

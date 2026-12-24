@@ -405,8 +405,8 @@ def filas_viaje(request: Request, *, pais: dict, rutas: list, ruta: dict | None,
         otra = todas.get(id_de_version(r["id"], "correr" if r.get("caminata") else "caminar"))
         # both versions of the route, so the screen shows the right km when the person picks one (the own one carries its saved progress)
         versiones = {version_de(x["id"]): {"km": x["km"], "linea": linea_de(x["km"]), "etiqueta": etiqueta_version(request, x),
-                                           "resumen": _t(request, "viaje.resumen", km=_num(min(gk, x["km"]) if x is r else 0.0), total=_num(x["km"])),
-                                           "pct": round(min(100.0, gk / x["km"] * 100), 1) if x is r else 0.0}
+                                           "resumen": _t(request, "viaje.resumen", km=_num(min(guardado.get(x["id"], 0.0), x["km"])), total=_num(x["km"])),
+                                           "pct": round(min(100.0, guardado.get(x["id"], 0.0) / x["km"] * 100), 1)}
                      for x in (r, otra) if x is not None}
         abre = abre_de(r)
         es_la_ruta = ruta is not None and r["id"] == ruta["id"]
@@ -472,13 +472,16 @@ def armar(db: Session, request: Request, usuario: Usuario, pais_id: str | None =
     pais_id = pedido if pedido and viaje is None else viaje_real.pais if viaje_real is not None else datos_viaje.PAISES[0]
     pais = datos_viaje.cargar(pais_id, idioma)
     ultima, sentido = viaje_estado.ultima_ruta(db, viaje) if viaje is not None else (None, "ida")
-    version = version_de(viaje_real.ruta if mirando else (viaje.ruta or ultima) if viaje is not None else None)   # the rows are the trip's version
+    # the rows are the trip's version; after abandoning, the version of the route that was left (its saved km live there)
+    recuerdo = viaje_estado.ultima_ruta(db, viaje_real)[0] if suelto else None
+    version = version_de(viaje_real.ruta if mirando else (viaje.ruta or ultima) if viaje is not None else recuerdo)
     rutas = pais["rutas_caminata" if version == "caminar" else "rutas"]
     actividades = viaje_km.de_persona(db, usuario.id, hoy - timedelta(days=27))
     ritmo, ritmo_texto = v.ritmo_semanal(actividades, hoy), v.ritmo_para_texto([actividades], hoy)
     sellos = {f.ruta: f for f in db.scalars(select(Sello).where(Sello.usuario_id == usuario.id, Sello.pais == pais_id, Sello.clave == "p"))}
     hechas = set(sellos)
-    guardado = viaje_estado.km_por_ruta(db, usuario, viaje_real, rutas) if viaje_real is not None else {}   # también al mirar otro país
+    # saved km of both versions of every route (the picker shows the other version's own progress too), also when looking at another country
+    guardado = viaje_estado.km_por_ruta(db, usuario, viaje_real, pais["rutas"] + pais["rutas_caminata"]) if viaje_real is not None else {}
     inscritas = viaje_estado.rutas_inscritas(db, viaje_real)
     de_regreso = viaje_estado.rutas_inscritas(db, viaje_real, "regreso")
     empezadas = [r for r in rutas if r["id"] in de_regreso]
