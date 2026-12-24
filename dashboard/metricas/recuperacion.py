@@ -105,8 +105,13 @@ def phone_night(data: dict, day: date) -> dict | None:
             "daily_summaries": [*history.values(), *([today] if today else [])]}
 
 
+PHONE_ONLY_SINCE = date(2026, 12, 24)   # days before it keep the light they had (any source), so history does not change
+
+
 def light_signals(day: date, data: dict, config: dict) -> dict:
     """The signals the day light is decided with: all `sin_dato` when the phone brought no sleep for that night."""
+    if day < PHONE_ONLY_SINCE:
+        return signals(day, data, config)
     return signals(day, phone_night(data, day) or {}, config)
 
 

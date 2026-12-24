@@ -96,3 +96,13 @@ def gh_con_secretos(gh, ctx):
 def carpeta(request):
     """Carpeta de una persona (config.yaml, plan/, data/): los datos falsos y, si existen, los de Pedro."""
     return request.param
+
+
+@pytest.fixture(autouse=True)
+def _phone_only_light_everywhere(monkeypatch):
+    """Test dates are older than the day the light became phone-only: apply the current rule to every date.
+    tests/test_recovery_light.py checks the cut-off itself."""
+    from datetime import date as _date
+
+    from dashboard.metricas import recuperacion
+    monkeypatch.setattr(recuperacion, "PHONE_ONLY_SINCE", _date.min)

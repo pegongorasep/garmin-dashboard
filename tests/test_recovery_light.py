@@ -104,3 +104,18 @@ def test_data_json_and_the_coach_view(web_ctx):
     assert all(d["luz"] is None for week in seen["semanas_hoy"] for d in week["dias"])
     page = coach.get("/coach").text
     assert "Semana del plan" in page and "Semáforo" not in page and "amarillo" not in page and "rojo" not in page
+
+
+def test_days_before_the_cut_off_keep_the_light_of_any_source(monkeypatch):
+    """History does not change: a past day judged with tube data keeps that light; from the cut-off on, only the phone counts."""
+    from datetime import date, timedelta
+
+    from dashboard.metricas import recuperacion
+    day = date(2026, 12, 20)
+    monkeypatch.setattr(recuperacion, "PHONE_ONLY_SINCE", date(2026, 12, 24))
+    seen = []
+    monkeypatch.setattr(recuperacion, "signals", lambda d, data, config: seen.append(data) or {})
+    data = {"sleep": [{"calendarDate": day.isoformat(), "sleepTimeSeconds": 3 * 3600}]}
+    recuperacion.light_signals(day, data, {})
+    recuperacion.light_signals(day + timedelta(days=10), data, {})
+    assert seen == [data, {}]
