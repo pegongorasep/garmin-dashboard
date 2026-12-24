@@ -402,6 +402,35 @@ function pintarFlotante(v) {
   el.hidden = false;
 }
 
+/** The scroll key of a MAIN tab screen (Viajes, and the Entreno segments Semana / Plan / Progreso / Cuerpo); null for sub-screens
+ *  (a group, the full map, a chat, sleep, activities...), which always start at the top. */
+function claveScroll(v, sub) {
+  if (v === "viaje") return sub === "mio" ? null : "viaje";
+  if (v === "progreso") return sub === "cuerpo" ? "cuerpo" : sub ? null : "progreso";
+  return v === "hoy" || v === "plan" ? v : null;
+}
+if ("scrollRestoration" in history) history.scrollRestoration = "manual";   // the browser must not restore a position before we save it
+const scrollGuardado = new Map();   // main tab key -> where you left it (in memory only)
+let claveScrollActual = null;
+
+/** Leaving a main tab remembers where it was; arriving at one gives that position back (null = the top). Sub-screens: the top. */
+function cambiarScroll(claveNueva) {
+  if (claveScrollActual) scrollGuardado.set(claveScrollActual, window.scrollY || 0);
+  claveScrollActual = claveNueva;
+  return claveNueva ? scrollGuardado.get(claveNueva) || 0 : 0;
+}
+
+/** A short fade-in of the screen you arrive at (opacity only over --dur-normal: nothing waits and input is never blocked).
+ *  Not for the first paint, nor for a repaint of the same screen. The CSS rule is off under prefers-reduced-motion. */
+function fundirVista(id) {
+  const el = $(`vista-${id}`);
+  if (!el) return;
+  el.classList.remove("vista-entra");
+  void el.offsetWidth;   // restarts the animation when you come back fast
+  el.classList.add("vista-entra");
+  el.addEventListener("animationend", () => el.classList.remove("vista-entra"), { once: true });
+}
+
 function mostrarVista() {
   let ruta = location.hash.slice(1).split("?")[0];   // "#hoy?sem=+1" solo se lee al arrancar
   const conViaje = conViajes();
@@ -436,7 +465,9 @@ function mostrarVista() {
   if (v !== "ayuda") rutaPrevia = `#${ruta.replace(/^grupo(?=\/|$)/, "juntos") || inicio}`;
   const vistaAntes = vistaActual;
   vistaActual = v;
+  const scrollNuevo = cambiarScroll(claveScroll(v, sub));
   for (const id of VISTAS) $(`vista-${id}`).hidden = id !== v;
+  if (vistaAntes && vistaAntes !== v) fundirVista(v);
   for (const a of document.querySelectorAll(".tabs a")) {
     if (a.dataset.tab === tabDe(v)) a.setAttribute("aria-current", "page");
     else a.removeAttribute("aria-current");
@@ -472,7 +503,7 @@ function mostrarVista() {
   }
   DS.animar.unaVez();
   // cambiar de pestaña dentro del mismo grupo no sube la página
-  if (!(v === "grupo" && /^\d+$/.test(sub || "") && (!sub2 || sub2 === "chat") && mismoGrupo)) window.scrollTo(0, 0);
+  if (!(v === "grupo" && /^\d+$/.test(sub || "") && (!sub2 || sub2 === "chat") && mismoGrupo)) window.scrollTo(0, scrollNuevo);
   if (datos && /[?&]abrir\b/.test(location.hash)) {   // para capturas: ?abrir despliega sesiones y "Ver todos los tipos"
     document.querySelectorAll(`#vista-${v} details.fila-ses, #vista-${v} details.todos-tipos`).forEach((x) => { x.open = true; });
   }
@@ -644,6 +675,7 @@ function repintarVistas() {
   const vistas = !hayEntreno() ? { ayuda: renderAyuda }
     : { hoy: renderHoy, plan: renderPlan, progreso: renderProgreso, ayuda: renderAyuda };
   const y = window.scrollY;
+  sencilloInvalidar();   // a data repaint paints Viajes again
   for (const [id, fn] of Object.entries(vistas)) {
     try { fn(datos); } catch (e) { console.error(`Vista ${id}:`, e); aviso(id, T("sitio.err.vista")); }
   }

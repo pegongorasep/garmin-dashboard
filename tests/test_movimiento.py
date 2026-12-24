@@ -167,3 +167,103 @@ Promise.resolve().then(() => Promise.resolve()).then(() => Promise.resolve()).th
     assert r["tiempos"] == [2500, 6000]
     assert r["sinAnimacion"] == [True, ["saliendo"]]
     assert r["antes"] is False and r["despues"] is True and r["clase"] == ["saliendo"]
+
+
+def test_screen_fade_and_active_tab_transitions_use_tokens_and_respect_reduced_motion():
+    css = _added_css()
+    tail = css[css.index("/* Motion (P3)"):]
+    block = _block(tail, "@media (prefers-reduced-motion: no-preference)")
+    assert "animation: vista-entra var(--dur-normal) var(--ease-suave) both" in block
+    assert "@keyframes vista-entra { from { opacity: 0; } to { opacity: 1; } }" in block   # opacity only: no size, no transform
+    assert "color var(--dur-normal) var(--ease-suave)" in _block(block, ".tabs a {")
+    assert "background-color var(--dur-normal) var(--ease-suave)" in _block(block, ".tabs svg {")
+    segment = _block(block, ".segmento button {")
+    assert "background-color var(--dur-normal)" in segment and "color var(--dur-normal)" in segment
+    assert "font-weight" not in tail and "width" not in tail and "height" not in tail   # fixed height: only colours move
+    # the pressed-state transforms are still there in the same lists
+    assert "transform var(--dur-rapido) var(--ease-suave)" in _block(block, ".tabs a {")
+    assert "transform var(--dur-rapido) var(--ease-suave)" in segment
+
+
+def _details_node(js):
+    if not shutil.which("node"):
+        pytest.skip("sin node")
+    pre = r"""
+const fs = require("fs");
+let reduce = false, supports = false, clickHandler = null;
+globalThis.window = { matchMedia: () => ({ matches: reduce }) };
+globalThis.CSS = { supports: () => supports };
+globalThis.getComputedStyle = () => ({ getPropertyValue: (n) => ({ "--dur-normal": "220ms", "--ease-suave": "cubic-bezier(0.22, 1, 0.36, 1)" }[n] || "") });
+globalThis.document = { documentElement: {}, addEventListener: (t, f) => { if (t === "click") clickHandler = f; } };
+function mkDetails(extraClass) {
+  const summary = { };
+  const d = { tagName: "DETAILS", open: false, style: {}, anims: [], firstElementChild: summary,
+    classList: { contains: (c) => c === extraClass },
+    getBoundingClientRect() { return { height: d.open ? 140 : 40 }; },
+    animate(keyframes, opts) {
+      const a = { keyframes, opts, canceled: false, cancel() { a.canceled = true; }, finish() { a.onfinish && a.onfinish(); } };
+      d.anims.push(a);
+      return a;
+    } };
+  summary.parentElement = d;
+  summary.closest = () => summary;
+  d.click = () => { const ev = { target: summary, prevented: false, preventDefault() { ev.prevented = true; } }; clickHandler(ev); return ev; };
+  return d;
+}
+eval(fs.readFileSync("site/detalles.js", "utf8"));
+"""
+    out = subprocess.run(["node"], input=pre + js, capture_output=True, text=True, check=True, cwd=str(ROOT))
+    return json.loads(out.stdout)
+
+
+def test_details_helper_animates_open_and_close_and_ends_in_the_right_state():
+    r = _details_node("""
+const d = mkDetails();
+const ev = d.click();
+const afterOpen = { prevented: ev.prevented, open: d.open, anim: d.anims[0].keyframes, opts: d.anims[0].opts, overflow: d.style.overflow };
+d.anims[0].finish();
+const openDone = { open: d.open, overflow: d.style.overflow, height: d.style.height };
+d.click();
+const closing = { open: d.open, anim: d.anims[1].keyframes };
+d.anims[1].finish();
+console.log(JSON.stringify({ afterOpen, openDone, closing, closed: d.open }));
+""")
+    assert r["afterOpen"]["prevented"] and r["afterOpen"]["open"] and r["afterOpen"]["overflow"] == "hidden"
+    assert r["afterOpen"]["anim"] == {"height": ["40px", "140px"]}
+    assert r["afterOpen"]["opts"] == {"duration": 220, "easing": "cubic-bezier(0.22, 1, 0.36, 1)"}   # read from the CSS tokens
+    assert r["openDone"] == {"open": True, "overflow": "", "height": ""}
+    assert r["closing"]["open"] is True and r["closing"]["anim"] == {"height": ["140px", "40px"]}   # stays open while it shrinks
+    assert r["closed"] is False   # really closed at the end (not focusable, not readable)
+
+
+def test_details_helper_second_tap_midway_reverses_and_the_old_animation_is_dropped():
+    r = _details_node("""
+const d = mkDetails();
+d.click();
+d.click();
+const second = d.anims[1].keyframes;
+d.anims[0].finish();
+const staleFinishKeepsOpen = d.open;
+d.anims[1].finish();
+console.log(JSON.stringify({ cancelled: d.anims[0].canceled, second, staleFinishKeepsOpen, final: d.open }));
+""")
+    assert r["cancelled"] is True and r["second"]["height"][1] == "40px"   # the second tap closes
+    assert r["staleFinishKeepsOpen"] is True and r["final"] is False
+
+
+def test_details_helper_leaves_reduced_motion_act_mas_and_css_capable_browsers_alone():
+    r = _details_node("""
+const out = {};
+reduce = true; let ev = mkDetails().click(); out.reduced = ev.prevented;
+reduce = false; ev = mkDetails("act-mas").click(); out.actMas = ev.prevented;
+supports = true; ev = mkDetails().click(); out.cssCapable = ev.prevented;
+console.log(JSON.stringify(out));
+""")
+    assert r == {"reduced": False, "actMas": False, "cssCapable": False}   # the click stays native: instant open and close
+
+
+def test_details_helper_is_loaded_by_the_app_and_the_server_pages():
+    assert '<script src="detalles.js"></script>' in (SITE / "index.html").read_text()
+    for page in ("base.html", "landing.html"):
+        assert "/detalles.js'|est" in (ROOT / "web/plantillas" / page).read_text()
+    assert (SITE / "detalles.js").read_text().count("interpolate-size") >= 1

@@ -203,13 +203,12 @@ async function sencilloLlenar(ranuras, turno) {
     selectorActualizar();
   }).catch(() => {});
   await Promise.all(ranuras.map(async (r) => {
-    let huella = null;
     const pintar = () => {   // del detalle del grupo (caché o recién bajado): monitos, y con la barra nueva «Cómo va cada quien», corridas y ajustes
       const g = grupoCache.grupos[r.id];
       if (!g || turno !== sencilloTurno) return;
       const nueva = JSON.stringify(g);
-      if (nueva === huella) return;
-      huella = nueva;
+      if (nueva === r.huellaGrupo) return;   // kept on the slot: a silent refresh leaves the monitos alone if the group did not change
+      r.huellaGrupo = nueva;
       const t = tarjetaMonitosGrupo(g, { todos: true });   // todos, con sus líneas, y cargan al abrir el panel
       if (t) { DS.sustituye(r.monitos, t); if (r.abierto()) t.abrir(); } else r.monitos.remove();
       if (!r.nombre.textContent) r.nombre.textContent = g.grupo.nombre;
@@ -346,7 +345,8 @@ function tuMonitoNodo(v) {
 }
 
 let tuPasCache = null;   // la respuesta de /api/viaje mientras no cambie tu viaje
-window.addEventListener("viaje:cambio", () => { tuPasCache = null; });
+let viajeCambios = 0;   // counts «viaje:cambio» events: part of what Viajes paints
+window.addEventListener("viaje:cambio", () => { tuPasCache = null; ++viajeCambios; });
 /** La tira del pasaporte: tus últimos sellos (el más reciente primero; los dorados salen como en el pasaporte) y «Ver pasaporte ›». Altura fija; llena al llegar. */
 function tuPasaporteNodo() {
   const sellos = h("div", { class: "tv-sellos", "aria-live": "polite" }, ...[0, 1, 2, 3].map(() => DS.esqueleto({ forma: "bloque" })));
@@ -369,11 +369,36 @@ function tuPasaporteNodo() {
   return h("div", { class: "tv-pas" }, sellos, ver);
 }
 
-/** #viaje: Viajes (solo la tarjeta del grupo elegido). */
+const datosIds = new WeakMap();   // each `datos` object gets a number: a reload (new object) always repaints Viajes
+let datosSiguiente = 0;
+let sencilloRanuras = [];   // the slots of the cards painted now: a skipped repaint still refreshes them in silence
+/** What Viajes paints, as a string: the same string means the cards on screen are still right. The group cache is not here:
+ *  its fill runs on every visit and only touches what changed. */
+function sencilloHuella(elegida) {
+  if (datos && !datosIds.has(datos)) datosIds.set(datos, ++datosSiguiente);
+  const app = $("app") || { dataset: {} };
+  return JSON.stringify([datos ? datosIds.get(datos) : 0, ui(), elegida, document.documentElement.lang, app.dataset.nombre || "",
+    hayEntreno(), viajeCambios]);
+}
+/** The next renderSencillo paints from scratch (a data repaint, or another screen took over #vista-viaje). */
+function sencilloInvalidar() {
+  const raiz = $("vista-viaje");
+  if (raiz) delete raiz.dataset.huella;
+}
+
+/** #viaje: Viajes (solo la tarjeta del grupo elegido). It only rebuilds when `sencilloHuella` changed: coming back to the same screen keeps
+ *  its cards (no skeleton flash, the open/closed small chat and group panel stay) and just refreshes the group data in silence. */
 function renderSencillo() {
-  const raiz = $("vista-viaje"), turno = ++sencilloTurno;
+  const raiz = $("vista-viaje");
   if (!raiz) return;
   const s = ui().sencillo || { viajes: [], puede_empezar: true }, ranuras = [];
+  const hayTu = s.viajes.some((x) => x.tipo !== "grupo");
+  const visibles = s.viajes.filter((x) => x.tipo === "grupo" || hayTu);
+  const elementos = visibles.map((x) => ({ id: x.tipo === "grupo" ? String(x.grupo_id) : "tu", x }));
+  const ids = elementos.map((e) => e.id), elegida = selectorElegido(ids);
+  const huella = sencilloHuella(elegida);
+  const igual = raiz.dataset.huella === huella && raiz.firstChild;
+  const turno = igual ? sencilloTurno : ++sencilloTurno;
   const tuViaje = () => {
     // Tu viaje is always there: monito, the trip card (or «Start my trip» when none is in progress), the passport strip and, with no group, the join-or-create card
     const t = tarjetaViajeHoy();
@@ -383,10 +408,9 @@ function renderSencillo() {
     return { empezar: !t, arriba: h("section", { class: "sn-viaje ancha" }, h("h2", { class: "sn-n" }, T("sitio.sencillo.mi_viaje")), mapa),
       resto: h("section", { class: "sn-viaje ancha" }, ...mono, tuPasaporteNodo(), ui().sin_grupo ? tarjetaSinGrupo() : null) };
   };
-  const tu = s.viajes.some((x) => x.tipo !== "grupo") ? tuViaje() : null;
-  const elementos = s.viajes.filter((x) => x.tipo === "grupo" || tu).map((x) => ({ id: x.tipo === "grupo" ? String(x.grupo_id) : "tu", x }));
-  const ids = elementos.map((e) => e.id), elegida = selectorElegido(ids);
-  const partes = elementos.filter((e) => e.id === elegida).map((e) => (e.id === "tu" ? tu : sencilloTarjetaGrupo(e.x, ranuras)));
+  const tu = !igual && hayTu ? tuViaje() : null;
+  const elegidos = igual ? [] : elementos.filter((e) => e.id === elegida);
+  const partes = elegidos.map((e) => (e.id === "tu" ? tu : sencilloTarjetaGrupo(e.x, ranuras)));
   const previa = document.querySelector("#selector-grupos .selector-grupos"), despl = previa ? previa.scrollLeft : 0;
   const caja = $("selector-grupos");
   selectorElementos = elementos;
@@ -405,6 +429,10 @@ function renderSencillo() {
     if (nueva) nueva.poner(elegida);   // la elegida a la vista
   }
   if (elegida) selectorGuardar(elegida);
+  if (igual) {   // same inputs as what is on screen: keep it and only refresh the group data and the selector's dots
+    sencilloLlenar(sencilloRanuras, turno);
+    return;
+  }
   const inv = invitaciones();
   const vacio = DS.tarjeta({ clase: "ancha" }, DS.estadoVacio({ arte: ARTE.personas({ libres: true }),
     titulo: T("sitio.sencillo.vacio_t"), texto: T("sitio.sencillo.vacio_x") }));
@@ -414,6 +442,8 @@ function renderSencillo() {
     hayEntreno() ? null : DS.boton(T("sitio.sencillo.anotar"), { href: "/caminata/nueva", class: "boton grande ancha" }),
     ...(partes.length ? partes.map((p) => p.resto) : [vacio]),
     sencilloLigas(s, partes.some((p) => p.empezar)), inv.abajo].filter(Boolean));
+  raiz.dataset.huella = huella;
+  sencilloRanuras = ranuras;
   CELEBRA_HOY.pintarViajes();   // «¡Ganaste!» arriba de todo (una vez por teléfono y cosa)
   sencilloLlenar(ranuras, turno);   // los puntos y nombres del selector necesitan la lista de grupos aunque la elegida sea Tu viaje
   DS.animar.unaVez();
@@ -424,6 +454,8 @@ let mioNivel = "mapa";   // #viaje/mio/pasaporte abre el pasaporte en vez del ma
 function renderSencilloMio(pasaporte = false) {
   mioNivel = pasaporte ? "pasaporte" : "mapa";
   CELEBRA_HOY.quitarViajes();
+  sencilloInvalidar();
+  sencilloRanuras = [];
   const raiz = $("vista-viaje");
   quitarSelector();
   ++sencilloTurno;

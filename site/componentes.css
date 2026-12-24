@@ -1204,3 +1204,14 @@ body.con-selector { padding-bottom: calc(76px + 6rem + env(safe-area-inset-botto
   .toast.saliendo, .aviso-pasajero.saliendo { animation: aviso-sale var(--dur-normal) var(--ease-suave) forwards; }
   .banner-cambio { animation: banner-entra var(--dur-normal) var(--ease-suave); }
 }
+
+/* Motion (P3): changing screens without jumps. The screen you arrive at fades in over --dur-normal (opacity only: the content is there
+   and tappable from the first frame). The active tab and the active segment change colour and background with a transition; sizes and
+   font weight never change. The pressed-state transforms stay in the same lists. */
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes vista-entra { from { opacity: 0; } to { opacity: 1; } }
+  .vista-entra { animation: vista-entra var(--dur-normal) var(--ease-suave) both; }
+  .tabs a { transition: transform var(--dur-rapido) var(--ease-suave), filter var(--dur-rapido) var(--ease-suave), color var(--dur-normal) var(--ease-suave); }
+  .tabs svg { transition: background-color var(--dur-normal) var(--ease-suave), color var(--dur-normal) var(--ease-suave); }
+  .segmento button { transition: transform var(--dur-rapido) var(--ease-suave), filter var(--dur-rapido) var(--ease-suave), background-color var(--dur-normal) var(--ease-suave), color var(--dur-normal) var(--ease-suave), box-shadow var(--dur-normal) var(--ease-suave), border-color var(--dur-normal) var(--ease-suave); }
+}

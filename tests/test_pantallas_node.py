@@ -597,3 +597,63 @@ def test_viajes_arranca_por_el_avance_o_por_empezar(web_ctx, caso, empieza, ante
     texto = p["muestra"][0]
     assert antes_del_saludo in texto and (texto.find("Hola, ahí la llevas") < 0 or texto.index(antes_del_saludo) < texto.index("Hola, ahí la llevas")), texto
     assert not any(p["hayNo"].values())
+
+
+GO = """
+window.scrollTo = (x, y) => { window.scrollY = y; };
+const go = async (hash) => { location.hash = hash; window.dispatchEvent(new window.Event("hashchange")); await asentar(30); };
+"""
+
+
+def test_scroll_is_remembered_per_main_tab_and_sub_screens_start_at_the_top(web_ctx):
+    """P3: back to a main tab (Viajes, Semana, Plan, Progreso, Cuerpo) restores where you were; a sub-screen starts at 0 and
+    going back from it restores the parent's position."""
+    m, cl, _, _ = caso_d(web_ctx)
+    guion = GO + """
+const out = {};
+await go("#viaje"); window.scrollY = 300;
+await go("#viaje/mio"); out.mio = window.scrollY;
+await go("#viaje"); out.viajeVuelta = window.scrollY;
+window.scrollY = 300;
+await go("#hoy"); out.hoyNuevo = window.scrollY; window.scrollY = 120;
+await go("#plan"); out.plan = window.scrollY; window.scrollY = 45;
+await go("#progreso/cuerpo"); out.cuerpo = window.scrollY; window.scrollY = 80;
+await go("#progreso"); out.progreso = window.scrollY;
+await go("#hoy"); out.hoyVuelta = window.scrollY;
+await go("#plan"); out.planVuelta = window.scrollY;
+await go("#progreso/cuerpo"); out.cuerpoVuelta = window.scrollY;
+await go("#actividades"); out.actividades = window.scrollY;
+await go("#viaje"); out.viajeFinal = window.scrollY;
+return out;
+"""
+    res = pintar(m.capturar(cl), ["#viaje"], guion=guion)
+    assert res["errores"] == [], "\n".join(res["errores"])[:3000]
+    assert res["guion"] == {"mio": 0, "viajeVuelta": 300, "hoyNuevo": 0, "plan": 0, "cuerpo": 0, "progreso": 0, "hoyVuelta": 120,
+                            "planVuelta": 45, "cuerpoVuelta": 80, "actividades": 0, "viajeFinal": 300}, res["guion"]
+
+
+def test_viajes_is_not_rebuilt_when_nothing_it_paints_changed(web_ctx):
+    """P3: coming back to Viajes with the same inputs keeps its nodes (no skeleton flash); a data repaint, another data object or
+    another chosen trip paints it again."""
+    m, cl, _, _ = caso_d(web_ctx)
+    guion = GO + """
+const out = {};
+const raiz = () => document.getElementById("vista-viaje");
+const marcar = () => { raiz().firstChild.marca = true; };
+const marcada = () => !!(raiz().firstChild && raiz().firstChild.marca);
+await go("#viaje"); marcar();
+await go("#hoy");
+await go("#viaje"); out.mismaVisita = marcada();
+await go("#viaje/mio"); await go("#viaje"); out.trasSubpantalla = marcada();
+marcar();
+repintarVistas(); await asentar(20); out.trasRepintar = marcada();
+marcar();
+datos = JSON.parse(JSON.stringify(datos)); await go("#hoy"); await go("#viaje"); out.otrosDatos = marcada();
+marcar();
+await go("#viaje/tu"); out.otraElegida = marcada();
+return out;
+"""
+    res = pintar(m.capturar(cl), ["#viaje"], guion=guion)
+    assert res["errores"] == [], "\n".join(res["errores"])[:3000]
+    assert res["guion"] == {"mismaVisita": True, "trasSubpantalla": False, "trasRepintar": False, "otrosDatos": False,
+                            "otraElegida": False}, res["guion"]
