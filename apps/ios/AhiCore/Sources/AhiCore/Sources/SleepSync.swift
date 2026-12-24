@@ -75,8 +75,45 @@ public enum SleepUpload {
                 "sueno": intervals, "vfc": samples, "vfc_tipo": "sdnn"]
     }
 
+    static let maxNights = 14
+
+    /// One short string per local date with HRV samples, newest first: «12-21 n=3 h=02,04,05 d=23:40-06:10» = how many
+    /// samples, at which local hours (never the values) and from when to when the person was asleep that night. It tells
+    /// «the watch did not measure» from «the server discarded it». At most 100 characters each (the server's text cap).
+    static func hrvNights(_ snapshot: SleepSnapshot, zone: TimeZone) -> [String] {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        func parts(_ date: Date) -> DateComponents { calendar.dateComponents([.month, .day, .hour, .minute], from: date) }
+        func two(_ n: Int?) -> String { String(format: "%02d", n ?? 0) }
+        func day(_ date: Date) -> String { "\(two(parts(date).month))-\(two(parts(date).day))" }
+        var hours: [String: [Int]] = [:]
+        var latest: [String: Date] = [:]   // newest sample of each date: orders December after January of the same window
+        for sample in snapshot.hrv {
+            let key = day(sample.time)
+            hours[key, default: []].append(parts(sample.time).hour ?? 0)
+            latest[key] = max(latest[key] ?? sample.time, sample.time)
+        }
+        let asleep: Set<String> = ["ligero", "profundo", "rem", "dormido"]
+        var spans: [String: (start: Date, end: Date)] = [:]
+        for s in snapshot.sleep where asleep.contains(kind(s.value) ?? "") && s.end > s.start {
+            let key = day(s.end)   // a night belongs to the date it ends on, like its HRV samples
+            let current = spans[key]
+            spans[key] = (min(current?.start ?? s.start, s.start), max(current?.end ?? s.end, s.end))
+        }
+        let newestFirst = hours.keys.sorted { (latest[$0] ?? .distantPast) > (latest[$1] ?? .distantPast) }.prefix(maxNights)
+        return newestFirst.map { key in
+            let h = hours[key] ?? []
+            var line = "\(key) n=\(h.count) h=\(Set(h).sorted().map(two).joined(separator: ","))"
+            if let span = spans[key] {
+                let a = parts(span.start), b = parts(span.end)
+                line += " d=\(two(a.hour)):\(two(a.minute))-\(two(b.hour)):\(two(b.minute))"
+            }
+            return line
+        }
+    }
+
     /// The sleep keys of the diagnostic (scalars and short lists only).
-    public static func diagnostics(_ snapshot: SleepSnapshot, shouldAsk: Bool) -> [String: Any] {
+    public static func diagnostics(_ snapshot: SleepSnapshot, shouldAsk: Bool, zone: TimeZone = .current) -> [String: Any] {
         var counts: [String: Int] = [:]
         for s in snapshot.sleep { counts[s.app, default: 0] += 1 }
         let origins = counts.sorted { $0.value == $1.value ? $0.key < $1.key : $0.value > $1.value }
@@ -86,6 +123,8 @@ public enum SleepUpload {
             "sueno_origenes": origins.prefix(5).map { "\(String($0.key.suffix(70))):\($0.value)" },
             "vfc_muestras": snapshot.hrv.count,
         ]
+        let nights = hrvNights(snapshot, zone: zone)
+        if !nights.isEmpty { d["vfc_noches"] = nights }
         if shouldAsk { d["sueno_pedir"] = "si" }
         return d
     }
@@ -112,6 +151,7 @@ public final class SleepSync {
     private let zone: () -> TimeZone
     private let now: () -> Date
     private var cached: SleepSnapshot?
+    private var rescanRead: Date?   // the `sleepRescanSince` this read covered
 
     public init(hk: SleepGateway, store: SyncStore, uploader: Uploader,
                 zone: @escaping () -> TimeZone = { TimeZone.current }, now: @escaping () -> Date = { Date() }) {
@@ -121,7 +161,7 @@ public final class SleepSync {
     /// For the diagnostic that goes with the activities upload; empty when HealthKit cannot be read now.
     public func diagnostics() async -> [String: Any] {
         guard let snapshot = try? await snapshot() else { return [:] }
-        return SleepUpload.diagnostics(snapshot, shouldAsk: await hk.shouldAskSleep())
+        return SleepUpload.diagnostics(snapshot, shouldAsk: await hk.shouldAskSleep(), zone: zone())
     }
 
     public func run() async -> SleepResult {
@@ -139,7 +179,10 @@ public final class SleepSync {
         guard let body = SleepUpload.body(snapshot, zone: zone().identifier) else { return .nothing }
         switch await uploader.upload(body) {
         case .ok:
-            if store.connected { store.sleepSent = true }
+            if store.connected {
+                store.sleepSent = true
+                if rescanRead != nil && store.sleepRescanSince == rescanRead { store.sleepRescanSince = nil }
+            }
             return .sent
         case .retry(let code), .rejected(let code): return .failed(code)
         case .otherAccount:
@@ -153,7 +196,11 @@ public final class SleepSync {
     private func snapshot() async throws -> SleepSnapshot {
         if let cached { return cached }
         let t = now()
-        let from = SleepUpload.windowStart(now: t, sent: store.sleepSent)
+        var from = SleepUpload.windowStart(now: t, sent: store.sleepSent)
+        rescanRead = store.sleepRescanSince
+        if let ordered = rescanRead {   // a server re-read order: go back as far as it asked, within the server's own maximum
+            from = min(from, max(ordered, t.addingTimeInterval(-Double(store.syncConfig.maxRescanDays) * 86400)))
+        }
         let sleep = try await Self.emptyIfNotAsked { try await self.hk.sleepSamples(from: from, to: t) }
         let hrv = try await Self.emptyIfNotAsked { try await self.hk.hrvSamples(from: from, to: t) }
         let snapshot = SleepSnapshot(from: from, sleep: sleep, hrv: hrv)

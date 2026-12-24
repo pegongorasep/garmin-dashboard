@@ -45,6 +45,8 @@ public protocol SyncStore: AnyObject {
     var sentIds: [String] { get set }
     /// Re-read workouts modified since this instant (set after a permission change).
     var rescanSince: Date? { get set }
+    /// Same order as `rescanSince`, but for the sleep and HRV read, which has its own turn: cleared only when sleep was uploaded.
+    var sleepRescanSince: Date? { get set }
     /// The last server rescan id (`releer.id`) this phone obeyed or saw on its first connection; nil = none yet.
     var rescanId: Int? { get set }
     /// The last sync config the server sent (the compiled defaults until it does). Survives a disconnect: it is the server's.
@@ -69,7 +71,7 @@ public protocol SyncStore: AnyObject {
 public extension SyncStore {
     func reset() {
         connectionKey = nil
-        token = nil; tokenKinds = nil; sentIds = []; rescanSince = nil; rescanId = nil; diagnosticId = nil; lastSuccess = nil; lastError = nil; lastReportedError = nil
+        token = nil; tokenKinds = nil; sentIds = []; rescanSince = nil; sleepRescanSince = nil; rescanId = nil; diagnosticId = nil; lastSuccess = nil; lastError = nil; lastReportedError = nil
         connectedAt = nil; origins = []; sleepSent = false
     }
 }

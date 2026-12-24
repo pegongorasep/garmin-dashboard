@@ -274,26 +274,26 @@ def test_sleep_requires_session_and_own_key(web_ctx):
     uid, cl = listo(web_ctx)
     r = send_sleep(cl, sleep_body(), headers={"X-Ahi-Conexion": "nope"})
     assert r.status_code == 409 and r.json() == {"error": "otra_cuenta"} and stored_nights(web_ctx) == []
-    assert send_sleep(cl, sleep_body(), headers={"X-Ahi-Conexion": _key(cl)}).json() == {"noches": 1}
+    assert send_sleep(cl, sleep_body(), headers={"X-Ahi-Conexion": _key(cl)}).json()["noches"] == 1
 
 
 def test_sleep_stores_and_resending_changes_nothing(web_ctx):
     uid, cl = listo(web_ctx)
-    assert send_sleep(cl, sleep_body()).json() == {"noches": 1}
+    assert send_sleep(cl, sleep_body()).json()["noches"] == 1
     n = stored_nights(web_ctx)[0]
     assert (n.fecha.isoformat(), n.dormido_s, n.ligero_s, n.profundo_s, n.rem_s, n.vfc_ms, n.vfc_tipo, n.fuente, n.app) == (
         "2026-11-25", 7 * 3600, 4 * 3600, 3 * 3600, 0, 48.2, "sdnn", "apple", "com.apple.health.X")
-    assert send_sleep(cl, sleep_body()).json() == {"noches": 0}
+    assert send_sleep(cl, sleep_body()).json()["noches"] == 0
     assert stored_nights(web_ctx)[0].actualizado == n.actualizado
     longer = sleep_body()
     longer["sueno"][1][2] += 1800
-    assert send_sleep(cl, longer).json() == {"noches": 1}
+    assert send_sleep(cl, longer).json()["noches"] == 1
     assert stored_nights(web_ctx)[0].dormido_s == 7 * 3600 + 1800
 
 
 def test_sleep_only_one_permission_does_not_erase_the_other(web_ctx):
     uid, cl = listo(web_ctx)
-    assert send_sleep(cl, sleep_body(vfc=[], vfc_tipo=None)).json() == {"noches": 1}
+    assert send_sleep(cl, sleep_body(vfc=[], vfc_tipo=None)).json()["noches"] == 1
     n = stored_nights(web_ctx)[0]
     assert n.dormido_s == 7 * 3600 and n.vfc_ms is None and n.vfc_tipo is None
     send_sleep(cl, sleep_body(sueno=[]))
@@ -305,10 +305,10 @@ def test_sleep_only_one_permission_does_not_erase_the_other(web_ctx):
 
 def test_sleep_hrv_without_any_sleep_is_valid(web_ctx):
     uid, cl = listo(web_ctx)
-    assert send_sleep(cl, sleep_body(sueno=[])).json() == {"noches": 1}
+    assert send_sleep(cl, sleep_body(sueno=[])).json()["noches"] == 1
     n = stored_nights(web_ctx)[0]
     assert n.dormido_s is None and n.app is None and n.vfc_ms == 48.2
-    assert send_sleep(cl, {"fuente": "hc", "zona": "UTC", "desde": "2026-11-22T00:00:00Z"}).json() == {"noches": 0}
+    assert send_sleep(cl, {"fuente": "hc", "zona": "UTC", "desde": "2026-11-22T00:00:00Z"}).json()["noches"] == 0
 
 
 def test_sleep_rejections(web_ctx):
@@ -336,7 +336,7 @@ def test_sleep_rejections(web_ctx):
     web_ctx.app.state.__dict__.pop("limite_app_cuenta", None)
     assert send_sleep(cl, "{nope").status_code == 400
     assert send_sleep(cl, "[" * 100_000 + "]" * 100_000).status_code in (400, 422)
-    assert send_sleep(cl, sleep_body(sueno=[["ligero", t, t, "a"]], vfc=[])).json() == {"noches": 0}   # empty samples are skipped
+    assert send_sleep(cl, sleep_body(sueno=[["ligero", t, t, "a"]], vfc=[])).json()["noches"] == 0   # empty samples are skipped
     assert stored_nights(web_ctx) == []
 
 

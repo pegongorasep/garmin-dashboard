@@ -17,6 +17,7 @@ final class DefaultsSyncStore: SyncStore {
     var tokenKinds: String? { get { d.string(forKey: key("tokenKinds")) } set { set("tokenKinds", newValue) } }
     var sentIds: [String] { get { d.stringArray(forKey: key("sentIds")) ?? [] } set { d.set(newValue, forKey: key("sentIds")) } }
     var rescanSince: Date? { get { date("rescanSince") } set { set("rescanSince", newValue) } }
+    var sleepRescanSince: Date? { get { date("sleepRescanSince") } set { set("sleepRescanSince", newValue) } }
     var rescanId: Int? { get { d.object(forKey: key("rescanId")) as? Int } set { if let newValue { d.set(newValue, forKey: key("rescanId")) } else { d.removeObject(forKey: key("rescanId")) } } }
     /// The numbers and switches the server sent. Kept in the server's own shape, as text; survives a disconnect and an account change.
     var syncConfig: SyncConfig {

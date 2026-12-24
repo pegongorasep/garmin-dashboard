@@ -26,6 +26,7 @@ final class FakeStore: SyncStore {
     var tokenKinds: String?
     var sentIds: [String] = []
     var rescanSince: Date?
+    var sleepRescanSince: Date?
     var rescanId: Int?
     var syncConfig = SyncConfig()
     var diagnosticId: Int?

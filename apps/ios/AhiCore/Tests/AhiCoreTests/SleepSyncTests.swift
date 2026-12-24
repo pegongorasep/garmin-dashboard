@@ -87,6 +87,63 @@ final class SleepSyncTests: XCTestCase {
         XCTAssertEqual(hk.reads, [30, 30, 3].map { NOW.addingTimeInterval(-Double($0) * 86400) })
     }
 
+    func testARescanOrderWidensTheSleepReadOnceThenClears() async {
+        hk.sleep = [raw(.asleepCore, 1000)]
+        store.sleepSent = true
+        store.sleepRescanSince = NOW.addingTimeInterval(-7 * 86400)
+        var r = await sync().run()
+        XCTAssertEqual(r, .sent)
+        XCTAssertNil(store.sleepRescanSince)
+        r = await sync().run()
+        XCTAssertEqual(hk.reads, [7, 3].map { NOW.addingTimeInterval(-Double($0) * 86400) })
+    }
+
+    func testAFailedSleepUploadKeepsTheRescanOrder() async {
+        hk.sleep = [raw(.asleepCore, 1000)]
+        net.result = .retry("red")
+        store.sleepSent = true
+        store.sleepRescanSince = NOW.addingTimeInterval(-7 * 86400)
+        _ = await sync().run()
+        XCTAssertNotNil(store.sleepRescanSince)
+    }
+
+    func testTheSleepRescanIsLimitedByTheServerMaximum() async {
+        store.sleepSent = true
+        store.syncConfig.maxRescanDays = 10
+        store.sleepRescanSince = NOW.addingTimeInterval(-60 * 86400)
+        hk.sleep = [raw(.asleepCore, 1000)]
+        _ = await sync().run()
+        XCTAssertEqual(hk.reads, [NOW.addingTimeInterval(-10 * 86400)])
+    }
+
+    func testDiagnosticListsHrvPerNightWithoutValues() {
+        let zone = TimeZone(identifier: "UTC")!
+        func at(_ iso: String) -> Date { ISO8601DateFormatter().date(from: iso)! }
+        let hrv = [HrvSample(time: at("2026-12-21T02:10:00Z"), ms: 41), HrvSample(time: at("2026-12-21T02:50:00Z"), ms: 44),
+                   HrvSample(time: at("2026-12-21T04:00:00Z"), ms: 50), HrvSample(time: at("2026-12-20T05:00:00Z"), ms: 39)]
+        let sleep = [RawSleep(value: HKCategoryValueSleepAnalysis.asleepCore.rawValue, start: at("2026-12-20T23:40:00Z"),
+                              end: at("2026-12-21T03:00:00Z"), app: APP),
+                     RawSleep(value: HKCategoryValueSleepAnalysis.asleepREM.rawValue, start: at("2026-12-21T03:00:00Z"),
+                              end: at("2026-12-21T06:10:00Z"), app: APP),
+                     RawSleep(value: HKCategoryValueSleepAnalysis.inBed.rawValue, start: at("2026-12-20T23:00:00Z"),
+                              end: at("2026-12-21T06:30:00Z"), app: APP)]
+        let d = SleepUpload.diagnostics(SleepSnapshot(from: NOW, sleep: sleep, hrv: hrv), shouldAsk: false, zone: zone)
+        let nights = d["vfc_noches"] as! [String]
+        XCTAssertEqual(nights, ["12-21 n=3 h=02,04 d=23:40-06:10", "12-20 n=1 h=05"])
+        XCTAssertFalse(nights.joined().contains("41"))
+    }
+
+    func testDiagnosticKeepsOnlyTheLastFourteenNightsAndFitsTheServerCaps() {
+        let zone = TimeZone(identifier: "UTC")!
+        let base = ISO8601DateFormatter().date(from: "2026-12-01T00:30:00Z")!
+        var hrv: [HrvSample] = []
+        for day in 0..<20 { for hour in 0..<24 { hrv.append(HrvSample(time: base.addingTimeInterval(Double(day * 86400 + hour * 3600)), ms: 40)) } }
+        let nights = SleepUpload.diagnostics(SleepSnapshot(from: NOW, sleep: [], hrv: hrv), shouldAsk: false, zone: zone)["vfc_noches"] as! [String]
+        XCTAssertEqual(nights.count, 14)
+        XCTAssertTrue(nights.allSatisfy { $0.count <= 100 })
+        XCTAssertTrue(nights[0].hasPrefix("12-20"))
+    }
+
     func testNothingToSendMakesNoRequest() async {
         let r = await sync().run()
         XCTAssertEqual(r, .nothing)

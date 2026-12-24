@@ -198,4 +198,11 @@ final class VersionRescanTests: XCTestCase {
         XCTAssertFalse(RescanRule.apply(store, RescanRequest(id: 3, days: 7), now: NOW))
         XCTAssertEqual(store.rescanSince, NOW.addingTimeInterval(-7 * 86400))
     }
+
+    func testARescanOrderAlsoWidensTheNextSleepRead() {
+        XCTAssertTrue(RescanRule.apply(store, RescanRequest(id: 3, days: 7), now: NOW))
+        XCTAssertEqual(store.sleepRescanSince, NOW.addingTimeInterval(-7 * 86400))
+        store.rescanSince = nil   // the workouts consumed their part: the sleep one stays until sleep is read
+        XCTAssertEqual(store.sleepRescanSince, NOW.addingTimeInterval(-7 * 86400))
+    }
 }

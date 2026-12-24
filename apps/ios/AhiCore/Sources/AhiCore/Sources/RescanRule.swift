@@ -13,6 +13,7 @@ public enum RescanRule {
         guard request.days > 0 else { return false }
         let from = now.addingTimeInterval(-Double(request.days) * 86400)
         store.rescanSince = min(store.rescanSince ?? from, from)
+        store.sleepRescanSince = min(store.sleepRescanSince ?? from, from)
         return true
     }
 
