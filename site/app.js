@@ -599,7 +599,8 @@ function cambiarBoton(v, grupo) {
 
 function tarjetaCamino(v) {
   const grupo = typeof v.grupo === "string", llego = v.estado === "llego", regreso = v.sentido === "regreso", num = (n) => fmt(n, n % 1 ? 1 : 0);
-  const nombre = v.version || v.ruta;   // walking: «<ruta> · versión caminata»
+  // walking: «<ruta> · versión caminata»; the small group card drops the line (it did not fit)
+  const nombre = v.corto ? v.ruta : v.version || v.ruta;
   const tit = v.titular || null;   // Python's headline (old cached data has none: the card keeps today's texts)
   const titulo = tit ? tit.etiqueta : v.corto
     ? T(llego ? "sitio.viaje.hoy_g_llegaron" : regreso ? "sitio.viaje.hoy_regreso_t" : "sitio.viaje.hoy_gc_t", { ruta: nombre })

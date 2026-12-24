@@ -17,7 +17,7 @@ def test_nothing_waiting_gives_none(web_ctx):
         assert pendientes.de(db, _ana(db, ana), HOY, "es", {"estado": "en_camino"}, None) is None
 
 
-def test_pet_first_then_own_arrival_then_group_without_route(web_ctx):
+def test_pet_first_then_own_arrival_and_never_a_group_without_route(web_ctx):
     with web_ctx.sesiones() as db:
         ana = usuario(db)
         g, _ = grupo(db, [ana], "yucatan", "cancun", date(2026, 11, 1))
@@ -25,10 +25,7 @@ def test_pet_first_then_own_arrival_then_group_without_route(web_ctx):
         u = _ana(db, ana)
         p = pendientes.de(db, u, HOY, "es", {"estado": "llego"}, sencillo)
         assert p["tipo"] == "viaje" and p["href"] == "#viaje/mio"   # arrival wins over the group
-        p = pendientes.de(db, u, HOY, "es", {"estado": "en_camino"}, sencillo)
-        assert p == {"tipo": "grupo", "texto": "G no tiene ruta: elige una", "href": f"#juntos/{g.id}/viaje"}
-        sencillo["viajes"][0]["puede_elegir"] = False   # a member who may not choose is not nagged
-        assert pendientes.de(db, u, HOY, "es", {"estado": "en_camino"}, sencillo) is None
+        assert pendientes.de(db, u, HOY, "es", {"estado": "en_camino"}, sencillo) is None   # a group without route is said by its own card, not repeated here
         db.add(Premio(usuario_id=ana, zona="yucatan", clave="mascota", fecha=HOY, avisado=True))
         db.commit()
         p = pendientes.de(db, u, HOY, "es", {"estado": "llego"}, sencillo)

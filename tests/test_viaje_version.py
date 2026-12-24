@@ -356,3 +356,13 @@ def test_proxima_ruta_never_starts_a_route_the_carried_km_almost_finish():
     finally:
         viaje_estado.datos_viaje.PAISES = viejos
 
+
+
+def test_round_trip_route_labels_its_last_stop_as_the_return():
+    """Simulation 2: the Vuelta map showed two stops both called «Mérida»."""
+    for clave in ("grupo", "grupo_caminata"):
+        vuelta = next(r for r in datos_viaje.cargar("yucatan")[clave] if r["id"].startswith("vuelta"))
+        assert [p["nombre"] for p in vuelta["paradas"]].count("Mérida") == 0 and vuelta["paradas"][-1]["nombre"] == "Mérida (regreso)"
+    en = next(r for r in datos_viaje.cargar("yucatan", "en")["grupo"] if r["id"] == "vuelta")
+    assert en["paradas"][-1]["nombre"] == "Mérida (back)"
+    assert datos_viaje.cargar("yucatan")["inicio"]["nombre"] == "Mérida"   # the start keeps its name

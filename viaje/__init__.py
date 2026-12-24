@@ -281,11 +281,29 @@ def cargar(pais: str, idioma: str = IDIOMA_BASE) -> dict:
         raise ViajeError(f"país desconocido: {pais}")
     idioma = idioma if idioma == "en" else IDIOMA_BASE
     if (pais, idioma) not in _CACHE:
-        base = _CACHE.get((pais, IDIOMA_BASE))
+        base = _CACHE.get((pais, "crudo"))   # the Spanish data as validated, before the labels of the return stop
         if base is None:
-            base = _CACHE[(pais, IDIOMA_BASE)] = validar(yaml.safe_load((CARPETA / f"{pais}.yaml").read_text(encoding="utf-8")), pais)
-        _CACHE[(pais, idioma)] = base if idioma == IDIOMA_BASE else _en_idioma(base, idioma)
+            base = _CACHE[(pais, "crudo")] = validar(yaml.safe_load((CARPETA / f"{pais}.yaml").read_text(encoding="utf-8")), pais)
+        datos = base if idioma == IDIOMA_BASE else _en_idioma(base, idioma)
+        _CACHE[(pais, idioma)] = _marcar_regreso(datos, idioma)
     return _CACHE[(pais, idioma)]
+
+
+def _marcar_regreso(datos: dict, idioma: str) -> dict:
+    """A round-trip route ends where it started: its last stop reads «Mérida (regreso)» / «Mérida (back)» so the map does not show two stops
+    with the same name. Copies only what it changes; the stop id and everything else stay."""
+    sufijo = "regreso" if idioma == IDIOMA_BASE else "back"
+    out = dict(datos)
+    for clave in ("rutas", "grupo", "rutas_caminata", "grupo_caminata"):
+        rutas = []
+        for r in datos.get(clave, []):
+            ps = r.get("paradas") or []
+            if ps and ps[-1].get("id") == datos["inicio"].get("id"):
+                r = {**r, "paradas": [*ps[:-1], {**ps[-1], "nombre": f"{ps[-1]['nombre']} ({sufijo})"}]}
+            rutas.append(r)
+        if clave in datos:
+            out[clave] = rutas
+    return out
 
 
 def ruta_de(pais: str, ruta_id: str, grupo: bool = False, idioma: str = IDIOMA_BASE) -> dict | None:

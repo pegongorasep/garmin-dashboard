@@ -79,6 +79,7 @@ def test_cada_lugar_tiene_un_id_fijo_y_uno_solo():
             destinos.add(ids[-1])
         for q in [p["inicio"]] + [q for r in todas for q in r["paradas"]]:
             assert datos_viaje.ID_LUGAR.fullmatch(q["id"]), q
+            q = {**q, "nombre": q["nombre"].removesuffix(" (regreso)")}   # a round trip's last stop is labelled «Mérida (regreso)»
             otro = por_id.setdefault(q["id"], q)
             assert (otro["nombre"], otro["nombre_en"], otro["dibujo"]) == (q["nombre"], q["nombre_en"], q["dibujo"]), q["id"]
             assert abs(otro["lon"] - q["lon"]) < 0.05 and abs(otro["lat"] - q["lat"]) < 0.05, q["id"]   # el mismo punto

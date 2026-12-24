@@ -191,7 +191,7 @@ def test_copiar_liga_js_shares_when_it_can_and_otherwise_copies_with_one_label_a
     def correr(con_compartir: bool):
         prueba = f"""
 const boton = {{ hidden: true, textContent: "Copiar invitación", dataset: {{ compartir: "Compartir invitación", original: "Copiar invitación",
-  copiada: "Copiada ✓", titulo: "Las Canché" }}, closest: (q) => (q === "[data-caja]" ? caja : boton) }};
+  copiada: "Copiada ✓", titulo: "Las Canché", mensaje: "Te invito a caminar conmigo en Ahí la Llevas:" }}, closest: (q) => (q === "[data-caja]" ? caja : boton) }};
 const code = {{ textContent: " https://x.test/grupos/unirse/abc " }};
 const caja = {{ querySelector: (q) => (q === "[data-liga]" ? code : q === "[data-copiar]" ? boton : null) }};
 const oyentes = {{}};
@@ -213,6 +213,7 @@ console.log(JSON.stringify({ etiquetas, compartidos, copiados, oculto: boton.hid
 
     con = correr(True)
     assert con["etiquetas"] == ["Compartir invitación", "Compartir invitación"] and con["oculto"] is False
-    assert con["compartidos"] == [{"title": "Las Canché", "url": "https://x.test/grupos/unirse/abc"}] and con["copiados"] == []
+    assert con["compartidos"] == [{"title": "Las Canché", "text": "Te invito a caminar conmigo en Ahí la Llevas: https://x.test/grupos/unirse/abc"}]
+    assert con["copiados"] == []   # a short message with the link inside (some apps drop a separate `url`)
     sin = correr(False)
     assert sin["etiquetas"][-1] == "Copiada ✓" and sin["copiados"][0] == "https://x.test/grupos/unirse/abc" and sin["compartidos"] == []

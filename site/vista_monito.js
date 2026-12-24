@@ -184,6 +184,8 @@ const MONITO = (() => {
           if (!vive()) return;
           detener();
           pinta(raiz, nuevo, op);
+          // Hoy drops its «pick your pet» line at once
+          window.dispatchEvent(new CustomEvent("viaje:cambio", { detail: { llegada: false } }));
         } catch (e) { si.classList.remove("en-espera"); if (vive()) { pregunta.textContent = textoError(e, "sitio.monito.mascota_error"); no.disabled = false; } }
       } });
       const no = DS.boton(T("sitio.monito.mascota_no"), { chico: true, variante: "sec", onclick: () => marca(-1) });

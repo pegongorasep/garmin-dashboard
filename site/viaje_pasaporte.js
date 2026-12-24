@@ -37,6 +37,10 @@ const VIAJE_PASAPORTE = (() => {
   /** The walking mark of a stamp earned walking (bottom left): two footprints; never moves or covers the drawing. */
   const pie = `<g class="p-camina"><circle cx="20" cy="92" r="13" fill="var(--viaje-tierra)" stroke="currentColor" stroke-width="2"/>`
     + `<ellipse cx="16.5" cy="94" rx="3" ry="5" fill="currentColor"/><ellipse cx="23.5" cy="89" rx="3" ry="5" fill="currentColor"/></g>`;
+  /** The group mark of a group stamp (top right): two heads and shoulders, so it never reads as a duplicate of the personal one. */
+  const gente = `<g class="p-grupo"><circle cx="100" cy="20" r="13" fill="var(--viaje-tierra)" stroke="currentColor" stroke-width="2"/>`
+    + `<circle cx="96" cy="16" r="3" fill="currentColor"/><circle cx="104" cy="16" r="3" fill="currentColor"/>`
+    + `<path d="M90 28Q96 20 100 26M100 26Q104 20 110 28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></g>`;
   /** El sello (o su hueco): redondo si es personal, de ocho lados si es de grupo. Pendiente = silueta punteada y tenue. Con `dorado`: oro,
    *  fondo, doble aro grueso y «⇄». Con `numero`: «×N». Lo decide Python; sin esas claves sale el sello normal. */
   function selloSVG(x, giro) {
@@ -53,7 +57,7 @@ const VIAJE_PASAPORTE = (() => {
       : `<g fill="none" stroke="currentColor" stroke-width="${on ? 3 : 1.8}"${on ? "" : ' stroke-dasharray="4 5"'}>${forma(52)}</g>`
         + (on ? `<g fill="none" stroke="currentColor" stroke-width="1">${forma(46)}</g>` : "");
     const marcas = (oro ? pastilla("p-vaiven", 18, "⇄", 17) : "") + (on && x.numero ? pastilla("p-veces", 102, `×${x.numero}`, 12) : "")
-      + (camina ? pie : "");
+      + (camina ? pie : "") + (on && x.grupo ? gente : "");
     const rows = lineas(x.nombre);
     const firstY = rows.length > 1 ? 27 : 32;
     const txt = rows.map((q, i) =>

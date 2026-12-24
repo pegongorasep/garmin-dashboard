@@ -20,7 +20,8 @@
     const caja = b && b.closest("[data-caja]");
     if (!caja) return;
     if (puedeCompartir(b)) {
-      navigator.share({ title: b.dataset.titulo || "", url: liga(caja) }).catch(() => {});   // closing the sheet is not an error
+      const texto = [b.dataset.mensaje, liga(caja)].filter(Boolean).join(" ");   // a short message with the link inside
+      navigator.share({ title: b.dataset.titulo || "", text: texto }).catch(() => {});   // closing the sheet is not an error
       return;
     }
     if (!navigator.clipboard) return;
