@@ -36,8 +36,8 @@ def test_every_new_prize_writes_one_notice_and_never_repeats(web_ctx):
         assert len(avisos_de(db, ana)) == 1
         m = db.scalar(sa.select(ChatMensaje).where(ChatMensaje.autor_id == ana))
         assert m.dato == {"tipo": "premio", "zona": "yucatan", "clave": "baile1", "url": f"/#juntos/persona/{ana}"}
-        assert chat.texto_auto(m.dato, "es", "Ana") == "Ana ganó el baile Jarana 1"
-        assert chat.texto_auto(m.dato, "en", "Ana") == "Ana won the dance Jarana 1"
+        assert chat.texto_auto(m.dato, "es", "Ana") == "Ana ganó un baile nuevo: Jarana 1"
+        assert chat.texto_auto(m.dato, "en", "Ana") == "Ana won a new dance: Jarana 1"
 
 
 def test_pet_and_gold_texts_and_junk_data():
@@ -209,3 +209,16 @@ def test_away_summary_lists_at_most_six_lines_and_says_how_many_more():
     assert len(uno["cosas"]) == 12
     siete = viaje_estado.resumir_novedades(doce[:7], "es")[0]
     assert len(siete["lista"]) == 7 and siete["lista"][-1].startswith("Thing 6")
+
+
+def test_every_member_winning_the_same_dance_is_one_line(web_ctx):
+    with web_ctx.sesiones() as db:
+        ana, beto, g = mundo(db)
+        premios.revisar_tras_actividad(db, ana, HOY)
+        filas = list(db.scalars(sa.select(ChatMensaje).where(ChatMensaje.clave.like("%:premio:yucatan:baile1")).order_by(ChatMensaje.id)))
+        assert len(filas) == 2
+        todos = {ana, beto}
+        textos = chat.juntar_bailes(db, g.id, filas, "es", todos)
+        assert textos == {filas[0].id: None, filas[1].id: "Todos ganaron un baile nuevo: Jarana 1"}
+        assert chat.juntar_bailes(db, g.id, filas, "en", todos)[filas[1].id] == "Everyone won a new dance: Jarana 1"
+        assert chat.juntar_bailes(db, g.id, filas[:1], "es", todos) == {}   # one of two: that person's own line

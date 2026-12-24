@@ -179,6 +179,27 @@ def _json(request: Request, usuario: Usuario, admin: bool, m: ChatMensaje, autor
             "puede_borrar": not m.borrado and (admin or m.autor_id == usuario.id)}
 
 
+def juntar_bailes(db: Session, gid: int, filas: list[ChatMensaje], idioma: str, activos: set[int] | None = None) -> dict:
+    """When every active member of the group won the same dance, those lines become ONE («Todos ganaron un baile nuevo: Jarana 1»).
+    -> {message id: None (hidden) | text (the last line of the set, said for all)}; empty when no dance was won by everyone."""
+    if activos is None:
+        activos = {u for (u,) in db.execute(select(MiembroGrupo.usuario_id).where(MiembroGrupo.grupo_id == gid, MiembroGrupo.pausado.is_(False)))}
+    por_baile: dict[tuple, list[ChatMensaje]] = {}
+    for m in filas:
+        d = m.dato if isinstance(m.dato, dict) else {}
+        if m.tipo == "auto" and not m.borrado and d.get("tipo") == "premio" and str(d.get("clave")).startswith("baile") and m.autor_id:
+            por_baile.setdefault((d.get("zona"), d.get("clave")), []).append(m)
+    salida: dict = {}
+    for (zona, clave), msgs in por_baile.items():
+        if len(activos) < 2 or {m.autor_id for m in msgs} != activos or zona not in datos_viaje.PAISES:
+            continue
+        baile = i18n.t(f"monito.baile.{zona}", idioma, n=clave[-1])
+        for m in msgs[:-1]:
+            salida[m.id] = None
+        salida[msgs[-1].id] = i18n.t("chat.auto.premio_baile_todos", idioma, baile=baile)
+    return salida
+
+
 def _armar(db: Session, request: Request, usuario: Usuario, gid: int, admin: bool, filas: list[ChatMensaje], ocultos: Hidden | None = None) -> list[dict]:
     ocultos = ocultos or hidden_for(db, usuario.id)   # what this person reported or blocked: gone for them only
     ids_autor = {m.autor_id for m in filas if m.autor_id is not None}
@@ -200,12 +221,13 @@ def _armar(db: Session, request: Request, usuario: Usuario, gid: int, admin: boo
     reacc = {mid: [{"emoji": e, "n": c[e], "mia": e in propias.get(mid, set())} for e in EMOJIS if e in c] for mid, c in cuenta.items()}
     noms = menciones.nombres(db, gid, set().union(*(menciones.ids_de(m.texto) for m in filas if m.tipo == "persona" and not m.borrado)) - ocultos.people)
     salida = []
+    juntos = juntar_bailes(db, gid, [m for m in filas if m.autor_id not in pausados], request.state.idioma)
     for m in filas:
-        if (m.tipo == "auto" and m.autor_id in pausados) or ocultos.message(m):
+        if (m.tipo == "auto" and m.autor_id in pausados) or ocultos.message(m) or (m.id in juntos and juntos[m.id] is None):
             continue
         j = _json(request, usuario, admin, m, autores, fotos, reacc, noms)
         if j is not None:
-            salida.append(j)
+            salida.append({**j, "texto": juntos[m.id]} if juntos.get(m.id) else j)
     return salida
 
 
