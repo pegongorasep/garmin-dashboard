@@ -121,10 +121,11 @@ function sencilloTarjetaGrupo(x, ranuras) {
     DS.sustituye(caras, ...DS.carasGrupo({ caras: c.caras, mas: c.mas, textoMas: (n) => T("sitio.selector.mas", { n }) }));
   };
   ranuras.push({ id, nombre, monitos, hoy: !!hoy, chico, llenarCaras, abierto: () => !!abiertoGrupo[id], nav: { corr, dCorr, pie } });
-  // the progress goes first on the screen (`arriba`); the chat, the runs and the footer follow (`resto`)
+  // the progress goes first on the screen (`arriba`), then the chat entry (it must be on the first screen), then the group name and its
+  // panel of members; the runs and the footer follow (`resto`)
   const seccion = (...hijos) => h("section", { class: "sn-viaje ancha" }, ...hijos);
-  // the headline (inside the card, or above the «choose route» button) comes first; the group name and its panel follow
-  return { arriba: seccion(cuerpo, cab, panel), resto: seccion(chico, dCorr, pie) };
+  // the headline (inside the card, or above the «choose route» button) comes first
+  return { arriba: seccion(cuerpo, chico, cab, panel), resto: seccion(dCorr, pie) };
 }
 
 /** Un mensaje del chat chiquito (lo que trae `chat.ultimos` de /api/grupos): aviso automático como tarjetita; de persona, burbuja de una línea con «Nombre: texto». */

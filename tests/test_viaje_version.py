@@ -366,3 +366,30 @@ def test_round_trip_route_labels_its_last_stop_as_the_return():
     en = next(r for r in datos_viaje.cargar("yucatan", "en")["grupo"] if r["id"] == "vuelta")
     assert en["paradas"][-1]["nombre"] == "Mérida (back)"
     assert datos_viaje.cargar("yucatan")["inicio"]["nombre"] == "Mérida"   # the start keeps its name
+
+
+def _sin_reloj(web_ctx, uid):
+    from web.modelos import AvisoOculto
+    with web_ctx.sesiones() as db:
+        db.add(AvisoOculto(usuario_id=uid, aviso_id="paso_reloj", huella="0"))
+        db.commit()
+
+
+def test_no_watch_answer_preselects_walking_for_the_person_and_for_their_group(web_ctx):
+    uid, cl = listo(web_ctx)
+    assert cl.get("/api/viaje").json()["version"] == "correr"
+    _sin_reloj(web_ctx, uid)
+    d = cl.get("/api/viaje").json()
+    assert d["version"] == "caminar" and all(x["id"].endswith(SUF) for x in d["rutas"])
+    # a group created by that person starts on the walking routes too (no route yet)
+    with web_ctx.sesiones() as db:
+        g = Grupo(nombre="Los Ancona", creado_por=uid)
+        db.add(g)
+        db.flush()
+        db.add(MiembroGrupo(grupo_id=g.id, usuario_id=uid, rol="admin"))
+        db.commit()
+        gid = g.id
+    dg = cl.get(f"/api/grupos/{gid}/viaje").json()
+    assert dg["estado"] == "sin_empezar" and dg["version"] == "caminar" and all(x["id"].endswith(SUF) for x in dg["rutas"])
+    garmin(web_ctx, uid, "r0", "2026-11-16", 5.0)   # a run is a run: the answer alone does not override what they do
+    assert cl.get("/api/viaje").json()["version"] == "correr"

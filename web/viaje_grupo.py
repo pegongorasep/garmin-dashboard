@@ -733,7 +733,9 @@ def armar(db: Session, request: Request, usuario, grupo: Grupo, admin: bool, pai
     pais_id = pedido if pedido and (viaje is None or suelto) \
         else viaje_real.pais if viaje_real is not None else datos_viaje.PAISES[0]
     pais = datos_viaje.cargar(pais_id, idioma)
-    version = version_de(viaje_real.ruta if mirando else (viaje.ruta or (d.tramos[-1].ruta if d.tramos else None)) if viaje is not None else None)
+    ruta_ref = viaje_real.ruta if mirando else (viaje.ruta or (d.tramos[-1].ruta if d.tramos else None)) if viaje is not None else None
+    # no route yet: the group starts in the version its creator would (walking for someone without a watch or who only walks)
+    version = version_de(ruta_ref) if ruta_ref or not grupo.creado_por else viaje_km.version_sugerida(db, grupo.creado_por, hoy)
     rutas = _rutas_del_pais(pais_id, idioma, version == "caminar")
     activas = [d.acts.get(u.id, []) for m, u in d.miembros if not m.pausado]
     ritmo = sum(v.ritmo_semanal(acts, hoy) for acts in activas)

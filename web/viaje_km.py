@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from dashboard import viaje as v
 
-from .modelos import ActividadManual, DatoGarmin
+from .modelos import ActividadManual, AvisoOculto, DatoGarmin
 
 # typeKey de Garmin que suman: correr (los `run_types` del motor) y caminar. Los de a mano: correr, caminar y senderismo.
 CORRER = ("running", "treadmill_running", "trail_running", "track_running", "virtual_run", "indoor_running", "ultra_run")
@@ -66,11 +66,15 @@ SEMANAS_VERSION = 8   # how far back `version_sugerida` looks
 
 def version_sugerida(db: Session, usuario_id: int, hoy: date) -> str:
     """The version a new trip is preselected in: «caminar» if, in the last 8 weeks, most of the person's runs and walks are walks or they have
-    walks and no runs; «correr» otherwise (also with no activity at all). Only counts, never anything about the activities."""
+    walks and no runs, or if they answered «No tengo reloj» and have no runs; «correr» otherwise (also with no activity at all). Only counts, never anything about the activities."""
     actividades = con_clase(db, [usuario_id], hoy - timedelta(weeks=SEMANAS_VERSION))[usuario_id]
     caminatas = sum(1 for _, clase, _ in actividades if clase == "caminar")
     corridas = len(actividades) - caminatas
-    return "caminar" if caminatas and (corridas == 0 or caminatas > corridas) else "correr"
+    if caminatas and (corridas == 0 or caminatas > corridas):
+        return "caminar"
+    if corridas == 0 and db.get(AvisoOculto, (usuario_id, "paso_reloj")) is not None:   # answered «No tengo reloj» and has not run
+        return "caminar"
+    return "correr"
 
 
 def gastado_de(t, actividades: list) -> float:
