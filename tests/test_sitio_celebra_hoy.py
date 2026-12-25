@@ -456,7 +456,8 @@ const res = [];
 uiViajes = { viaje: { zona: "yucatan", paso: paso("a") }, viajes_grupo: [{ grupo: "G", zona: "yucatan", paso: paso("b"), corredores: [] }] };
 repintarViajes(); res.push(tarjetasV().length); avanza(1100);
 const t = tarjetasV(); res.push(t.length, viajeNodo.hijos.indexOf(t[0]), textos(t[0]).slice(0, 2));
-avanza(7000); res.push(guardado().viajes);                          // finishing it marks it as seen
+avanza(7000); res.push(guardado().viajes && 1);                     // the animation alone does not mark a series as seen
+boton(t[0], "cel-sig").on.click(); res.push(guardado().viajes);       // its last page does
 repintarViajes(); res.push(tarjetasV()[0] === t[0], viajeNodo.hijos.indexOf(tarjetasV()[0]));   // se repinta Viajes: la tarjeta vuelve arriba, la misma
 boton(t[0], "boton-ico").on.click(); repintarViajes(); avanza(3000); res.push(tarjetasV().length);   // cerrada: no vuelve
 // otra cosa nueva después: sale solo ella
@@ -468,9 +469,9 @@ llave = null; viajeNodo.hijos = []; repintarViajes(); avanza(3000); res.push(tar
 console.log(JSON.stringify(res));
 """)
     assert r[:4] == [0, 1, 0, ['t_cosas{"n":2}']]   # two things: no dato line
-    assert r[4] == {"a": 1, "b": 1} and r[5:7] == [True, 0] and r[7] == 0
-    assert r[8] is True and r[9] == 't_cosa{"nombre":"Hamaca c"}' and r[10] == ["a", "b", "c"] and r[11] is None
-    assert r[12] == 1 and r[13] == 0
+    assert r[4] is None and r[5] == {"a": 1, "b": 1} and r[6:8] == [True, 0] and r[8] == 0
+    assert r[9] is True and r[10] == 't_cosa{"nombre":"Hamaca c"}' and r[11] == ["a", "b", "c"] and r[12] is None
+    assert r[13] == 1 and r[14] == 0
 
 
 @con_node
@@ -695,10 +696,37 @@ const visibles = () => filas().filter((n) => !n.hidden).length;
 const cuenta = () => todos(t).find((n) => clase(n).includes("cel-cuenta")).textContent;
 res.push(filas().length, visibles(), cuenta(), tarjetasV().length);
 boton(t, "cel-sig").on.click(); res.push(visibles(), cuenta());
-boton(t, "cel-sig").on.click(); boton(t, "cel-sig").on.click(); res.push(visibles(), cuenta());   // wraps around
+boton(t, "cel-sig").on.click(); res.push(visibles(), cuenta());   // the last page
+res.push(!!(guardado() || {}).viajes, clase(t).includes("sale"));
+boton(t, "cel-sig").on.click(); avanza(3000); res.push(!!(guardado() || {}).viajes, t.padre === null || clase(t).includes("cerrado"));   // «Siguiente» there closes the card
 console.log(JSON.stringify(res));
 """)
-    assert r == [3, 1, 'n_de{"i":1,"n":3}', 1, 1, 'n_de{"i":2,"n":3}', 1, 'n_de{"i":1,"n":3}']
+    assert r == [3, 1, 'n_de{"i":1,"n":3}', 1, 1, 'n_de{"i":2,"n":3}', 1, 'n_de{"i":3,"n":3}', False, False, True, True]
+
+
+@con_node
+def test_sim6_b2_series_is_seen_on_its_last_page_and_stays_with_its_tab():
+    """Sim6 B2 #3: leaving halfway keeps the rest; another group's tab does not bring the card along; group prize rows name their group."""
+    r = _node(LL + """
+const res = [];
+uiViajes = { viaje: { zona: "yucatan", llegada: ll(1), paso: paso("a") }, viajes_grupo: [{ grupo: "G", zona: "yucatan", llegada: ll(1, { id: "p-progreso-ida-9" }), corredores: [] }] };
+globalThis.repintarTab = (tab) => { viajeNodo.hijos = []; CELEBRA_HOY.pintarViajes(tab); };
+repintarTab("tu"); avanza(8000); const t = tarjetasV()[0];
+res.push(guardado().viajes === undefined || guardado().viajes === null);   // animation ended, not on the last page: not seen
+repintarTab("tu"); avanza(1100); res.push(tarjetasV().length);             // back to Viajes: the series is still there
+boton(tarjetasV()[0], "cel-sig").on.click(); boton(tarjetasV()[0], "cel-sig").on.click(); res.push(!!guardado().viajes);   // last page: seen
+repintarTab("g1"); avanza(3000); res.push(tarjetasV().length);             // another tab: nothing comes back
+console.log(JSON.stringify(res));
+""")
+    assert r == [True, 1, True, 0]
+    d = _node(LL + """
+const pr = (clave, href) => ({ clave, titulo: "Desbloquearon: Campeche", href });
+const g = (n) => ({ grupo: "G" + n, zona: "yucatan", corredores: [], llegada: ll(1, { id: `g${n}-x-ida-1`, premios: [pr("abre_chichen", `#juntos/${n}/viaje`)] }) });
+const u = { viaje: { zona: "yucatan" }, viajes_grupo: [g(1), g(3)] };
+const c = CELEBRA_HOY.contenidoViajes([], {}, CELEBRA_HOY.llegadasViajes(u));
+console.log(JSON.stringify(c.filas.map((f) => f.texto).filter((x) => x.startsWith("Desbloquearon"))));
+""")
+    assert d == ["Desbloquearon: Campeche · G1", "Desbloquearon: Campeche · G3"]
 
 
 @con_node

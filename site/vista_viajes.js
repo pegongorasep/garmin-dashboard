@@ -584,7 +584,7 @@ function renderSencillo() {
   sencilloUnaPrimaria(raiz);
   raiz.dataset.huella = huella;
   sencilloRanuras = ranuras;
-  CELEBRA_HOY.pintarViajes();   // «¡Ganaste!» arriba de todo (una vez por teléfono y cosa)
+  CELEBRA_HOY.pintarViajes(elegida);   // «¡Ganaste!» arriba de todo (una vez por teléfono y cosa)
   sencilloLlenar(ranuras, turno);   // los puntos y nombres del selector necesitan la lista de grupos aunque la elegida sea Tu viaje
   DS.animar.unaVez();
 }

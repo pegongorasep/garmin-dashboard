@@ -253,8 +253,15 @@ const CELEBRA = (() => {
 
   /** A thing alone (the same drawing Mi monito shows: `CORREDOR.pieza`) as a `<g>` that can be put anywhere: `ponla(x, y, alto)` centers it at (x, y)
    *  and scales it to `alto` units tall (or wide). A thing without a drawing (a prize) is a gold spark. */
+  /** The loose drawing of a thing (a garment) or, for a dance prize, a music note instead of the generic star; "" when there is none. */
+  const dibujoDe = (id) => {
+    const pieza = typeof CORREDOR !== "undefined" && typeof CORREDOR.pieza === "function" ? CORREDOR.pieza(id) : "";
+    if (pieza || !/_baile\d/.test(String(id))) return pieza;
+    const nota = "M-3-9L8-12V4A4 3 0 1 1 5 1V-6L-1-5V7A4 3 0 1 1-3 4Z";
+    return `<svg viewBox="-12 -12 24 24" aria-hidden="true"><path d="${nota}" fill="var(--viaje-dorado)"/></svg>`;
+  };
   const suelta = (svg, id) => {
-    const dibujo = typeof CORREDOR !== "undefined" && typeof CORREDOR.pieza === "function" ? CORREDOR.pieza(id) : "";
+    const dibujo = dibujoDe(id);
     const m = /viewBox="(-?[\d.]+) (-?[\d.]+) ([\d.]+) ([\d.]+)"/.exec(dibujo || "");
     const g = el("g", {}, svg);
     let cx = 0, cy = 0, lado = 24;
@@ -365,7 +372,7 @@ const CELEBRA = (() => {
     const fila = (x) => {   // `x.sello`: the stamp of an arrival drawn as the passport does (VIAJE); `x.href`/`x.ver`: its «Ver» button
       const ico = h("span", { class: x.sello ? "cel-ico sello" : "cel-ico", "aria-hidden": "true" });
       if (x.sello) { if (typeof VIAJE !== "undefined" && VIAJE.sello) ico.innerHTML = VIAJE.sello(x.sello, VIAJE.giro(x.sello.id)); }
-      else if (typeof CORREDOR !== "undefined" && typeof CORREDOR.pieza === "function") ico.innerHTML = CORREDOR.pieza(x.id);
+      else ico.innerHTML = dibujoDe(x.id);
       return h("div", { class: "cel-fila" }, ico, h("span", {}, x.texto), x.href ? h("a", { class: "boton texto chico cel-ver", href: x.href }, x.ver) : null);
     };
     const llegan = e.sale && e.sale.length ? e.sale : null;
@@ -386,8 +393,15 @@ const CELEBRA = (() => {
         nodosFilas.forEach((n, k) => { n.hidden = k !== i; });
         cuenta.textContent = T("sitio.celebra.n_de", { i: i + 1, n: nodosFilas.length });
         pagina.dataset.actual = String(i);
+        const ultima = i === nodosFilas.length - 1;
+        sig.textContent = T(ultima ? "sitio.celebra.cerrar" : "sitio.celebra.siguiente");   // the last page closes the card, it never loops
+        sig.setAttribute("aria-label", T(ultima ? "sitio.celebra.cerrar" : "sitio.celebra.siguiente_aria"));
+        if (ultima) { ultimaVista = true; talvez(); }
       };
-      const siguiente = () => mostrar((Number(pagina.dataset.actual) + 1) % nodosFilas.length);
+      const siguiente = () => {
+        const i = Number(pagina.dataset.actual);
+        if (i === nodosFilas.length - 1) cerrar(); else mostrar(i + 1);
+      };
       const sig = h("button", { type: "button", class: "boton texto chico cel-sig", onclick: siguiente }, T("sitio.celebra.siguiente"));
       sig.setAttribute("aria-label", T("sitio.celebra.siguiente_aria"));
       pagina.append(cuenta, sig);
@@ -409,7 +423,11 @@ const CELEBRA = (() => {
     /** With `sale` each row shows when its thing appears (it only depends on `ms`); without it the whole detail waits for `cruzo`. */
     const revela = (ms) => reveladas.forEach(([n, cuando]) => (ms >= cuando ? n.classList.remove("falta") : n.classList.add("falta")));
     const final = () => { e.pinta(e.dura + 2000); detalle.classList.remove("falta"); revela(Infinity); };
-    const fin = () => { if (!terminada) { terminada = true; if (onFin) onFin(); } };
+    const paginada = filas.length > 1;
+    let ultimaVista = false, animada = false;
+    // a series counts as seen when its animation ended AND its last page was shown (leaving halfway keeps the rest for next time)
+    const talvez = () => { if (!terminada && animada && (!paginada || ultimaVista)) { terminada = true; if (onFin) onFin(); } };
+    const fin = () => { animada = true; talvez(); };
     const cruzar = () => {
       detalle.classList.remove("falta");
       t.classList.remove("pop");
@@ -467,7 +485,7 @@ const CELEBRA = (() => {
       }, 250);
     }
     final();
-    return { nodo, jugar, abrir, mas };
+    return { nodo, jugar, abrir, mas, paginada };
   };
 
   return { escena, tarjeta, reloj };

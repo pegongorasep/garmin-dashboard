@@ -96,7 +96,8 @@ const CELEBRA_HOY = (() => {
       for (const q of ll.premios || []) {
         const id = `premio_${String(q.href).replace("#monito/", "")}_${q.clave}`;
         if (hay.has(id) || premiosLlegada.some((r) => r.id === id)) continue;   // the same prize as a «new thing» row: one row only
-        premiosLlegada.push({ id, texto: q.titulo, href: q.href, ver: T("sitio.celebra.ver") });
+        const deGrupo = x.grupo && String(q.href).startsWith("#juntos");   // «Desbloquearon: …» of two groups reads the same: say whose
+        premiosLlegada.push({ id, texto: deGrupo ? `${q.titulo} · ${x.grupo}` : q.titulo, href: q.href, ver: T("sitio.celebra.ver") });
       }
     }
     // a long absence: ONE summary item with a list
@@ -277,7 +278,8 @@ const CELEBRA_HOY = (() => {
     const jugar = !o.juega || o.juega();
     if (jugar) vibrarApp("festejo");
     t.abrir({ jugar });
-    if (!jugar) anota();   // it opens already played today: it was seen
+    if (!jugar && !t.paginada) anota();   // it opens already played today: it was seen (a series is seen on its last page)
+    l.tabTarjeta = l.tabActual;
     contarMas();
   }
 
@@ -339,8 +341,11 @@ const CELEBRA_HOY = (() => {
 
   let turnoViajes = 0;
   /** Al pintar Viajes (#viaje): la tarjeta «¡Ganaste!» arriba: se da por vista al terminar su animación (o al abrir ya jugada hoy) y sigue en esta página hasta la ✕, pero no vuelve en la siguiente carga; la animación juega la primera vez de cada día. Espera a que carguen corredor.js y vestuario.js. */
-  function pintarViajes() {
+  function pintarViajes(tab) {
     const l = LUGARES.viajes, turno = ++turnoViajes;
+    l.tabActual = tab;
+    // the card belongs to the tab where it opened: going to another group's tab never brings it along
+    if (l.actual && l.tabTarjeta !== undefined && l.tabTarjeta !== tab) { l.actual = null; clearTimeout(l.espera); l.espera = 0; }
     const llave = llaveDe(), reg = llave ? leer(llave) : undefined;
     if (reg === undefined) { l.pendiente = null; return; }
     const u = typeof ui === "function" ? ui() : {}, llegadas = llegadasViajes(u), dia = diaLocal();
