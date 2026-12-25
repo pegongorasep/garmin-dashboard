@@ -1034,6 +1034,7 @@ a.cb-auto:focus-visible, .cb-mas:focus-visible { outline: 2px solid var(--focus)
 @media (prefers-reduced-motion: reduce) { .chc-ver .ico { transition: none; } }
 .chc-lista { box-sizing: border-box; display: flex; flex-direction: column; justify-content: flex-end; height: calc(10.5em + 2 * var(--space-4)); padding: var(--space-4); border-radius: var(--radius-inner); overflow: hidden; transition: height var(--dur-normal) var(--ease-suave); }   /* altura fija en cada estado; solo cambia al expandir, con transición */
 @media (prefers-reduced-motion: reduce) { .chc-lista { transition: none; } }
+.chc-ant { display: flex; justify-content: center; padding-bottom: var(--space-4); }   /* «Ver anteriores» arriba de la lista abierta */
 .chc-lista:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .chat-chico:not(.chc-abierto) .chc-lista { -webkit-mask-image: linear-gradient(to bottom, transparent, canvastext 2.5em); mask-image: linear-gradient(to bottom, transparent, canvastext 2.5em); }   /* lo que no cabe se corta arriba con un desvanecido (solo el alfa cuenta) */
 .chat-chico.chc-abierto .chc-lista { display: block; height: calc(28em + 2 * var(--space-4)); overflow-y: auto; }   /* altura fija: 8 renglones, scroll adentro; sin overscroll-behavior: al llegar a un extremo el scroll sigue a la página */
