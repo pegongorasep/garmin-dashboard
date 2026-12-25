@@ -17,6 +17,19 @@ def test_hoy_muestra_la_llegada_del_grupo_al_guardar(m):  # noqa: F811
         assert bool(tarjeta.get("llegada")) == (quien != "Carla"), quien
 
 
+def test_who_put_in_no_km_celebrates_nothing_the_group_won(m, monkeypatch):  # noqa: F811
+    assert m.elegir("cancun").status_code in (200, 303)
+    camina(m, "Ana", 100)
+    camina(m, "Beto", 100)
+    camina(m, "Beto", 100)
+    camina(m, "Carla", 24.5)   # after the arrival: 0 km in the trip
+    carla = lambda: m.cl["Carla"].get("/data.json").json()["ui"]   # noqa: E731
+    assert carla()["novedades"] == [] and "llegada" not in carla()["viajes_grupo"][0]   # no garment, prize or arrival festejo for Carla
+    from web import premios
+    monkeypatch.setattr(premios, "zonas_sin_km", lambda *a: set())   # without the rule she would celebrate the group's garment
+    assert carla()["novedades"] and carla()["novedades"][0]["zona"] == "yucatan"
+
+
 def test_selector_tras_llegar_promete_lo_que_empieza_personal(web_ctx):
     from datetime import date
     from test_web_viaje import garmin

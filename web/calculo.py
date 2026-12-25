@@ -317,11 +317,12 @@ def _con_llegada(db: Session, uid: int, clave: str, hoy: date, idioma: str, tarj
         db.rollback()
 
 
-def _novedades(db: Session, uid: int, hoy: date, idioma: str, filas_premios: list) -> list[dict]:
+def _novedades(db: Session, uid: int, hoy: date, idioma: str, filas_premios: list, callado: frozenset | set = frozenset()) -> list[dict]:
     """`ui.novedades`: what was won today or yesterday (prizes first, then garments) as `paso`-like items {cosa, titulo|nombre, dato, zona}, at most
     ONE (the most important): the phone celebrates it if it has not seen it; nothing older is ever replayed, not even on a new phone. Never breaks the data.json."""
     try:
-        return viaje_estado.la_mas_nueva([*premios.recientes(db, uid, hoy, idioma, filas=filas_premios), *viaje_estado.cosas_nuevas(db, uid, hoy, idioma)])
+        todas = [*premios.recientes(db, uid, hoy, idioma, filas=filas_premios), *viaje_estado.cosas_nuevas(db, uid, hoy, idioma)]
+        return viaje_estado.la_mas_nueva([x for x in todas if x.get("zona") not in callado])   # `callado`: zones where the person put in 0 km
     except Exception:   # noqa: BLE001 - the card works without it
         log.exception("ui.novedades de usuario %s", uid)
         db.rollback()
@@ -347,8 +348,13 @@ def _ui_viaje(db: Session, usuario: Usuario, salida: dict, base: dict, cfg: dict
             for tarjeta in de_grupo:
                 _con_llegada(db, usuario.id, f"g{tarjeta['grupo_id']}", hoy_viaje, cfg["idioma"], tarjeta)
             salida["ui"]["viajes_grupo"] = de_grupo
+    try:   # a member of a group trip who put in 0 km in a zone does not celebrate what the group won there (the stamp and places stay theirs)
+        callado = premios.zonas_sin_km(db, usuario.id) if n_grupos else set()
+    except Exception:   # noqa: BLE001
+        db.rollback()
+        callado = set()
     try:
-        viaje_estado.marcar_nuevos(db, usuario.id, hoy_viaje, pendientes)
+        viaje_estado.marcar_nuevos(db, usuario.id, hoy_viaje, [p for p in pendientes if p[1] not in callado])
     except Exception:   # noqa: BLE001 - the globito works without `nuevo`
         db.rollback()
     try:
@@ -356,7 +362,7 @@ def _ui_viaje(db: Session, usuario: Usuario, salida: dict, base: dict, cfg: dict
     except Exception:   # noqa: BLE001
         db.rollback()
         filas_premios = []
-    salida["ui"]["novedades"] = _novedades(db, usuario.id, hoy_viaje, cfg["idioma"], filas_premios)
+    salida["ui"]["novedades"] = _novedades(db, usuario.id, hoy_viaje, cfg["idioma"], filas_premios, callado)
     from . import viajes_orden   # el orden y estado de la pantalla única (reusa lo de arriba)
     salida["ui"]["sin_grupo"] = not n_grupos   # no group: Tu viaje shows the «create or join» card
     if not n_grupos:   # and, if they just left or were removed, it says so (docs/PLAN_NIVELES_RUTAS.md T4)
