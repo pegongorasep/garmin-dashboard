@@ -28,7 +28,7 @@ from .deps import actual, formulario, get_db
 from .moderation.hidden import hidden_for
 from .modelos import Ajustes, Grupo, MiembroGrupo, Sello, Viaje, ViajeTramo
 from .viaje import SEMANAS_META, _lado, _num, _t, filas_viaje, id_de_version, pasaporte, respuesta_viaje, textos_viaje, version_de, version_pedida
-from .viaje_estado import (AUTO_AVISO_DIAS, AUTO_DIAS_GRUPO, auto_cambiable, marcar_nuevos, proxima_ruta, rutas_inscritas, sentido_de,
+from .viaje_estado import (AUTO_AVISO_DIAS, AUTO_CAMBIO_DIAS, AUTO_DIAS_GRUPO, auto_cambiable, marcar_nuevos, proxima_ruta, rutas_inscritas, sentido_de,
                            trae_de, vista_hoy)
 from .viaje_estado import viaje_de as viaje_personal
 
@@ -989,8 +989,16 @@ def armar(db: Session, request: Request, usuario, grupo: Grupo, admin: bool, pai
                               textos=textos, filas=filas, hoy=hoy, version=version,
                               ya_llego=db.scalar(select(Sello.id).where(Sello.usuario_id == usuario.id).limit(1)) is not None
                               or bool(_idas_selladas(db, grupo.id))),
-            **({"cambio": True} if cambio else {}), "es_admin": es_admin, "puede_elegir": admin,
+            **({"cambio": True} if cambio else {}), "es_admin": es_admin, "puede_elegir": admin, "n_personas": sum(1 for m, _ in d.miembros if not m.pausado),
+            **({"cambiar_semana": True} if _cambio_visible(d.tramos, estado, cambio, previa, hoy) else {}),
             **({"mi_tarde": True} if _joined_late(tramos_ruta, usuario.id) else {}), "personas": personas, "otros": otros, "pasaporte": _pasaporte_de(db, request, usuario, hoy)}
+
+
+def _cambio_visible(tramos: list, estado: str, cambio: bool, previa: bool, hoy: date) -> bool:
+    """True during the first `AUTO_CAMBIO_DIAS` days of a route the group CHOSE (the system-started one has its own change mode, `cambio`): the
+    card then shows a visible «Cambiar de ruta» for who may change it (the ⋯ menu action, `es_admin`) and a line saying who can for the rest."""
+    return (estado == "en_camino" and not cambio and not previa
+            and any(not t.cerrado and t.abierto is not None and (hoy - t.abierto).days <= AUTO_CAMBIO_DIAS for t in tramos))
 
 
 def _pasaporte_de(db: Session, request: Request, usuario, hoy: date) -> dict:

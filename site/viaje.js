@@ -95,6 +95,20 @@ const VIAJE = (() => {
         () => { if (!confirmed) button.focus(); });
     });
   }
+  /** First week of a route the group chose: a visible «Cambiar de ruta» for who may change it (same permission as the ⋯ menu action),
+   *  and one line saying who can for the rest. Same confirm as the menu; the card height does not depend on who looks (the line and the
+   *  button take the same slot). */
+  function cambiarVisible(puede, alSi) {
+    const t = (k) => T("sitio.viaje." + k);
+    if (!puede) return h("p", { class: "v-mini v-cambiar", id: "v-cambiar" }, t("g_cambiar_quien"));
+    const boton = DS.boton(t("abandonar"), { variante: "sec", id: "v-cambiar", onclick: () => {
+      let confirmed = false;
+      dialogoConfirma(t("g_cambiar_t"), t("g_abandonar_x"), t("g_cambiar_si"), t("abandonar_no"),
+        () => { confirmed = true; alSi(boton); },
+        () => { if (!confirmed) boton.focus(); });
+    } });
+    return h("div", { class: "v-cambiar" }, boton);
+  }
   const LOCK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" focusable="false">'
     + '<rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
   /** A route whose level is not open: the lock and why (short text from Python), inside the card itself. */
@@ -418,6 +432,7 @@ const VIAJE = (() => {
       datos,
       o.aviso,
       solo ? null : h("p", { class: "v-mini" }, o.sub),
+      solo && o.cambiar ? o.cambiar() : null,
       solo && o.menu ? o.menu() : null);
     // the action row is the card's last child (not inside the body): it sticks above the bottom bars for the whole card
     const notaVersion = selector ? h("p", { class: "v-version-nota" }, T("sitio.viaje.version_nota")) : null;
@@ -677,6 +692,18 @@ const VIAJE = (() => {
       }
     }
     const enviar = (id, boton, sentido) => guardar(url, camposElegir(d, est, id, sentido), boton, () => enfocarElegida(raiz, id));
+    // choosing a route starts or changes the trip of EVERYONE: ask first (a group of one has nobody else to ask about)
+    function confirmarElegir(x, boton, sentido) {
+      const people = d.n_personas || 0;
+      if (people < 2) return enviar(x.id, boton, sentido);
+      const alt = est.version && x.versiones && x.version !== est.version ? x.versiones[est.version] : null;
+      const longitud = T("sitio.viaje.km_ruta", { km: U.dist((alt || x).km, 1) });
+      const texto = T("sitio.viaje.g_elegir_x", { ruta: x.nombre, km: longitud, n: people });
+      let confirmed = false;
+      dialogoConfirma(T("sitio.viaje.g_elegir_t"), texto, T("sitio.viaje.g_elegir_si"), T("sitio.viaje.abandonar_no"),
+        () => { confirmed = true; enviar(x.id, boton, sentido); },
+        () => { if (!confirmed && boton) boton.focus(); });
+    }
     const abandonar = (boton) =>
       guardar(urlVer + "/abandonar", { ruta: d.ruta.id }, boton, (nuevo) => enfocarElegida(raiz, rutaInicial(nuevo)));
     // `previa` (otro país tras llegar) se comporta como «llegaron»
@@ -684,7 +711,7 @@ const VIAJE = (() => {
     function accion(x, sentido) {
       const texto = d.cambio ? T("sitio.viaje.cambiar_a_esta") : elige ? T("sitio.viaje.g_empezar")
         : suelto ? textoSinRuta(x) : T(x.hecha ? "sitio.viaje.otra_vez" : "sitio.viaje.elegir_esta");
-      return { texto, alTocar: (b) => enviar(x.id, b, sentido) };
+      return { texto, alTocar: (b) => confirmarElegir(x, b, sentido) };
     }
     const tramos = (x) => [
       ...x.vista.personas.map((p) => ({ km: p.km, color: "g" + p.color })),
@@ -789,6 +816,7 @@ const VIAJE = (() => {
         corredores, quien, kmAntes: kmAntesGrupo(quien), paso: "sitio.viaje.g_paso", sola,
         repetir: (t, x, volver) => verEscena(t, x, { quien, grupo: true, ...enEscena(x), volver }),
         menu: puede && d.es_admin !== false ? () => menuAbandonar(true, abandonar) : null,
+        cambiar: d.cambiar_semana ? () => cambiarVisible(puede && d.es_admin !== false, abandonar) : null,
         llegada: llego ? llegada : null,
         titulo: T(tituloKey),
         sub: mirando ? d.textos.mirando : T(subKey()),

@@ -418,3 +418,4 @@
 @keyframes mv-drift { 0% { transform: translateX(-14px); opacity: 0; } 30%, 70% { opacity: 0.85; } 100% { transform: translateX(14px); opacity: 0; } }
 @keyframes mv-gallop { 25% { transform: translate(5px, -6px) rotate(-8deg); } 60% { transform: translate(9px, 0) rotate(5deg); } }
 @keyframes mv-howl { 30%, 80% { transform: rotate(-48deg); } }
+.v-cambiar { margin-top: var(--space-6); }

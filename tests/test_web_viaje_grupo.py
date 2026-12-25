@@ -14,7 +14,7 @@ from ayudas import csrf_de, liga, post_grupos
 
 D = date
 DIA = lambda n: datetime(2026, 11, n, 18, 0, tzinfo=timezone.utc)   # noqa: E731
-CLAVES = {"estado", "puede_elegir", "es_admin", "pais", "paises", "mapa", "ruta", "km", "pct", "faltan", "textos", "rutas", "personas", "otros", "previa", "pasaporte", "version", "puede_version"}
+CLAVES = {"estado", "puede_elegir", "es_admin", "pais", "paises", "mapa", "ruta", "km", "pct", "faltan", "textos", "rutas", "personas", "otros", "previa", "pasaporte", "version", "puede_version", "n_personas"}
 CLAVES_PERSONA = {"nombre", "color", "km", "pct", "yo", "foto"}
 
 
@@ -162,7 +162,7 @@ def test_iniciar_reparto_alfabetico_sin_ranking_y_privacidad(m):
     m.corre("Beto", 22, 4.5)
     m.corre("Ana", 19, 99.0)   # antes de empezar: no cuenta
     r = m.ver("Beto").json()
-    assert set(r) == CLAVES | {"paso"}   # 18 km: ya cruzaron Dzibilchaltún (a 18 km en una ruta de 35)
+    assert set(r) == CLAVES | {"paso", "cambiar_semana"}   # 18 km: ya cruzaron Dzibilchaltún (a 18 km en una ruta de 35)
     assert [(p["nombre"], p["km"], p["yo"]) for p in r["personas"]] == [("Ana P", 10.5, False), ("Beto P", 4.5, True), ("Carla P", 3.0, False)]
     assert all(set(p) == CLAVES_PERSONA for p in r["personas"]) and sorted(p["color"] for p in r["personas"]) == [1, 2, 3]
     assert r["km"] == 18.0 and r["otros"] == {"km": 0.0, "pct": 0.0}
@@ -775,7 +775,7 @@ def test_grupo_regreso_km_aparte_llegada_sellos_y_textos(m):
     assert r.status_code == 200
     d = r.json()
     p = fila(d)
-    assert set(d) == CLAVES and (d["estado"], d["km"], d["ruta"]["sentido"], p["sentido"]) == ("en_camino", 0, "regreso", "regreso")
+    assert set(d) == CLAVES | {"cambiar_semana"} and (d["estado"], d["km"], d["ruta"]["sentido"], p["sentido"]) == ("en_camino", 0, "regreso", "regreso")
     assert d["ruta"]["paradas"][-1]["nombre"] == "Progreso" and d["ruta"]["puede_regreso"]
     assert (p["vista"]["titulo"], p["vista"]["pos"]) == ("Regreso a Mérida", 1.0) and p["vista"] == p["sentidos"]["regreso"]
     assert p["escenas"] == {"salida": "salida-merida", "llegada": "llegada-progreso"}
@@ -1089,3 +1089,30 @@ def test_change_mode_texts_say_the_start_the_saved_remainder_and_almost_finished
     assert ll["detalle"].endswith("Casi terminada con lo que trae el grupo.") and chica["vista"]["mini"] == ll["detalle"]
     grande = max((x for x in r["rutas"] if "llevaria" in x), key=lambda x: x["km"])["llevaria"]
     assert grande["casi"] is False and grande["texto"].startswith("Empiezan con ") and len(grande["texto"]) < 24 and "Casi" not in grande["detalle"]
+
+
+def test_salir_y_volver_con_una_invitacion_nueva_recupera_la_parte_de_antes(m):
+    """Sim6 B4: the leave warning says so: the km she had put in come back under her name; km made while out do not count."""
+    m.elegir("progreso")
+    m.corre("Carla", 21, 6.0)
+    m.dia(22)
+    m.post("Carla", f"/grupos/{m.gid}/salir")
+    assert "Carla P" not in por_nombre(m.ver("Ana").json()) and m.ver("Ana").json()["otros"]["km"] == 6.0
+    m.corre("Carla", 22, 9.0)   # out: does not count
+    m.dia(23)
+    assert post_grupos(m.cl["Carla"], f"/grupos/unirse/{liga(m.cl['Ana'], m.gid)}").status_code == 303
+    m.corre("Carla", 24, 4.0)
+    r = m.ver("Ana").json()
+    assert por_nombre(r)["Carla P"]["km"] == 10.0 and r["otros"]["km"] == 0.0   # 6 from before + 4 after
+
+
+def test_a_chosen_route_offers_the_visible_change_only_during_its_first_week_and_counts_active_people(m):
+    """Sim6 B4: `cambiar_semana` (the card shows «Cambiar de ruta») for 7 days after the group chose; `n_personas` feeds the choose confirm."""
+    assert "cambiar_semana" not in m.ver().json()   # no route yet
+    r = m.elegir("progreso").json()
+    assert r["cambiar_semana"] is True and r["n_personas"] == 3 and r["es_admin"] is True
+    assert m.ver("Beto").json()["cambiar_semana"] is True and m.ver("Beto").json()["es_admin"] is False   # the others get the line saying who can
+    m.post("Carla", f"/grupos/{m.gid}/pausar", pausado="1")
+    assert m.ver().json()["n_personas"] == 2
+    m.dia(20 + 8)
+    assert "cambiar_semana" not in m.ver().json()
