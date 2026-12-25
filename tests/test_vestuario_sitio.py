@@ -6,9 +6,11 @@ import subprocess
 import pytest
 
 import viaje
+from viaje import orden
 from test_sitio_arte import DOM, SITE, con_node
 
 RAIZ = SITE.parent
+ZONAS_CON_VESTUARIO = (*viaje.PAISES, *orden.TRIPS)   # the ordered trips (Baja California) have their own wardrobe
 
 
 def _node(js, *archivos):
@@ -22,7 +24,7 @@ def _node(js, *archivos):
 @con_node
 def test_cada_cosa_de_los_yaml_tiene_dibujo_y_no_sobra_ninguno():
     dibujadas = set(_node("console.log(JSON.stringify(Object.keys(VESTUARIO.COSAS)));", "vestuario.js"))
-    catalogo = {c for z in viaje.PAISES for c in viaje.vestuario(z)["cosas"]}
+    catalogo = {c for z in ZONAS_CON_VESTUARIO for c in viaje.vestuario(z)["cosas"]}
     assert catalogo - dibujadas == set(), "cosas sin dibujo en site/vestuario.js"
     assert dibujadas - catalogo == set(), "dibujos sin cosa en viaje/vestuario/*.yaml"
 
@@ -30,7 +32,7 @@ def test_cada_cosa_de_los_yaml_tiene_dibujo_y_no_sobra_ninguno():
 @con_node
 def test_cada_dibujo_sigue_a_su_ranura_y_su_base():
     r = _node("console.log(JSON.stringify(Object.entries(VESTUARIO.COSAS).map(([id, c]) => [id, c.r || null, c.sobre || null, VESTUARIO.ranuraDe(id)])));", "vestuario.js")
-    for z in viaje.PAISES:
+    for z in ZONAS_CON_VESTUARIO:
         for cosa, x in viaje.vestuario(z)["cosas"].items():
             _, ranura, sobre, final = next(f for f in r if f[0] == cosa)
             assert (ranura, sobre) == (x["ranura"], x["sobre"]), cosa

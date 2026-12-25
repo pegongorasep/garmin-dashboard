@@ -64,6 +64,37 @@ const VESTUARIO = (() => {
   const LENTES = (lente, aro, grosor) => `<g transform="translate(2.2 6.3)"><path d="M-2.8-1.6L0-3.4L2.8-1.6" fill="none" stroke="${aro}" stroke-width=".8" stroke-linejoin="round"/><g fill="${lente}" stroke="${aro}" stroke-width="${grosor}"><circle cx="-2.8" cy="0" r="1.9"/><circle cx="2.8" cy="0" r="1.9"/></g><path d="M-.9-.3Q0-1 .9-.3" fill="none" stroke="${aro}" stroke-width=".9"/></g>`;
   // Un sombrero: ala (elipse de 36 de ancho = 1.2 x la cabeza) apoyada sobre la frente y copa encima.
   const ALA = (rx, ry, rel, borde, cy = -12) => `<ellipse cx="0" cy="${cy}" rx="${rx}" ry="${ry}" fill="${rel}" stroke="${borde}" stroke-width="1.2"/>`;
+  // Baja California (cowboy set; tokens `--viaje-obj-vaq-*`): hat, bandana, vest, belt with buckle and boots.
+  // Each one stays inside the region of its slot.
+  const VQ = (n) => V("vaq-" + n);
+  const LINE = (c, w) => `fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"`;
+  const SOLID = (fill, line, w = 1) => `fill="${fill}" stroke="${line}" stroke-width="${w}" stroke-linejoin="round"`;
+  const HAT_CROWN = "M-10.5-12Q-11.4-25 -6-26Q0-22.6 6-26Q11.4-25 10.5-12Q0-9.8 -10.5-12Z";
+  const COWBOY_HAT = ALA(18, 3.2, VQ("ala"), VQ("borde"), -12.2)
+    + `<path d="${HAT_CROWN}" ${SOLID(VQ("paja"), VQ("borde"), 1.2)}/>`
+    + `<path d="M-10.6-14.2Q0-11.8 10.6-14.2" ${LINE(VQ("bota-borde"), 2.6)}/>`
+    + `<path d="M-3.6-18.2Q0-16.6 3.6-18.2" ${LINE(VQ("borde"), .9)}/>`
+    + `<rect x="2.4" y="-15.6" width="3.4" height="2.6" rx=".7" ${SOLID(VQ("oro"), VQ("oro-borde"), .7)}/>`;
+  const NECKERCHIEF = `<path d="M-5.4-3.2H6.4L.5 3.2Z" ${SOLID(VQ("rojo"), VQ("bota-borde"))}/>`
+    + `<circle cx="6" cy="-2.4" r="1.3" ${SOLID(VQ("rojo"), VQ("bota-borde"), .8)}/>`;
+  const DOT = (x, y) => `<circle cx="${x}" cy="${y}" r=".8"/>`;
+  const NECKERCHIEF_DOTS = `<g fill="${VQ("crema")}">${DOT(-2.6, -1.6)}${DOT(1.6, -1.8)}${DOT(4, -1.4)}${DOT(.6, .8)}</g>`;
+  const VEST_LEFT = (l) => `M-5.6-2V${l - .6}Q-5.6 ${l + .8} -4 ${l + .8}H-1.2L-1.4 2.2L-3.2-3Q-4.6-3.4 -5.6-2Z`;
+  const VEST_RIGHT = (l) => `M5.6-2V${l - .6}Q5.6 ${l + .8} 4 ${l + .8}H1.2L1.4 2.2L3.2-3Q4.6-3.4 5.6-2Z`;
+  const VEST_PANELS = (l) => `<path d="${VEST_LEFT(l)} ${VEST_RIGHT(l)}" ${SOLID(VQ("chaleco"), VQ("bota-borde"), .9)}/>`;
+  const BUTTON = (x) => `<circle cx="${x}" cy="4" r=".9" ${SOLID(VQ("oro"), VQ("oro-borde"), .5)}/>`;
+  const VEST_POCKETS = (l) => `<path d="M-4.6 ${l - 3.4}H-2.2M2.2 ${l - 3.4}H4.6" ${LINE(VQ("bota-borde"), .7)}/>`;
+  const VEST_DETAIL = (l) => BUTTON(-2.4) + BUTTON(2.4) + VEST_POCKETS(l);
+  const BELT_STRAP = (l, c, w) => `<path d="M-6.4 ${l - .4}H6.4" stroke="${c}" stroke-width="${w}"/>`;
+  const BELT_BUCKLE = (l) => BELT_STRAP(l, VQ("bota-borde"), 3.6) + BELT_STRAP(l, VQ("bota"), 2.2)
+    + `<rect x="1" y="${l - 2.2}" width="5.4" height="4.4" rx="1.4" ${SOLID(VQ("oro"), VQ("oro-borde"))}/>`;
+  const BELT_HOLE = (l) => `<rect x="2.4" y="${l - 1}" width="2.6" height="2" rx=".6" ${SOLID("none", VQ("oro-borde"), .6)}/>`;
+  const BELT_DETAIL = (l) => BELT_HOLE(l)
+    + `<path d="M-5 ${l - .4}h1M-3 ${l - .4}h1" ${LINE(VQ("crema"), .6)}/>`;
+  const BOOT_LEG = "M-.8-5.2L0-.6L6.4-.4";
+  const COWBOY_BOOT = `<path d="${BOOT_LEG}" ${LINE(VQ("bota-borde"), 8.4)}/><path d="${BOOT_LEG}" ${LINE(VQ("bota"), 6.2)}/>`
+    + `<path d="M-3.4-4.4H2" stroke="${VQ("crema")}" stroke-width="1.3"/><path d="M-3.4 2.6H1.2V4.4H-3.4Z" fill="${VQ("bota-borde")}"/>`
+    + `<path d="M4.4-1.8Q6.4-1 8.4-.4" ${LINE(VQ("crema"), .7)}/>`;
   const COSAS = {
     // ── ESPALDA: nada más alta que el tronco; asoma 10 por la espalda; siempre con correa o cordón ──
     hamaca: R("espalda", [{ capa: "atras", marco: "tronco", mece: [3, -8, 0], svg: `<rect x="-15.8" y=".2" width="8.4" height="11.6" rx="3.8" fill="${V("blanco")}" stroke="${V("gorra-borde")}" stroke-width="1.2"/><path d="M-13.4 .8V11.2M-11.6 .8V11.2" stroke="${V("tulipan")}" stroke-width="1.5"/><path d="M-12.5 .8V11.2" stroke="${V("delft")}" stroke-width="1.2"/><path d="M-15.8 3.6h8.4M-15.8 8.6h8.4" stroke="${V("cuero-borde")}" stroke-width="1"/>` },
@@ -91,6 +122,8 @@ const VESTUARIO = (() => {
       { capa: "medio", marco: "tronco", detalle: true, svg: (d) => `<g fill="none" stroke="${V("gorra-borde")}" stroke-width=".7"><rect x="-3.7" y="1.6" width="2.2" height="2.6"/><rect x="1.5" y="1.6" width="2.2" height="2.6"/><rect x="-3.7" y="${d.L - 4.4}" width="2.2" height="2.6"/><rect x="1.5" y="${d.L - 4.4}" width="2.2" height="2.6"/></g>` }]),
     playera_rayas: R("torso", [{ capa: "medio", marco: "tronco", svg: ESTAMPA(V("blanco"), V("delft-borde"), (d) => { let s = ""; for (let y = 1; y <= d.L - .4; y += 3.5) s += `M-4.4 ${y.toFixed(1)}H4.4`; return `<path d="${s}" stroke="${V("delft")}" stroke-width="1.9"/>`; }) }]),
     playera_naranja: R("torso", [{ capa: "medio", marco: "tronco", svg: ESTAMPA(V("calabaza"), V("calabaza-borde"), `<path d="M-3-3Q0 .6 3-3" fill="none" stroke="${V("blanco")}" stroke-width="1.4"/>`) }]),
+    chaleco_vaquero: R("torso", [{ capa: "medio", marco: "tronco", svg: (d) => VEST_PANELS(d.L) },
+      { capa: "medio", marco: "tronco", detalle: true, svg: (d) => VEST_DETAIL(d.L) }]),
     // ── HOMBROS: prendas que siguen la cápsula del tronco (radio 6) y los hombros ──
     impermeable: R("hombros", [{ capa: "atras", marco: "tronco", svg: `<ellipse cx="-6.4" cy="-1.8" rx="3.4" ry="4.2" transform="rotate(-18 -6.4 -1.8)" fill="${V("cubo")}" stroke="${V("cubo-borde")}" stroke-width="1.2"/>` },
       { capa: "medio", marco: "tronco", mece: [3, 0, 0], svg: (d) => `<path d="M0 .4V${d.L - .4}" stroke="${V("cubo-borde")}" stroke-width="13.6" stroke-linecap="round"/><path d="M0 .4V${d.L - .4}" stroke="${V("cubo")}" stroke-width="11.6" stroke-linecap="round"/><path d="M2.2-1.2V${d.L + 3.6}" stroke="${V("cubo-borde")}" stroke-width=".9"/><path d="M-4.6 ${d.L + 3}Q0 ${d.L + 5} 4.6 ${d.L + 3}" fill="none" stroke="${V("cubo-borde")}" stroke-width=".9"/>` },
@@ -106,6 +139,8 @@ const VESTUARIO = (() => {
       { capa: "frente", marco: "tronco", detalle: true, svg: (d) => `<path d="M-5.6 ${d.L + .1}h1.4v-1.4h1.4v1.4h1.4v-1.4h1.4v1.4h1.4v-1.4h1.4v1.4h1.4v-1.4h1.4v1.4" fill="none" stroke="${V("blanco")}" stroke-width=".7"/>` }]),
     rinonera_stroop: R("cintura", [{ capa: "frente", marco: "tronco", svg: (d) => `<path d="M-6.4 ${d.L - .4}H6" stroke="${V("cuero-borde")}" stroke-width="2.2"/><circle cx="7.4" cy="${d.L + 1.2}" r="3.5" fill="${V("waffle")}" stroke="${V("waffle-borde")}" stroke-width="1.2"/><path d="M5.2 ${d.L - .1}l4.4 2.6M5.2 ${d.L + 2.5}l4.4-2.6" stroke="${V("waffle-rejilla")}" stroke-width=".9" fill="none"/>` }]),
     cantimplora: R("cintura", [{ capa: "frente", marco: "tronco", mece: [6, 6.5, 0], svg: (d) => `<path d="M-6.4 ${d.L - .4}H6.4" stroke="${V("cuero-borde")}" stroke-width="2"/><path d="M6.4 ${d.L - .6}L7 ${d.L + .4}" stroke="${V("cuero-borde")}" stroke-width="1.2"/><rect x="4.4" y="${d.L + .2}" width="5" height="4.6" rx="2" fill="${V("gorra")}" stroke="${V("gorra-borde")}" stroke-width="1"/><rect x="5.6" y="${d.L - 1.2}" width="2.4" height="1.6" rx=".6" fill="${V("madera")}" stroke="${V("madera-borde")}" stroke-width=".7"/>` }]),
+    cinto_hebilla: R("cintura", [{ capa: "frente", marco: "tronco", svg: (d) => BELT_BUCKLE(d.L) },
+      { capa: "frente", marco: "tronco", detalle: true, svg: (d) => BELT_DETAIL(d.L) }]),
     // ── PECHO: chico, del tamaño de un botón; siempre agarrado del cuello o de la playera ──
     lentes_sol: R("pecho", [{ capa: "frente", marco: "tronco", mece: [6, 2.2, 3.4], svg: LENTES(MONO("reloj"), V("gorra"), 1) }]),
     lentes_redondos: R("pecho", [{ capa: "frente", marco: "tronco", mece: [6, 2.2, 3.4], svg: LENTES(V("vidrio"), V("madera-borde"), 1.2) }]),
@@ -115,6 +150,8 @@ const VESTUARIO = (() => {
     jade: R("cuello", [{ capa: "frente", marco: "cuello", svg: COLLAR() }]),
     paliacate: R("cuello", [{ capa: "frente", marco: "cuello", mece: [5, .5, -3], svg: `<path d="M-5.4-3.2H6.4L.5 3.2Z" fill="${V("banda")}" stroke="${V("tulipan-borde")}" stroke-width="1" stroke-linejoin="round"/>` },
       { capa: "frente", marco: "cuello", detalle: true, svg: `<g fill="${V("semilla")}"><circle cx="-2.2" cy="-1.2" r=".8"/><circle cx="1.8" cy="-1.4" r=".8"/><circle cx="4" cy="-1" r=".8"/><circle cx=".6" cy="1" r=".8"/></g>` }]),
+    paliacate_baja: R("cuello", [{ capa: "frente", marco: "cuello", mece: [5, .5, -3], svg: NECKERCHIEF },
+      { capa: "frente", marco: "cuello", detalle: true, svg: NECKERCHIEF_DOTS }]),
     bufanda_delft: R("cuello", [{ capa: "frente", marco: "cuello", svg: BUFANDA(V("delft"), V("delft-borde")) },
       { capa: "frente", marco: "cuello", mece: [9, 2, 1.8], svg: `<path d="M1 1.4L4.2 3.6L2.6 4.2L-.2 2.2z" fill="${V("delft")}" stroke="${V("delft-borde")}" stroke-width="1" stroke-linejoin="round"/>` }]),
     bufanda_roja: R("cuello", [{ capa: "frente", marco: "cuello", svg: BUFANDA(V("tulipan"), V("tulipan-borde")) },
@@ -123,6 +160,7 @@ const VESTUARIO = (() => {
     huaraches: R("pies", PIE(`<path d="M-2.4-.4H5.4" stroke="${V("pan-borde")}" stroke-width="7" stroke-linecap="round"/><path d="M-2.4-.4H5.4" stroke="${V("pan")}" stroke-width="5" stroke-linecap="round"/><path d="M-1-2.2L4.4 2M4.4-2.2L-1 2" fill="none" stroke="${V("cuero")}" stroke-width="1.2" stroke-linecap="round"/>`)),
     zuecos: R("pies", PIE(`<path d="M-3.6-3.4Q-3.8 3.4-3.4 3.4H8Q10.2 3.4 9.8 1.2Q9.2-.8 7-1.4Q3.5-1.8 1.8-3.4Z" fill="${V("pan")}" stroke="${V("pan-borde")}" stroke-width="1.2" stroke-linejoin="round"/><path d="M2.6-1.4Q5.2-.6 6.6.4" fill="none" stroke="${V("pan-borde")}" stroke-width=".8"/>`)),
     botas_hule: R("pies", PIE(`<path d="M-.8-8L0-.6L5.4-.6" fill="none" stroke="${V("cuero-borde")}" stroke-width="8.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M-.8-8L0-.6L5.4-.6" fill="none" stroke="${V("tallo")}" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M-4.2-7.6H2.6" stroke="${V("blanco")}" stroke-width="1.2"/><path d="M-2.8 3H7.4" stroke="${V("cuero-borde")}" stroke-width="1.8" stroke-linecap="round"/>`)),
+    botas_vaqueras: R("pies", PIE(COWBOY_BOOT)),
     botas: R("pies", PIE(BOTA)),
     calcetines: MEJ("botas", PIE(`<path d="M-0.8-7.8V-5.2" stroke="${O("blanco")}" stroke-width="7.6"/><path d="M-4.6-6.6H3" stroke="${O("banda")}" stroke-width="1.5"/>`)),
     // ── MUÑECA (la de atrás: el reloj va en la de enfrente): una banda delgada que rodea el antebrazo ──
@@ -138,6 +176,7 @@ const VESTUARIO = (() => {
     sombrero_quesero: R("cabeza", [{ capa: "arriba", marco: "cabeza", svg: ALA(16, 3, V("paja"), V("paja-borde")) + `<rect x="-8.5" y="-20.4" width="17" height="8.6" rx="1.4" fill="${V("paja2")}" stroke="${V("paja-borde")}" stroke-width="1.2"/><path d="M-8.5-14.6h17" stroke="${V("delft")}" stroke-width="2.4"/><rect x="-6" y="-25.2" width="12" height="5" rx="1.4" fill="${V("cubo")}" stroke="${V("cubo-borde")}" stroke-width="1.1"/>` },
       { capa: "arriba", marco: "cabeza", detalle: true, svg: `<g fill="${V("cubo-borde")}"><circle cx="-2.4" cy="-22.6" r=".8"/><circle cx="2.2" cy="-22.2" r=".6"/></g>` }]),
     sombrero: R("cabeza", [{ capa: "arriba", marco: "cabeza", svg: ALA(18, 3.2, O("fieltro"), O("fieltro-borde"), -12.2) + `<path d="M-10-12.4Q-10-24.6 0-24.6T10-12.4Z" fill="${O("fieltro")}" stroke="${O("fieltro-borde")}" stroke-width="1.2" stroke-linejoin="round"/><path d="M-10-14.6H10" stroke="${O("cuero")}" stroke-width="2.2"/>` }]),
+    sombrero_vaquero: R("cabeza", [{ capa: "arriba", marco: "cabeza", svg: COWBOY_HAT }]),
     flor_sombrero: MEJ("sombrero", [{ capa: "arriba", marco: "cabeza", svg: `<g transform="translate(-6.6 -14.8) scale(.95)"><g fill="${O("flor1")}" stroke="${O("flor3")}" stroke-width=".6"><circle cx="0" cy="-2.1" r="1.7"/><circle cx="2" cy="-.6" r="1.7"/><circle cx="1.2" cy="1.7" r="1.7"/><circle cx="-1.2" cy="1.7" r="1.7"/><circle cx="-2" cy="-.6" r="1.7"/></g><circle r="1.2" fill="${O("flor-centro")}"/></g>` }]),
     // ── MANO ──
     baston: R("mano", [{ capa: "frente", marco: "mano", svg: (d) => `<path d="M1-16.4V${d.suelo}" stroke="${O("madera-borde")}" stroke-width="3.8" stroke-linecap="round"/><path d="M1-16.4V${d.suelo}" stroke="${O("madera")}" stroke-width="2.2" stroke-linecap="round"/><circle cx="1" cy="-16.4" r="2.2" fill="${O("madera")}" stroke="${O("madera-borde")}" stroke-width="1.1"/>` }]),
@@ -167,6 +206,6 @@ const VESTUARIO = (() => {
   const SIN_CONTAR = (a, b) => a === "torso" || b === "torso" || a === "hombros" || b === "hombros" || a === "mano" || b === "mano" || a === "muneca" || b === "muneca";
 
   // El recuadro (viewBox) de cada cosa suelta dibujada en el monito en «quieto» (la fila de la credencial, «Mi monito»); lo mide la herramienta de la muestra.
-  const CAJAS = {sombrero_playa: "-17 -71 37 16", corona_tulipanes: "-17 -74 37 18", gorra_tulipan: "-14 -72 35 17", foquito: "-14 -71 31 15", sombrero_quesero: "-15 -73 33 18", jade: "-7 -34 14 10", paliacate: "-6 -33 13 8", bufanda_delft: "-7 -33 14 9", bufanda_roja: "-7 -33 14 9", impermeable: "-12 -35 18 22", toalla: "-8 -30 16 11", playera_amarilla: "-4 -33 8 15", guayabera: "-3 -31 6 14", playera_rayas: "-5 -29 10 11", playera_naranja: "-4 -33 8 15", lentes_sol: "-3 -27 11 7", lentes_redondos: "-3 -27 11 7", pin_kukulkan: "0 -26 7 6", medalla_mondrian: "0 -26 7 6", hamaca: "-17 -30 12 14", mochila_cubo: "-18 -32 13 16", patines: "-18 -31 13 13", faja_grecas: "-7 -19 14 2", rinonera_stroop: "-7 -21 19 9", cantimplora: "-7 -20 17 8", pulsera_plata: "6 -21 6 6", huaraches: "-7 -4 17 7", zuecos: "-9 -5 24 9", botas_hule: "-9 -9 21 13", baston: "8 -36 7 36", empunadura: "8 -25 6 8", calabaza: "11 -34 9 13", borla: "13 -23 6 8", botas: "-8 -6 21 9", calcetines: "-10 -9 18 4", mochila: "-18 -31 13 15", sombrero: "-17 -73 37 18", capa: "-12 -35 21 26", concha: "-16 -29 9 9", concha_oro: "-18 -30 12 11", jipi: "-17 -73 37 18", pulsera_siete: "6 -21 6 6", cinta_roja: "6 -30 10 9", torrecita: "-14 -17 6 8", tubo_compostela: "-21 -30 7 13", flor_sombrero: "-10 -66 9 8", estrella_mar: "-14 -24 8 9",};
+  const CAJAS = {sombrero_vaquero: "-17 -73 37 18", paliacate_baja: "-6 -33 14 8", chaleco_vaquero: "-6 -33 12 16", cinto_hebilla: "-7 -21 14 7", botas_vaqueras: "-8 -6 21 9", sombrero_playa: "-17 -71 37 16", corona_tulipanes: "-17 -74 37 18", gorra_tulipan: "-14 -72 35 17", foquito: "-14 -71 31 15", sombrero_quesero: "-15 -73 33 18", jade: "-7 -34 14 10", paliacate: "-6 -33 13 8", bufanda_delft: "-7 -33 14 9", bufanda_roja: "-7 -33 14 9", impermeable: "-12 -35 18 22", toalla: "-8 -30 16 11", playera_amarilla: "-4 -33 8 15", guayabera: "-3 -31 6 14", playera_rayas: "-5 -29 10 11", playera_naranja: "-4 -33 8 15", lentes_sol: "-3 -27 11 7", lentes_redondos: "-3 -27 11 7", pin_kukulkan: "0 -26 7 6", medalla_mondrian: "0 -26 7 6", hamaca: "-17 -30 12 14", mochila_cubo: "-18 -32 13 16", patines: "-18 -31 13 13", faja_grecas: "-7 -19 14 2", rinonera_stroop: "-7 -21 19 9", cantimplora: "-7 -20 17 8", pulsera_plata: "6 -21 6 6", huaraches: "-7 -4 17 7", zuecos: "-9 -5 24 9", botas_hule: "-9 -9 21 13", baston: "8 -36 7 36", empunadura: "8 -25 6 8", calabaza: "11 -34 9 13", borla: "13 -23 6 8", botas: "-8 -6 21 9", calcetines: "-10 -9 18 4", mochila: "-18 -31 13 15", sombrero: "-17 -73 37 18", capa: "-12 -35 21 26", concha: "-16 -29 9 9", concha_oro: "-18 -30 12 11", jipi: "-17 -73 37 18", pulsera_siete: "6 -21 6 6", cinta_roja: "6 -30 10 9", torrecita: "-14 -17 6 8", tubo_compostela: "-21 -30 7 13", flor_sombrero: "-10 -66 9 8", estrella_mar: "-14 -24 8 9",};
   return { COSAS, REGIONES, SIN_CONTAR, CAJAS, CAPAS, ORDEN, MINI, ranuraDe };
 })();
