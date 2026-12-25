@@ -526,7 +526,8 @@ const BAILES = (() => {
   const SITIO_X = 0.3, SITIO_MAX = 5;   // `enSitio`: how much of the sideways travel is kept, and its limit (monito units)
 
   /** Plays one dance once on `mono` (a runner from CORREDOR.monito/figura; `svgPadre` = the svg it was drawn in) and restores it standing
-   ("quieto") at the end. `zona` = yucatan | holanda | camino_primitivo | baja_california, `nivel` = 1..3. Options: `alTerminar()`, `quieto` (reduced motion:
+   ("quieto") at the end. `zona` = yucatan | holanda | camino_primitivo | baja_california,
+   `nivel` = 1..3. Options: `alTerminar()`, `quieto` (reduced motion:
    one still mid-dance pose for ~900 ms, no motion), `base` {x, y, k} (where the caller placed the runner; default 0, 0, 1; its `lado` is
    not touched), `enSitio` (keep the dance on the spot: the sideways travel, up to +-16 units, is cut to +-SITIO_MAX so crowded neighbours
    (the group row) do not run into each other; the body, the jumps and the look stay as in the sample). Jarana 3 swaps in a twin of the
