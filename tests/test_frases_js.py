@@ -33,3 +33,7 @@ def test_the_group_card_label_uses_it():
 
 def test_unchosen_pet_in_a_festejo_row_draws_a_paw_not_the_star():
     assert "_mascota$/.test" in (SITE / "celebraciones.js").read_text(encoding="utf-8")
+
+
+def test_open_run_menu_button_is_in_flow_not_floating():
+    assert ".act-mas[open] > button" in (SITE / "componentes.css").read_text(encoding="utf-8")
