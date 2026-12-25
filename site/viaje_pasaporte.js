@@ -295,7 +295,8 @@ const EMBLEMAS = {
       + `fill="var(--sello-papel)" stroke="${color}" stroke-width="2.2"/>
     <text y="4.4" text-anchor="middle" font-size="${tamano}" font-weight="700" `
       + `fill="${color}">${esc(texto)}</text></g>`;
-    const marcas = (x.dorado ? pastilla("p-vaiven", 24, "⇄", 14) : "") + (x.numero ? pastilla("p-veces", 136, `×${x.numero}`, 11.5) : "");
+    const marcas = (x.dorado && !oro ? pastilla("p-vaiven", 24, "⇄", 14) : "")   // no pill over the words of the gold stamp
+       + (x.numero ? pastilla("p-veces", 136, `×${x.numero}`, 11.5) : "");
     const clases = ["p-sello", `p-t-${tinta}`, x.meta ? "p-meta" : "", g ? "p-es-grupo" : "", x.modo === "caminar" ? "p-caminata" : "",
       oro ? "p-dorado" : ""].filter(Boolean).join(" ");
     return pint(`<svg class="${clases}" viewBox="-6 -8 172 174" focusable="false" aria-hidden="true" `
