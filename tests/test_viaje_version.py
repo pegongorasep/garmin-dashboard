@@ -41,6 +41,15 @@ def test_running_is_the_default_and_rows_carry_both_lengths(web_ctx):
     assert post(cl, "progreso").json()["ruta"]["id"] == "progreso" and "version" not in cl.get("/api/viaje").json()["rutas"][0]["vista"]
 
 
+def test_the_other_version_comes_as_a_whole_row_for_the_map(web_ctx):
+    uid, cl = listo(web_ctx)
+    for x in cl.get("/api/viaje").json()["rutas"]:
+        fila = x["versiones"]["caminar"]["fila"]
+        assert fila["id"] == x["id"] + SUF and fila["km"] == x["versiones"]["caminar"]["km"] < x["km"]
+        assert fila["paradas"] and fila["paradas"][-1]["km"] == fila["km"] and fila["vista"]["km"] == 0
+        assert fila["vista"]["version"] and "pos" in fila["vista"] and "fila" not in x["versiones"]["correr"]
+
+
 def test_the_version_is_chosen_at_the_start_and_not_switched_on_the_way(web_ctx):
     uid, cl = listo(web_ctx)
     assert post(cl, "progreso", version="otra").status_code == 400

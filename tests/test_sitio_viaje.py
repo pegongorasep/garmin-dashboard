@@ -236,6 +236,26 @@ espera().then(() => console.log(JSON.stringify({ antes, despues, posts })));
 
 
 @con_node
+def test_el_mapa_dibuja_las_paradas_y_los_km_de_la_version_elegida():
+    r = _pantalla("""
+d.rutas.forEach((x) => { x.base = x.id; x.version = "correr"; x.versiones = {
+  correr: { km: x.km, linea: "l", etiqueta: "", resumen: "r", pct: 0 },
+  caminar: { km: 7, linea: "l", etiqueta: "e", resumen: "r", pct: 0, fila: { ...x, id: x.id + "__caminata", km: 7,
+    paradas: x.paradas.map((p, i) => ({ ...p, nombre: "PARADA_CAMINATA_" + i, km: 1 + i })), vista: { ...x.vista, km: 0 } } } }; });
+d.puede_version = true; d.version = "correr";
+VIAJE.pintar(raiz, d, { csrf: "c" });
+const mapa = () => raiz.querySelector(".v-mapa").innerHTML;
+const antes = mapa();
+raiz.querySelectorAll("button").find((b) => b.dataset && b.dataset.id === "caminar").toca("click");
+const despues = mapa();
+raiz.querySelectorAll("button").find((b) => b.dataset && b.dataset.id === "correr").toca("click");
+console.log(JSON.stringify({ antes, despues, vuelta: mapa() }));
+""", estado="sin_empezar", ruta=None)
+    assert "PARADA_CAMINATA_" not in r["antes"] and "PARADA_CAMINATA_" in r["despues"]
+    assert r["vuelta"] == r["antes"]
+
+
+@con_node
 def test_el_sello_de_caminata_tiene_su_color_y_su_marca_y_el_numero_sigue_igual():
     r = _node("""
 const x = { hecho: true, nombre: "Progreso", dibujo: "faro", fecha: "1 dic 2026", numero: 2, estado: "hecho", tinta: "jade", nivel: 1 };

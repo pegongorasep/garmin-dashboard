@@ -445,21 +445,26 @@ def filas_viaje(request: Request, *, pais: dict, rutas: list, ruta: dict | None,
         es_la_ruta = ruta is not None and r["id"] == ruta["id"]
         regresado = r["id"] in regresadas
 
-        def vista_en(s: str) -> dict:
-            propia = es_la_ruta and s == sentido
+        def vista_en(s: str, rr: dict = r) -> dict:
+            """The view of route `rr` (this one or its twin version) looking in direction `s`."""
+            mia = rr is r
+            propia = mia and es_la_ruta and s == sentido
             if propia:
                 base = vista_propia(av, textos, estado)
             else:
-                pl, rl = _lado(pais, r, s)
-                lleva, hecha = (gr, regresado) if s == "regreso" else (gk, r["id"] in hechas)
-                base = vista_otra(request, pl, rl, lleva, hecha, detalle, estado, textos["ritmo"], c)
-                if llevaria is not None and s == "ida":
+                pl, rl = _lado(pais, rr, s)
+                if mia:
+                    lleva, hecha = (gr, regresado) if s == "regreso" else (gk, r["id"] in hechas)
+                else:   # the twin keeps its own saved km; it has no saved way back here
+                    lleva, hecha = ((guardado_otra or {}).get(rr["id"], 0.0) if s == "ida" else 0.0), rr["id"] in hechas
+                base = vista_otra(request, pl, rl, lleva, hecha, linea_de(rr), estado, textos["ritmo"], c)
+                if mia and llevaria is not None and s == "ida":
                     base["mini"] = llevaria["detalle"]
-            if r.get("caminata"):   # only the walking version has its line (the screen tolerates its absence)
-                base["version"] = etiqueta_version(request, r)
+            if rr.get("caminata"):   # only the walking version has its line (the screen tolerates its absence)
+                base["version"] = etiqueta_version(request, rr)
             if extra is not None:
-                base |= extra(r, s, base, propia)
-            return _en_mapa(request, pais, r, base, s)
+                base |= extra(rr, s, base, propia)
+            return _en_mapa(request, pais, rr, base, s)
 
         suyo = sentido if es_la_ruta else "ida"
         vista = vista_en(suyo)
@@ -480,6 +485,8 @@ def filas_viaje(request: Request, *, pais: dict, rutas: list, ruta: dict | None,
             versiones[version_de(x["id"])] = {"km": x["km"], "linea": linea_de(x), "etiqueta": etiqueta_version(request, x), "mini": mini,
                                               "resumen": _t(request, "viaje.resumen", km=_num(min(km_x, x["km"])), total=_num(x["km"])),
                                               "pct": round(min(100.0, km_x / x["km"] * 100), 1)}
+            if not propia_v:   # a whole row of the twin (its stops, km and view) so the map draws the version picked, not only the list
+                versiones[version_de(x["id"])]["fila"] = {**_ruta(x), "vista": vista_en(suyo, x)}
         sentidos = {s: vista_en(s) for s in v.SENTIDOS} if abre else None
         for lo_que_se_ve in (vista, *(sentidos or {}).values(), *versiones.values()) if motivo else ():
             lo_que_se_ve["mini"] = motivo   # the same line, the same height: the reason replaces what it would say

@@ -185,6 +185,11 @@ const VIAJE = (() => {
     const ver = () => est.version || d.version || "correr";
     const deVersion = (x) => (!solo && x.versiones && x.version !== ver() ? x.versiones[ver()] || null : null);
     const kmDe = (x) => (deVersion(x) || x).km;
+    // the row the MAP draws: the picked version's own stops, km and view when Python sent them (the base row otherwise)
+    const filaMapa = (x) => {
+      const alt = deVersion(x);
+      return alt && alt.fila ? { ...x, ...alt.fila, id: x.id, base: x.base, version: x.version, versiones: x.versiones } : x;
+    };
     const nombreDe = (x) => (x.sentido === "regreso" ? x.vista.titulo : x.nombre);   // en el regreso manda el texto de Python
     // «Nivel 3 · 50 km» in the zones with a ladder, «313 km» in the others
     const kmTexto = (x) => (x.nivel ? T("sitio.viaje.nivel_km", { n: x.nivel, km: kmDe(x) }) : T("sitio.viaje.km_ruta", { km: kmDe(x) }));
@@ -221,7 +226,7 @@ const VIAJE = (() => {
     }
     const selector = o.boton && !solo && d.puede_version ? DS.segmento({
       id: "v-version", etiqueta: T("sitio.viaje.version_etq"), activo: ver(), clase: "ancha", modo: "grupo",
-      onCambio: (id) => { est.version = id; ponerVersion(); },
+      onCambio: (id) => { est.version = id; ponerVersion(); pintarMapa(); },
       opciones: ["correr", "caminar"].map((id) => ({ id, texto: T("sitio.viaje.version_" + id) })),
     }) : null;
     const accion = o.boton && !solo ? DS.boton("", { id: "v-accion", onclick: () => o.boton(elegida()).alTocar(accion) }) : null;
@@ -273,7 +278,7 @@ const VIAJE = (() => {
       return button;
     }
     function pintarMapa() {
-      const x = elegida();
+      const x = filaMapa(elegida());
       const v = x.vista;
       const reg = !mira.todo && x.sentido === "regreso";
       const side = lado(x, x.sentido, d.mapa.inicio);
