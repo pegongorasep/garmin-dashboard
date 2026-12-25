@@ -206,6 +206,10 @@ function sv(tag, attrs, ...hijos) {
 
 const fmt = (n, d = 1) => (n === null || n === undefined ? "—" : Number(n).toLocaleString(LOCALES[IDIOMA] || "es-MX", { maximumFractionDigits: d }));
 
+/** Joins sentences for a screen reader or a label: a sentence that already ends in «.», «!» or «?» gets no extra period («¡Llegaste!.»). */
+const frases = (partes) => partes.filter(Boolean).map((p) => String(p).trim()).filter(Boolean)
+  .map((p, i, todas) => (i === todas.length - 1 || /[.!?…]$/.test(p) ? p : `${p}.`)).join(" ");
+
 /** Distance and pace units (km or miles). Python decides (`ui.distancia`); numbers in data.json stay metric and only get converted here
  *  to paint. With "km" every helper returns its input untouched, so km accounts see exactly what they always saw. */
 const U = (() => {

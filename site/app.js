@@ -633,7 +633,7 @@ function tarjetaCamino(v) {
   const grande = tit ? titularNodo(tit, "vr-titular") : null;
   const clase = tit ? "card viaje-ruta vr-con-titular ancha" : "card viaje-ruta ancha";
   const el = h("a", { class: clase, href: (grupo ? `#juntos/${v.grupo_id}/viaje` : "#viaje/mio"),
-    "aria-label": [grande ? grande.textContent : titulo, falta, ...avisos, km, T(abrir)].filter(Boolean).join(". ") },
+    "aria-label": frases([grande ? grande.textContent : titulo, falta, ...avisos, km, T(abrir)]) },
     h("span", { class: "vr-cab" }, h("span", { class: tit ? "vr-t vr-et" : "vr-t" }, titulo)),
     grande,
     v.lugares ? h("span", { class: v.monitos === false ? "vr-dib vr-sin" : "vr-dib", "aria-hidden": "true" }) : null,

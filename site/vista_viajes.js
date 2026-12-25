@@ -480,7 +480,7 @@ function tuPasaporteNodo() {
     const mios = pas ? pas.orden.map((id) => ganados[id]).filter(Boolean).reverse().slice(0, 4) : [];
     if (!mios.length) { vacio(); return; }
     DS.sustituye(sellos, ...mios.map((q) => {
-      const a = h("a", { class: "tv-sello", href: "#viaje/mio/pasaporte", "aria-label": [q.nombre, q.fecha].filter(Boolean).join(". ") });
+      const a = h("a", { class: "tv-sello", href: "#viaje/mio/pasaporte", "aria-label": frases([q.nombre, q.fecha]) });
       a.innerHTML = VIAJE.sello(q, VIAJE.giro(q.id));
       return a;
     }));

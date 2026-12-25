@@ -105,7 +105,7 @@ const MONITO = (() => {
     function toca(x, fila) {
       sel = x.id;
       lista.querySelectorAll(".mm-fila").forEach((f) => f.setAttribute("aria-pressed", f === fila ? "true" : "false"));
-      frase.textContent = x.estado === "candado" ? [x.gana, x.falta].filter(Boolean).join(". ") : x.dato;
+      frase.textContent = x.estado === "candado" ? frases([x.gana, x.falta]) : x.dato;
       if (x.estado === "puesta") brilla(x.id);
       acc.replaceChildren();
       lista.querySelectorAll(".mm-aqui").forEach((n) => n.remove());   // the action lives on the tapped row, never far from it
