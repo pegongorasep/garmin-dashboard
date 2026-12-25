@@ -37,7 +37,10 @@ const VIAJE_HOY = (() => {
     if (padre) padre.appendChild(n);
     return n;
   };
-  const num = (n) => { const r = Math.round(n * 10) / 10; return fmt(r, r % 1 ? 1 : 0); };
+  const num = (n) => {   // the same everywhere: whole km from 10 on, one decimal below
+    const r = Math.abs(n) >= 10 ? Math.round(n) : Math.round(n * 10) / 10;
+    return fmt(r, r % 1 ? 1 : 0);
+  };
   const suave = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
   const sinMovimiento = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
   // lo último visto es de esta tarjeta: el mapa lleva el suyo y no pierde su carrera
@@ -183,7 +186,9 @@ const VIAJE_HOY = (() => {
       const seguirTexto = sigue ? T("sitio.viaje.hoy_falta", { n: num(U.dist(sigue.km - k, 1)), lugar: sigue.nombre }) : "";
       const faltaTexto = orden ? orden.falta : seguirTexto;
       falta.textContent = estatico ? finales[1] : letrero || (quieto ? finales[1] : faltaTexto);
-      kms.textContent = quieto || estatico ? finales[2] : T("sitio.viaje.hoy_km", { km: num(U.dist(k, 1)), total: U.total(v.total) });
+      const hastaAqui = { km: num(U.dist(k, 1)), total: U.total(v.total) };
+      const kmTexto = orden && orden.espera ? "" : T("sitio.viaje.hoy_km", hastaAqui);   // a repeat says it above
+      kms.textContent = quieto || estatico ? finales[2] : kmTexto;
       if (orden) nombresOrden(k);
       if (!corredor) return;
       const xk = corredor.x(k);

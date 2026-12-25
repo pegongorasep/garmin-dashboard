@@ -58,3 +58,21 @@ caja.hijos.find((c) => c.attrs["data-id"] === "b").alTocar();
 console.log(JSON.stringify([painted, pedidos]));
 """)
     assert r == [["center"], ["nearest"]]
+
+
+@con_node
+def test_bj2_choosing_the_last_card_keeps_the_group_before_it_in_view():
+    """Three cards and «+ Nuevo» in a 390 px strip: choosing «Tu viaje» (the last) must not scroll the first group completely out of sight."""
+    r = _node("""
+Nodo.prototype.replaceChildren = function (...x) { this.hijos = x; };
+const items = ["g1", "g2", "tu"].map((id) => ({ id, titulo: id, linea: "", caras: [], mas: 0 }));
+const caja = DS.selectorGrupos({ items, actual: "g1", etiqueta: "x", nuevo: { texto: "Nuevo", alElegir() {} } });
+const tarjetas = caja.hijos;
+tarjetas.forEach((c, i) => { c.offsetLeft = 16 + i * 136; c.offsetWidth = 128; });
+Object.assign(caja, { clientWidth: 390, scrollWidth: 16 + 4 * 136 + 16, scrollLeft: 0 });
+caja.poner("tu", "center");
+const izq = caja.scrollLeft;
+const visible = (c) => c.offsetLeft + c.offsetWidth - izq > 0 && c.offsetLeft - izq < 390;
+console.log(JSON.stringify({ izq, g1: visible(tarjetas[0]), g2: visible(tarjetas[1]), tu: tarjetas[2].offsetLeft + 128 - izq <= 390 }));
+""")
+    assert r["g1"] and r["g2"] and r["tu"]

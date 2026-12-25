@@ -1146,7 +1146,8 @@ globalThis.localStorage = { getItem: (k) => (k in guardado ? guardado[k] : null)
 globalThis.requestAnimationFrame = (f) => cuadros.push(f);
 globalThis.cancelAnimationFrame = () => { cuadros.length = 0; };
 globalThis.IntersectionObserver = class { constructor(f) { this.f = f; this.vivo = true; ojos.push(this); } observe() {} disconnect() { this.vivo = false; } };
-const U = { dist: (km) => km, total: (km) => Number(km).toFixed(0) };
+const U = { dist: (km) => km, total: (km) => Number(km).toFixed(0),
+  cuanto: (km) => { const r = Math.abs(km) >= 10 ? Math.round(km) : Math.round(km * 10) / 10; return fmt(r, r % 1 ? 1 : 0); } };
 const T = (k, v) => k.replace("sitio.viaje.hoy_", "") + (v ? " " + Object.values(v).join("|") : ""), fmt = (n, d) => Number(n).toFixed(d);
 const clases = () => { const s = new Set(); return { s, add: (c) => s.add(c), toggle: (c, si) => (si ? s.add(c) : s.delete(c)) }; };
 const elem = (tag) => ({ tag, attrs: {}, childNodes: [], classList: clases(), textContent: "", setAttribute(k, v) { this.attrs[k] = v; },

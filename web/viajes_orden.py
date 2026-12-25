@@ -142,6 +142,8 @@ def _minuscula(texto: str) -> str:
 def _numero(km: float, unidad: str) -> tuple[str, float]:
     """The distance to paint (`17`, `0.5`) in the person's unit and its value (to pick singular or plural)."""
     valor = unidades_mod.distance(km, unidad, 1)
+    if abs(valor) >= 10:   # the same everywhere: whole from 10 on, one decimal below
+        valor = float(round(valor))
     return f"{valor:g}", valor
 
 

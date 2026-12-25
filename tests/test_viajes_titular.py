@@ -20,12 +20,12 @@ def test_singular_and_decimals():
     assert titular("en_camino", {**CAMINO, "falta": {"lugar": "X", "km": 1.0}})["pre"] == "Te falta"
     t = titular("en_camino", {**CAMINO, "falta": {"lugar": "X", "km": 0.54}})
     assert (t["pre"], t["cifra"]) == ("Te faltan", "0.5")
-    assert titular("en_camino", {**CAMINO, "falta": {"lugar": "X", "km": 12.34}})["cifra"] == "12.3"
+    assert titular("en_camino", {**CAMINO, "falta": {"lugar": "X", "km": 12.34}})["cifra"] == "12"
 
 
 def test_miles_convert_the_number_and_the_unit():
     t = titular("en_camino", CAMINO, unidad="mi")
-    assert (t["cifra"], t["unidad"]) == ("10.6", "mi")
+    assert (t["cifra"], t["unidad"]) == ("11", "mi")
     assert titular("en_camino", {**CAMINO, "falta": {"lugar": "X", "km": 1.609344}}, unidad="mi")["pre"] == "Te falta"
 
 

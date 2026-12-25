@@ -684,12 +684,16 @@ function cambioSemana(v, grupo, llego) {
 }
 
 function tarjetaCamino(v) {
-  const grupo = typeof v.grupo === "string", llego = v.estado === "llego", regreso = v.sentido === "regreso", num = (n) => fmt(n, n % 1 ? 1 : 0);
+  const grupo = typeof v.grupo === "string", llego = v.estado === "llego", regreso = v.sentido === "regreso";
+  const num = (n) => {   // already in the person's unit: whole from 10 on, one decimal below
+    const r = Math.abs(n) >= 10 ? Math.round(n) : Math.round(n * 10) / 10;
+    return fmt(r, r % 1 ? 1 : 0);
+  };
   // walking: the title keeps only the route name (the long «· versión caminata» got cut); the version goes on a small line below
   const nombre = v.ruta;
   const tit = v.titular || null;   // Python's headline (old cached data has none: the card keeps today's texts)
   const deOrden = v.orden ? textosOrdenHoy(v, v.km) : null;   // an ordered trip: the next place and the goal of its piece
-  const titulo = deOrden ? deOrden.titulo : tit ? tit.etiqueta : v.corto
+  const titulo = tit ? tit.etiqueta : deOrden ? deOrden.titulo : v.corto
     ? T(llego ? "sitio.viaje.hoy_g_llegaron" : regreso ? "sitio.viaje.hoy_regreso_t" : "sitio.viaje.hoy_gc_t", { ruta: nombre })
     : grupo
     ? T(llego ? "sitio.viaje.hoy_g_llego_t" : regreso ? "sitio.viaje.hoy_g_regreso_t" : "sitio.viaje.hoy_g_t", { grupo: v.grupo, ruta: nombre })
@@ -712,9 +716,10 @@ function tarjetaCamino(v) {
   const notaParte = mostrarParte ? T("sitio.viaje.parte_incluye", { km: fmt(U.dist(v.mi_incluye, 1), 1) }) : "";
   const desdeTxt = grupo && v.mi_desde && !llego ? T("sitio.viaje.cuenta_desde_entrada", { fecha: fechaCorta(v.mi_desde) }) : "";
   const versionTxt = v.version && !v.corto ? T("sitio.viaje.version_caminata") : "";
-  const avisos = [autoTxt, traeCard, desdeTxt, notaParte, versionTxt].filter(Boolean);   // long sentences wrap under the footer
+  const espera = deOrden ? deOrden.espera : "";   // a repeat: the goal that waits, with what was done towards it
+  const avisos = [autoTxt, traeCard, desdeTxt, notaParte, versionTxt, espera].filter(Boolean);   // long sentences wrap under the footer
   const cifrasHoy = { km: num(U.dist(v.km, 1)), total: U.total(v.total) };
-  const km = typeof v.km === "number" ? T("sitio.viaje.hoy_km", cifrasHoy) : "";
+  const km = typeof v.km === "number" && !espera ? T("sitio.viaje.hoy_km", cifrasHoy) : "";   // a repeat says it above
   const abrir = grupo ? "sitio.viaje.g_abrir" : "sitio.viaje.hoy_abrir";
   const grande = tit ? titularNodo(tit, "vr-titular") : null;
   const clase = tit ? "card viaje-ruta vr-con-titular ancha" : "card viaje-ruta ancha";
@@ -738,12 +743,21 @@ function tarjetaCamino(v) {
 function textosOrdenHoy(v, k) {
   const sigue = v.lugares.find((s) => s.km > k + 0.001);
   const meta = v.orden.meta;
-  const cuanto = (km) => fmt(U.dist(km, 1), 1);
+  const cuanto = (km) => U.cuanto(km);
   if (!sigue) return { titulo: T("sitio.viaje.orden.llegaste", { meta: meta.nombre }), falta: "" };
-  return {
-    titulo: T("sitio.viaje.orden.sigue_faltan", { lugar: sigue.nombre, n: cuanto(sigue.km - k) }),
-    falta: T("sitio.viaje.orden.meta_faltan", { lugar: meta.nombre, n: cuanto(meta.km - k) }),
-  };
+  const titulo = T("sitio.viaje.orden.sigue_faltan", { lugar: sigue.nombre, n: cuanto(sigue.km - k) });
+  const repite = v.orden.repite;
+  if (repite) {   // a repeat: what is being repeated first, and the goal with what was already done towards it (never a 0)
+    const grupo = typeof v.grupo === "string";
+    return {
+      titulo,
+      falta: T(grupo ? "sitio.viaje.orden.g_repite" : "sitio.viaje.orden.repite",
+        { etapa: repite.nombre, n: cuanto(repite.km_hechos), total: cuanto(repite.km) }),
+      espera: T(grupo ? "sitio.viaje.orden.g_te_espera" : "sitio.viaje.orden.te_espera",
+        { meta: meta.nombre, n: cuanto(k), total: U.total(v.total) }),
+    };
+  }
+  return { titulo, falta: T("sitio.viaje.orden.meta_faltan", { lugar: meta.nombre, n: cuanto(meta.km - k) }) };
 }
 
 const viajeEnCurso = (v) => !!v && (v.estado === "en_camino" || v.estado === "llego");

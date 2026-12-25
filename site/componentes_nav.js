@@ -230,11 +230,14 @@
         if (card) card.llenar(x);
       }
     };
-    // «center» is computed by hand: the strip's own scrollLeft, so it works the same after a repaint, on any phone and before fonts settle
+    // «center» is computed by hand: the strip's own scrollLeft, so it works the same after a repaint, on any phone and before fonts settle.
+    // It only scrolls as far as the chosen card needs to be whole in view (never to the middle): the cards before it stay on screen
+    // as long as they fit, so the group tab does not vanish when «Tu viaje», the last one, is chosen.
     const mostrarTarjeta = (card, inline) => {
       if (inline === "center" && caja.clientWidth > 0) {
-        const centro = card.offsetLeft - (caja.clientWidth - card.offsetWidth) / 2;
-        caja.scrollLeft = Math.max(0, Math.min(centro, caja.scrollWidth - caja.clientWidth));
+        const margen = 16;
+        const hastaElFinal = card.offsetLeft + card.offsetWidth + margen - caja.clientWidth;
+        caja.scrollLeft = Math.max(0, Math.min(hastaElFinal, caja.scrollWidth - caja.clientWidth));
       } else if (card.scrollIntoView) {
         card.scrollIntoView({ inline, block: "nearest" });
       }
