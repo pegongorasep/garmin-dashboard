@@ -111,10 +111,10 @@ def test_saltar_cada_uno_en_orden_hasta_cinco(web_ctx):
     assert cl.post("/avisos/ocultar", data={"id": "paso_reloj", "huella": "0"}).status_code == 403   # sin CSRF
     assert barras(cl)["hechos"] == 1 and token
     vistos = []
-    for aviso in ("paso_reloj", "paso_plan", "paso_grupo", "paso_inbody"):
+    for aviso in ("paso_plan", "paso_reloj", "paso_grupo", "paso_inbody"):   # the plan first: skipping the watch first makes a walker (3 steps)
         saltar(cl, aviso)
         vistos.append(resumen(barras(cl)))
-    assert vistos == [("compacta", 2, "grupo", []), ("compacta", 3, "grupo", []), ("compacta", 4, "inbody", []), ("completa", 5, None, [])]
+    assert vistos == [("reloj", 2, "reloj", ["grupo", "inbody"]), ("compacta", 3, "grupo", []), ("compacta", 4, "inbody", []), ("completa", 5, None, [])]
     assert all(p["hecho"] for p in barras(cl)["pasos"])
 
 
@@ -162,7 +162,7 @@ def test_reloj_saltado_y_luego_conectado_vuelve_a_esperar_si_faltan_pasos(web_ct
     saltar(cl, "paso_reloj")
     assert barras(cl)["vista"] == "compacta"
     cambiar(web_ctx, uid, repo_id=5, historial_pendiente=True)
-    assert resumen(barras(cl))[:2] == ("historial", 2)
+    assert resumen(barras(cl))[:2] == ("historial", 1)   # a walker: three steps, the watch one skipped
 
 
 def test_coach_ve_la_lista_sin_barras(web_ctx):
@@ -228,7 +228,7 @@ def test_sin_tubo_se_cumple_con_datos_del_telefono_o_se_salta(web_ctx):
     assert resumen(barras(cl))[:2] == ("compacta", 2)
     uid2, cl2 = nuevo(web_ctx, "otro@x.com")
     saltar(cl2, "paso_reloj")
-    assert resumen(barras(cl2)) == ("compacta", 2, "grupo", [])   # «No tengo reloj»: the plan turns optional
+    assert resumen(barras(cl2)) == ("compacta", 1, "viaje", [])   # «No tengo reloj»: a walker, three steps
 
 
 def test_quien_tiene_o_tuvo_el_tubo_recibe_el_paso_del_reloj(web_ctx):
@@ -270,16 +270,24 @@ def test_sin_tubo_no_hay_barra_de_sincronizacion(web_ctx):
     assert not sy["puede"] and sy["url_autorizar"] is None   # the inert default: no sync button, no authorize prompt
 
 
-def test_the_plan_is_optional_for_who_has_no_watch_and_the_checklist_completes_without_it(web_ctx):
+def test_who_walks_gets_three_steps_and_the_checklist_completes_without_a_plan(web_ctx):
     uid, cl = nuevo(web_ctx)
+    assert barras(cl)["total"] == 5 and len(barras(cl)["pasos"]) == 5   # nobody has said anything yet: the five steps
     saltar(cl, "paso_reloj")   # «No tengo reloj»
     b = barras(cl)
-    plan = next(p for p in b["pasos"] if p["id"] == "plan")
-    assert plan["opcional"] and b["pasos"][-1]["id"] == "plan" and b["siguiente"] == "grupo" and "plan" not in [b["siguiente"], *b["lista"]]
-    saltar(cl, "paso_grupo")
-    saltar(cl, "paso_inbody")
-    assert resumen(barras(cl)) == ("completa", 5, None, [])   # the optional plan never held it back
-    assert not next(p for p in barras(cl)["pasos"] if p["id"] == "plan")["hecho"]
+    assert b["total"] == 3 and [p["id"] for p in b["pasos"]] == ["reloj", "viaje", "notif"] and "plan" not in json.dumps(b["pasos"])
+    assert resumen(b) == ("compacta", 1, "viaje", [])
+    saltar(cl, "paso_viaje")
+    with web_ctx.sesiones() as db:
+        db.get(Usuario, uid).notificaciones = True   # turned on
+        db.commit()
+    assert resumen(barras(cl)) == ("completa", 3, None, [])
+    # a runner (with a plan) keeps the five
+    uid2, cl2 = nuevo(web_ctx, "corre@x.com")
+    with web_ctx.sesiones() as db:
+        db.add(Ajustes(usuario_id=uid2, config=CONFIG))
+        db.commit()
+    assert barras(cl2)["total"] == 5
 
 
 def test_con_fuente_es_tubo_o_telefono_y_el_menu_trae_anotar_a_mano(web_ctx):

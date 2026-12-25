@@ -7,7 +7,7 @@ from sqlalchemy import exists, or_, select
 from sqlalchemy.orm import Session
 
 from . import app_version
-from .modelos import ActividadManual, Ajustes, AvisoOculto, DatoGarmin, InBody, MiembroGrupo, SourceDiagnostic, Usuario, ahora
+from .modelos import ActividadManual, Ajustes, AvisoOculto, DatoGarmin, InBody, MiembroGrupo, SourceDiagnostic, Usuario, Viaje, ahora
 
 AVISO_RELOJ = "paso_reloj"
 # skippable step -> the notice (`avisos_ocultos`) that marks it skipped; in the order they are offered. The first one is the phone
@@ -115,6 +115,18 @@ def saltados_ids(saltados: set) -> set:
     return {paso for paso, aviso in SALTOS.items() if aviso in saltados}
 
 
+SALTOS_CAMINANTE = {"reloj": AVISO_RELOJ, "viaje": "paso_viaje", "notif": "paso_notif"}
+URLS_CAMINANTE = {"reloj": None, "viaje": "#viaje/mio", "notif": "/notificaciones"}
+
+
+def _pasos_caminante(db: Session, u: Usuario, hechos: Hechos) -> list[dict]:
+    """The three steps of someone who walks: connect the watch or the phone, start or join a trip, turn on the notifications. Done = fulfilled
+    or skipped (the watch step is the same notice as for everybody)."""
+    tiene_viaje = bool(hechos.grupos) or _hay(db, Viaje.id, Viaje.usuario_id == u.id)
+    cumplidos = {"reloj": hechos.reloj, "viaje": tiene_viaje, "notif": u.notificaciones is True}
+    return [{"id": p, "hecho": cumplidos[p] or aviso in hechos.saltados, "url": URLS_CAMINANTE[p], "saltar": aviso} for p, aviso in SALTOS_CAMINANTE.items()]
+
+
 def _barras(db: Session, u: Usuario, hechos: Hechos) -> dict:
     """Los 5 primeros pasos (los 5 sellos del pasaporte; la clave del dato se sigue llamando `barras`). Hecho = cumplido o saltado; la cuenta siempre lo está.
     vista: "reloj" (grande: falta conectar el reloj desde el teléfono; sin url: el sitio abre la app o dice que la descargue)
@@ -122,31 +134,24 @@ def _barras(db: Session, u: Usuario, hechos: Hechos) -> dict:
     incompleta). `siguiente`: el paso del botón, en el orden de SALTOS.
     `lista`: los demás pendientes que enlistan las vistas grandes. El plan espera mientras falte el historial.
     `llave`: con qué recuerda el teléfono cuántos sellos vio de esta cuenta.
-    The plan step is optional (`opcional`) for someone without a plan who answered «No tengo reloj» or only walks: it goes last in the list, is
-    never «the next step» and the checklist completes without it."""
+    Someone without a plan who answered «No tengo reloj» or only walks gets THREE steps (`_pasos_caminante`, `total` = 3) and no plan step.
+    `total` is how many steps there are (5 for everybody else)."""
     saltados = hechos.saltados
     cumplidos, espera = _cumplidos(hechos), esperando_historial(u)
     urls = {"reloj": None, "plan": "/plan/nuevo", "grupo": "/grupos", "inbody": "/cuerpo"}
     pasos = [{"id": "cuenta", "hecho": True, "url": None, "saltar": None},
              *({"id": p, "hecho": cumplidos[p] or aviso in saltados, "url": urls[p], "saltar": aviso} for p, aviso in SALTOS.items())]
-    opcional = not cumplidos["plan"] and "plan" not in saltados_ids(saltados) and (AVISO_RELOJ in saltados or (hechos.actividad and not entreno(db, u, False)))
-    if opcional:
-        for p in pasos:
-            if p["id"] == "plan":
-                p["opcional"] = True
-        pasos.append(pasos.pop(next(i for i, p in enumerate(pasos) if p["id"] == "plan")))   # the optional plan goes last
+    caminante = not cumplidos["plan"] and "plan" not in saltados_ids(saltados) and (AVISO_RELOJ in saltados or (hechos.actividad and not entreno(db, u, False)))
+    if caminante:   # who walks (no running plan, said «No tengo reloj» or only walks): three steps instead of five
+        pasos = _pasos_caminante(db, u, hechos)
     hechos = sum(p["hecho"] for p in pasos)
-    pendientes = [p["id"] for p in pasos if not p["hecho"] and not (espera and p["id"] == "plan") and not p.get("opcional")]
-    if opcional and not pendientes and not espera:
-        hechos = len(pasos)   # everything else is done: the optional plan does not hold the checklist back
+    pendientes = [p["id"] for p in pasos if not p["hecho"] and not (espera and p["id"] == "plan")]
     vista = "completa" if hechos == len(pasos) else "historial" if espera else "reloj" if "reloj" in pendientes else "compacta"
     siguiente = pendientes[0] if vista in ("reloj", "compacta") else None
     lista = [p for p in pendientes if p != siguiente] if vista in ("reloj", "historial") else []
-    if opcional and vista in ("reloj", "historial"):
-        lista.append("plan")   # still offered, worded as optional by the site
     from . import sincronizar   # aquí adentro: sincronizar -> tubo
     meses = sincronizar.meses(u, ahora().date()) if vista == "historial" else None
-    return {"llave": u.id, "vista": vista, "hechos": hechos, "siguiente": siguiente, "lista": lista, "pasos": pasos,
+    return {"llave": u.id, "vista": vista, "hechos": hechos, "siguiente": siguiente, "lista": lista, "pasos": pasos, "total": len(pasos),
             "liga": None, "ocultar": "/avisos/ocultar", "meses": meses,
             "tiendas": app_version.store_links()}
 

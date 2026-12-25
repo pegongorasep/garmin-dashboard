@@ -453,7 +453,7 @@ function guardarBarrasVistas(llave, n) {
  *  sitio es recordar cuántas se vieron: las nuevas se encienden una vez, y con 5 de 5 brincan y la tarjeta se va, solo si aquí se
  *  había visto incompleta (con «reducir movimiento» ya no sale). «Saltar» y «No tengo Garmin» vuelven a pedir data.json. */
 function tarjetaPasos(b) {
-  const { vista, hechos: n, llave } = b, antes = barrasVistas(llave), completa = vista === "completa";
+  const { vista, hechos: n, llave } = b, total = b.total || 5, antes = barrasVistas(llave), completa = vista === "completa";
   if (completa) {
     if (antes === null || antes >= n) return null;
     if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) { guardarBarrasVistas(llave, n); return null; }
@@ -473,7 +473,7 @@ function tarjetaPasos(b) {
     } });
     return boton;
   };
-  const props = { vista, barras: { hechos: n, desde: antes ?? 0, sigue: vista !== "historial", etiqueta: T(vista === "historial" ? "sitio.pi.sellos_espera" : "sitio.pi.sellos", { n }) },
+  const props = { vista, barras: { total, hechos: n, desde: antes ?? 0, sigue: vista !== "historial", etiqueta: T(vista === "historial" ? "sitio.pi.sellos_espera" : "sitio.pi.sellos", { n, total }) },
     lista: b.lista.map((id) => {
       const entrada = b.pasos.find((p) => p.id === id);
       return { texto: T(entrada.opcional ? `sitio.pi.paso_${id}_opcional` : `sitio.pi.paso_${id}`), href: entrada.url };
@@ -485,7 +485,7 @@ function tarjetaPasos(b) {
       try { const r = await post(b.liga); if (r.ok) clave = /liga=limite/.test(r.url) ? "liga_limite" : "liga_ok"; } catch (e) { /* queda el error */ }
       msg.textContent = T(`sitio.pi.${clave}`);
     };
-    Object.assign(props, { cuenta: T("sitio.pi.cuenta", { n }), titulo: T("sitio.pi.garmin_t"), texto: T("sitio.pi.garmin_x"), nota: csrf ? msg : null,
+    Object.assign(props, { cuenta: T("sitio.pi.cuenta", { n, total }), titulo: T("sitio.pi.garmin_t"), texto: T("sitio.pi.garmin_x"), nota: csrf ? msg : null,
       acciones: [DS.boton(T("sitio.pi.conectar"), { href: paso.url }), csrf ? DS.boton(T("sitio.pi.liga"), { variante: "sec", onclick: mandar }) : null,
         saltar(T("sitio.pi.sin_garmin"))].filter(Boolean) });
   } else if (vista === "reloj") {
@@ -494,7 +494,7 @@ function tarjetaPasos(b) {
     const abrir = () => { try { window.AhiApp.conectarReloj(); } catch (e) { /* sin puente: nada */ } };
     // on the web nothing can be connected: the step says to download the app, with the stores that are public
     const tiendas = enApp ? [] : (b.tiendas || []).map((s) => DS.boton(T(`sitio.pi.reloj_si_${s.id}`), { href: s.url }));
-    Object.assign(props, { cuenta: T("sitio.pi.cuenta", { n }), titulo: T(enApp ? "sitio.pi.reloj_t" : "sitio.pi.reloj_web_t"),
+    Object.assign(props, { cuenta: T("sitio.pi.cuenta", { n, total }), titulo: T(enApp ? "sitio.pi.reloj_t" : "sitio.pi.reloj_web_t"),
       texto: T(enApp && puente ? "sitio.pi.reloj_x" : enApp ? "sitio.pi.reloj_vieja" : "sitio.pi.reloj_web"),
       acciones: [enApp && puente ? DS.boton(T("sitio.pi.reloj_b"), { onclick: abrir }) : null, ...tiendas,
         saltar(T(enApp ? "sitio.pi.reloj_no" : "sitio.pi.reloj_sin"), enApp ? null : "sitio.pi.reloj_sin_listo")].filter(Boolean) });   // on the web «No tengo reloj» answers the question
@@ -503,9 +503,9 @@ function tarjetaPasos(b) {
     Object.assign(props, { titulo: T("sitio.pi.historial_t"), mientras: T("sitio.pi.mientras"),
       texto: m && m.hechos ? T("sitio.pi.historial_n", { n: m.hechos, total: m.total }) : T("sitio.pi.historial_x") });
   } else if (paso) {
-    Object.assign(props, { titulo: T("sitio.pi.compacta", { n, paso: T(`sitio.pi.sigue_${paso.id}`) }),
+    Object.assign(props, { titulo: T("sitio.pi.compacta", { total, n, paso: T(`sitio.pi.sigue_${paso.id}`) }),
       acciones: [DS.boton(T(`sitio.pi.paso_${paso.id}`), { href: paso.url }), saltar(T("sitio.pi.saltar"))].filter(Boolean) });
-  } else props.titulo = T("sitio.pi.n_de", { n });
+  } else props.titulo = T("sitio.pi.n_de", { n, total });
   ranura = h("div", { class: "pi-ranura ancha", "data-una-vez": `pasos-${llave}-${vista}-${n}` }, h("div", { class: "pi-colapsa" }, DS.primerosPasos(props)));
   ranura.setAttribute("data-en-pantalla", "");   // abajo en Hoy: se anima (y se despide) cuando de veras se ve
   ranura.alVerse = () => {   // mientras llega el historial las barras no muestran cuántas van: no se dan por vistas
