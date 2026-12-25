@@ -198,7 +198,7 @@
    *  mide lo mismo que las tarjetitas).
    *  Tres renglones de una línea (nombre, destino y %, caritas con «+N») con altura reservada: la elegida
    *  solo cambia borde y fondo, nunca tamaño ni grosor. `globo` pone el ícono de globo en vez de caritas. `caja.llenar(items)` cambia
-   *  lo de cada tarjetita sin repintar; `caja.poner(id)` cambia la elegida. */
+   *  lo de cada tarjetita sin repintar; `caja.poner(id, inline)` cambia la elegida (`inline`: «center» al pintar, «nearest» al tocar). */
   const selectorGrupos = ({ items = [], actual, etiqueta, textoMas = (n) => `+${n}`, onCambio, nuevo } = {}) => {
     const caja = h("div", { class: "selector-grupos", role: "tablist", "aria-label": etiqueta });
     const tarjetas = items.map((it) => {
@@ -207,7 +207,7 @@
       const lineNode = h("span", { class: "sg-l" });
       const choose = () => {
         if (it.id !== caja.dataset.actual) {
-          caja.poner(it.id);
+          caja.poner(it.id, "nearest");   // a tap never recentres the strip: the cards stay where they are unless the chosen one is cut off
           if (onCambio) onCambio(it.id);
         }
       };
@@ -230,13 +230,13 @@
         if (card) card.llenar(x);
       }
     };
-    caja.poner = (id) => {
+    caja.poner = (id, inline = "center") => {
       caja.dataset.actual = id;
       for (const card of tarjetas) {
         const on = card.dataset.id === id;
         card.setAttribute("aria-selected", String(on));
         card.tabIndex = on ? 0 : -1;
-        if (on && card.scrollIntoView) card.scrollIntoView({ inline: "center", block: "nearest" });
+        if (on && card.scrollIntoView) card.scrollIntoView({ inline, block: "nearest" });
       }
       caja.actualizarBordes();
     };

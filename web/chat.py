@@ -14,7 +14,8 @@ from sqlalchemy.orm import Session
 import viaje as datos_viaje
 from dashboard import i18n
 
-from . import avisos, fotos_chat, grupos, menciones, premios
+from . import avisos, fotos_chat, grupos, hora, menciones, premios
+from .atleta import crudo_de
 from .moderation.hidden import Hidden, hidden_for
 from .db import deshacer
 from .deps import actual, formulario, get_db, settings as get_settings
@@ -276,11 +277,13 @@ def _armar(db: Session, request: Request, usuario: Usuario, gid: int, admin: boo
         if j is not None:
             visibles.append((m, {**j, "texto": juntos[m.id]} if juntos.get(m.id) else j))
     # the walks and runs of the same day join in one line (arrivals, entries and prizes stay apart)
+    crudo = crudo_de(db, usuario)   # the day is the viewer's LOCAL one (as in the trip code), not the UTC date of `creado`
+    zona = hora.zona_de(crudo)
     candidatos = [{"id": m.id, "nombre": _pila(autores[m.autor_id]), "km": float(m.dato["km"]),
-                   "dia": m.creado.date() - timedelta(days=1 if m.dato.get("ayer") else 0), "texto": j["texto"]}
+                   "dia": hora.local(m.creado, zona).date() - timedelta(days=1 if m.dato.get("ayer") else 0), "texto": j["texto"]}
                   for m, j in visibles if m.tipo == "auto" and isinstance(m.dato, dict) and m.dato.get("tipo") in ("corrida", "caminata")
                   and m.autor_id in autores and isinstance(m.dato.get("km"), (int, float))]
-    unidos = juntar_actividades(candidatos, request.state.idioma, ahora().date())
+    unidos = juntar_actividades(candidatos, request.state.idioma, hora.hoy_de(ahora(), crudo))
     salida = []
     for m, j in visibles:
         if m.id in unidos and unidos[m.id] is None:

@@ -227,3 +227,15 @@ def test_juntar_actividades_one_digest_per_day_newest_first_and_last_in_order():
     assert antes[2]["texto"] == "B caminó 2.0 · el 20 de diciembre también A · 3.0 km en total"
     assert chat.juntar_actividades([it(1, "A", 1.0, hoy), it(2, "A", 2.0, hoy)], "es", hoy)[2]["texto"] == "A caminó 2.0 · 3.0 km en total"
     assert chat.juntar_actividades([], "es", hoy) == {}
+
+
+def test_the_digest_day_is_the_local_day_not_the_utc_date(web_ctx):
+    from datetime import datetime
+    a, b, c, gid = tres(web_ctx)
+    ua, ub = uid_de(web_ctx, "a@x.com"), uid_de(web_ctx, "b@x.com")
+    with web_ctx.sesiones() as db:   # 14:00 and 21:00 on the 24th in Mérida (UTC-6), but two different UTC dates
+        db.add(ChatMensaje(grupo_id=gid, autor_id=ua, tipo="auto", dato={"tipo": "caminata", "km": 2}, clave="d1", creado=datetime(2026, 12, 24, 20, 0)))
+        db.add(ChatMensaje(grupo_id=gid, autor_id=ub, tipo="auto", dato={"tipo": "caminata", "km": 3}, clave="d2", creado=datetime(2026, 12, 25, 3, 0)))
+        db.commit()
+    msgs = leer(a, gid)["mensajes"]
+    assert len(msgs) == 1 and len(msgs[0]["detalle"]) == 2   # one digest for the day, not two lines

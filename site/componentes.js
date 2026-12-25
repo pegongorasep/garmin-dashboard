@@ -43,10 +43,10 @@ const DS = (() => {
   /** The five stamps of the first steps. The first `hechos` are inked (from left to right) over the dotted slots; the ones from
    *  `desde` on are new and get stamped. `sigue`: the next slot is outlined in the accent colour and peeks. `brinca`: all hop.
    *  `espera`: the five are stamped over and over while the history arrives. */
-  const sellosPasos = ({ hechos = 0, desde = hechos, sigue = false, brinca = false, espera = false, etiqueta } = {}) =>
+  const sellosPasos = ({ total = 5, hechos = 0, desde = hechos, sigue = false, brinca = false, espera = false, etiqueta } = {}) =>
     sv("svg", { class: "pi-sellos", viewBox: "0 0 100 38", role: "img", "aria-label": etiqueta },
-      STAMP_TILTS.map((tilt, i) => {
-        const slot = (...hijos) => sv("g", { transform: `translate(${10 + 20 * i} 19)` }, ...hijos);
+      STAMP_TILTS.slice(0, total).map((tilt, i, shown) => {
+        const slot = (...hijos) => sv("g", { transform: `translate(${50 + 20 * (i - (shown.length - 1) / 2)} 19)` }, ...hijos);
         if (espera) return slot(emptyStamp(), inkedStamp(tilt, "ps ps-arma"));
         const inked = i < hechos ? inkedStamp(tilt, i >= desde ? `ps a-sella a-d${i + 1}` : "ps") : null;
         const next = !inked && sigue && i === hechos

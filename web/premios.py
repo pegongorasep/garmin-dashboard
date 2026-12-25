@@ -67,6 +67,15 @@ def _aportes(db: Session, uid: int) -> list[tuple[int, str, int | None, float]]:
     return out
 
 
+def zonas_sin_km(db: Session, uid: int) -> set[str]:
+    """The zones where the person has a trip (personal or of a group) but has put in 0 km: nothing won there is celebrated by them (a member of a
+    group trip who walked nothing still keeps the stamp and the places, but the festejo is for who earned them). Fresh, not from the receipts."""
+    total: dict[str, float] = {}
+    for _, zona, _, km in _aportes(db, uid):
+        total[zona] = total.get(zona, 0.0) + km
+    return {z for z, km in total.items() if km <= 0.0}
+
+
 def refrescar_recibos(db: Session, uid: int) -> None:
     """Upserts the receipt of every tramo the person reaches now. NEVER deletes or touches receipts of other tramos (frozen: a group left or
     deleted). Does not commit."""

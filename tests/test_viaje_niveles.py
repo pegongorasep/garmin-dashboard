@@ -175,7 +175,7 @@ def test_el_festejo_de_un_viaje_de_grupo_nombra_al_grupo_y_su_escalera(web_ctx):
     from web import viaje_llegada
     m = Mundo(web_ctx, nombres=("Ana",))
     with m.ctx.sesiones() as db:
-        db.add(Sello(usuario_id=m.ids["Ana"], pais="yucatan", ruta="chichen", clave=f"g{m.gid}", fecha=D(2026, 11, 18), idas=1))
+        db.add(Sello(usuario_id=m.ids["Ana"], pais="yucatan", ruta="chichen", clave=f"g{m.gid}", fecha=D(2026, 11, 20), idas=1))   # an arrival is «new» only for a day
         db.commit()
         premios = viaje_llegada.de(db, m.ids["Ana"], f"g{m.gid}", D(2026, 11, 18))["premios"]
     assert [q["titulo"] for q in premios] == ["Desbloquearon: Campeche y Cancún"] and premios[0]["href"] == f"#juntos/{m.gid}/viaje"
