@@ -123,22 +123,36 @@ function diaCalendario(x, hoyIso, seleccionado, alTocar) {
   return DS.diaCal({ nombre: x.dia_semana, numero: parseFecha(x.fecha).getDate(), hoy: x.fecha === hoyIso, titulo: diaTexto(x), numeroEnMarca: marca.length > 0, hijos: [...marca, ...cfMarca], seleccionado, alTocar });
 }
 
-/** ⋯ al fondo del detalle de una corrida: «Marcar / Quitar como carrera». Solo si Python mandó `ref` (la corrida) y `ui.carrera_url` (puede editar);
- *  de alto fijo: el botón flota sobre el ⋯. Al guardar se recarga para que todo (Progreso, calendario) se repinte con lo nuevo. */
-function menuCarrera(a) {
+/** ⋯ al fondo del detalle de una corrida: «Marcar / Quitar como carrera». Solo si Python mandó `ref` (la corrida) y `ui.carrera_url`
+ *  (puede editar). Se llama con la fecha de la corrida: su nombre accesible dice cuál es; marcarla (cambia el plan y el chat)
+ *  pregunta una vez, quitarla no. Al guardar se recarga para que todo (Progreso, calendario) se repinte con lo nuevo. */
+function menuCarrera(a, fecha) {
   const url = ui().carrera_url, csrf = $("app").dataset.csrf;
   if (!url || !csrf || !a.ref) return null;
+  const cuanto = a.km != null ? `${fmt(U.dist(a.km))} ${U.label()}` : `${fmt(a.minutos, 0)} min`;
+  const cual = { fecha: fecha ? fechaCorta(fecha) : "", km: cuanto };
   const mandar = async () => {
     const res = await accion(boton, () => fetchRed(url, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({ csrf, ref: a.ref, valor: a.carrera ? "no" : "si" }) }));
     if (res.ok) location.reload();
   };
-  const boton = DS.boton(T(a.carrera ? "sitio.act.quitar_carrera" : "sitio.act.marcar_carrera"), { variante: "sec", chico: true, onclick: mandar });
-  return h("details", { class: "act-mas" }, h("summary", { "aria-label": T("sitio.act.mas") }, "⋯"), boton);
+  const preguntar = () => {
+    const si = DS.boton(T("sitio.act.marcar_carrera"), { onclick: () => { dialogo.close(); mandar(); } });
+    const no = DS.boton(T("sitio.ds.cancelar"), { variante: "sec", onclick: () => dialogo.close() });
+    const cuerpo = [h("p", {}, T("sitio.act.carrera_confirma_x")), h("div", { class: "botones" }, si, no)];
+    const dialogo = grupoDialogo(T("sitio.act.carrera_confirma", cual), cuerpo);
+  };
+  const boton = DS.boton(T(a.carrera ? "sitio.act.quitar_carrera" : "sitio.act.marcar_carrera"), {
+    variante: "sec",
+    chico: true,
+    "aria-label": T(a.carrera ? "sitio.act.quitar_carrera_de" : "sitio.act.marcar_carrera_de", cual),
+    onclick: () => (a.carrera ? mandar() : preguntar()),
+  });
+  return h("details", { class: "act-mas" }, h("summary", { "aria-label": T("sitio.act.mas_de", cual) }, "⋯"), boton);
 }
 
 /** El detalle de una actividad (todo viene calculado de Python; lo que falta no se pinta). */
-function detalleActividad(dt, a) {
+function detalleActividad(dt, a, fecha) {
   const tile = (k, valor, unidad) => (valor == null ? null : DS.tile({ k: T(`sitio.act.${k}`), valor, unidad }));
   const nado = dt.ritmo_unidad === "100 m";   // swimming pace is per 100 m: not converted
   const ritmo = dt.ritmo_s != null ? (nado ? tile("ritmo", mmss(dt.ritmo_s), `/${dt.ritmo_unidad}`) : tile("ritmo", mmss(U.pace(dt.ritmo_s)), U.paceLabel())) : tile("vel", dt.vel_kmh != null ? fmt(U.speed(dt.vel_kmh), 1) : null, U.speedLabel());
@@ -155,11 +169,11 @@ function detalleActividad(dt, a) {
     dt.zonas ? h("div", {}, h("p", { class: "nota" }, T("sitio.act.zonas")), DS.barraZonas(dt.zonas, { compacta: true, sinMeta: true, leyenda: true })) : null, te,
     dt.ritmos_km ? h("p", { class: "nota" }, `${T("sitio.act.por_km")}: ${dt.ritmos_km.map(mmss).join(" · ")}`) : null,
     dt.curva_fc ? h("div", {}, h("p", { class: "nota" }, T("sitio.act.curva_t")), DS.curvaFc(dt.curva_fc)) : null,
-    a.cat === "run" ? menuCarrera(a) : null);
+    a.cat === "run" ? menuCarrera(a, fecha) : null);
 }
 
 /** Una actividad del día: tipo, minutos, km y FC prom.; en corridas, la sesión del plan y si se hizo. Al tocarla se abre su detalle. */
-function filaActividad(a) {
+function filaActividad(a, fecha) {
   const detalle = a.detalle || {};
   // the average pace, without opening the day
   const conRitmo = a.cat === "run" && detalle.ritmo_s != null && detalle.ritmo_unidad === "km";
@@ -174,7 +188,7 @@ function filaActividad(a) {
     ruta ? h("a", { class: "act-editar", href: ruta, onclick: (e) => e.stopPropagation() }, T("sitio.dia.editar")) : null] : [];
   const cabeza = [h("span", { class: "act-t" }, DS.ico(a.icono || "punto"), a.nombre, ...marca), h("span", {}, [ses, datos].filter(Boolean).join(" · "))];
   if (!a.detalle) return h("div", { class: "act-fila" }, ...cabeza);
-  const det = DS.desplegable({ titulo: h("span", { class: "act-fila" }, ...cabeza), clase: "act-det", abierto: detalleAbierto() }, detalleActividad(a.detalle, a));
+  const det = DS.desplegable({ titulo: h("span", { class: "act-fila" }, ...cabeza), clase: "act-det", abierto: detalleAbierto() }, detalleActividad(a.detalle, a, fecha));
   det.addEventListener("toggle", () => guardarDetalleAbierto(det.open));
   return det;
 }
@@ -206,10 +220,10 @@ function tarjetaDia(x, hoyIso) {
   if (!acts.length) {
     const [t, sub] = vacioDia();
     caja.append(ranura(h("div", { class: "act-fila" }, h("span", { class: "act-t" }, t), sub ? h("span", { class: "nota" }, sub) : null)));
-  } else if (acts.length === 1) caja.append(ranura(filaActividad(acts[0])));
+  } else if (acts.length === 1) caja.append(ranura(filaActividad(acts[0], x.fecha)));
   else {
-    caja.append(ranura(filaActividad(acts[0])));
-    const mas = h("button", { type: "button", class: "dia-mas", onclick: () => { caja.replaceChildren(...acts.map((a) => ranura(filaActividad(a)))); mas.remove(); } },
+    caja.append(ranura(filaActividad(acts[0], x.fecha)));
+    const mas = h("button", { type: "button", class: "dia-mas", onclick: () => { caja.replaceChildren(...acts.map((a) => ranura(filaActividad(a, x.fecha)))); mas.remove(); } },
       T("sitio.dia.mas", { n: acts.length - 1 }));
     cab.append(mas);
   }

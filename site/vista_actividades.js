@@ -40,7 +40,7 @@ function detallePropio(a) {
     partes.push(h("div", { class: "kv" }, h("span", {}, T(ui().coach ? "sitio.ma.plan_coach" : "sitio.ma.plan")),
       h("span", {}, `${a.sesion.nombre} · ${estado}`)));
   }
-  if (a.detalle) partes.push(detalleActividad(a.detalle, a));
+  if (a.detalle) partes.push(detalleActividad(a.detalle, a, a.fecha));
   const sinPulso = lineaSinPulso(a);
   if (sinPulso) partes.push(sinPulso);
   const ruta = a.manual ? (ui().editar_manual || {})[a.id] : null;
