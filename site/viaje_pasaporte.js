@@ -235,6 +235,18 @@ const EMBLEMAS = {
     const nombre = String(texto || "").toUpperCase();
     return nombre.length > 24 ? `${nombre.slice(0, 23)}…` : nombre;
   };
+  /** The goal of a piece of an ordered trip: a bigger stamp, with a double gold edge around its own ring. */
+  const aroMeta = (x) => (x.meta ? forma(!!x.grupo, 76, 'fill="none" stroke="{oro}" stroke-width="3.6"')
+    + forma(!!x.grupo, 72.4, 'fill="none" stroke="{oro-borde}" stroke-width="1"') : "");
+  /** The medal of the place of a goal, shown in the panel of its stamp: a gold disc with the place's drawing and a ribbon. */
+  function medallaNodo(m) {
+    const caja = h("span", { class: "p-medalla-dib", "aria-hidden": "true" });
+    caja.innerHTML = pint('<svg viewBox="-34 -40 68 80" focusable="false"><path d="M-14-38L-6-10H6L14-38Z" fill="{rosa}"/>'
+      + '<circle cx="0" cy="10" r="26" fill="{oro}" stroke="{oro-borde}" stroke-width="3"/>'
+      + '<circle cx="0" cy="10" r="20" fill="var(--sello-papel)" stroke="{oro-borde}" stroke-width="1.2"/>'
+      + `<g transform="translate(0 16) scale(.5)" style="color:{oro-borde};${MONO}">${dib(m.dibujo)}</g></svg>`);
+    return h("div", { class: "p-medalla", role: "note" }, caja, h("b", {}, m.nombre));
+  }
   /** The stamp (or its hole): round if personal, eight-sided if group; the unearned one is a dashed, pale outline. Python decides the ink
    *  (`tinta`), mode (`modo`), level (`nivel`), the gold emblem, the group's faces (`caras`, `mas`),
    *  «×N» (`numero`) and «⇄» (`dorado`). */
@@ -284,10 +296,11 @@ const EMBLEMAS = {
     <text y="4.4" text-anchor="middle" font-size="${tamano}" font-weight="700" `
       + `fill="${color}">${esc(texto)}</text></g>`;
     const marcas = (x.dorado ? pastilla("p-vaiven", 24, "⇄", 14) : "") + (x.numero ? pastilla("p-veces", 136, `×${x.numero}`, 11.5) : "");
-    const clases = `p-sello p-t-${tinta}${g ? " p-es-grupo" : ""}${x.modo === "caminar" ? " p-caminata" : ""}${oro ? " p-dorado" : ""}`;
+    const clases = ["p-sello", `p-t-${tinta}`, x.meta ? "p-meta" : "", g ? "p-es-grupo" : "", x.modo === "caminar" ? "p-caminata" : "",
+      oro ? "p-dorado" : ""].filter(Boolean).join(" ");
     return pint(`<svg class="${clases}" viewBox="-6 -8 172 174" focusable="false" aria-hidden="true" `
       + `style="transform:rotate(${giro}deg)">`
-      + `${aroSello(x, tinta)}${escena}${rotulo}${fecha}${modo}${nivel}${rostros}${marcas}</svg>`);
+      + `${aroSello(x, tinta)}${aroMeta(x)}${escena}${rotulo}${fecha}${modo}${nivel}${rostros}${marcas}</svg>`);
   }
   /** A stamp not earned yet: a dashed, pale outline of the same shape with its name and a faint drawing. */
   function selloHueco(x, uid) {
@@ -390,6 +403,7 @@ const EMBLEMAS = {
       return [
         ...(mono ? mono.nodos : []),
         det,
+        q.medalla ? medallaNodo(q.medalla) : null,
         grande,
         hoja ? credencialNodo(hoja.credencial) : null,
         compos.length ? h("div", { class: "p-compos" }, compos) : null,
@@ -456,6 +470,23 @@ const EMBLEMAS = {
     torre: '<path d="M-5 9V-4L0-10L5-4V9ZM-2 9V3H2V9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>',
     catedral: '<path d="M-10 9V-2L-7-8L-4-2V9M4 9V-2L7-8L10-2V9M-4 9V1Q0-4 4 1V9" fill="none" stroke="currentColor" stroke-width="1.7" '
       + 'stroke-linejoin="round"/>',
+    ola: '<path d="M-10 4Q-6-4 0 3Q6-4 10 4M-10 9Q-6 3 0 8Q6 3 10 9" fill="none" stroke="currentColor" '
+      + 'stroke-width="2" stroke-linecap="round"/>',
+    casa: '<path d="M-8 9V-1L0-8L8-1V9ZM-2 9V3H2V9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>',
+    almeja: '<path d="M0 8L-9-2Q-8-9 0-9Q8-9 9-2Z M0 8L-4-8M0 8V-9M0 8L4-8" fill="none" stroke="currentColor" '
+      + 'stroke-width="1.5" stroke-linejoin="round"/>',
+    cirio: '<path d="M-2 9Q-2-3 0-10Q2-3 2 9ZM-2 3L-7 0M2-1L7-4M-1-5L-5-8" fill="none" stroke="currentColor" '
+      + 'stroke-width="1.8" stroke-linecap="round"/>',
+    ballena: '<path d="M-10 3Q-9-5 0-5Q8-5 9 1Q10-2 12-3Q12 4 8 6Q-8 9-10 3ZM-3-6Q-4-10-7-10M-3-6Q-2-10 1-10" fill="none" '
+      + 'stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>',
+    mision: '<path d="M-10 9V0H-1V9ZM-1 9V-8H7V9ZM-1-8L3-12L7-8M3-4V0" fill="none" stroke="currentColor" '
+      + 'stroke-width="1.6" stroke-linejoin="round"/>',
+    espiga: '<path d="M0 10V-8M0-2L-5-6M0-2L5-6M0 3L-5-1M0 3L5-1" fill="none" stroke="currentColor" '
+      + 'stroke-width="1.8" stroke-linecap="round"/>',
+    vela: '<path d="M-1-9V5H-10ZM2-5V5H9ZM-11 7H11L8 11H-8Z" fill="none" stroke="currentColor" '
+      + 'stroke-width="1.6" stroke-linejoin="round"/>',
+    arco: '<path d="M-10 10Q-10-8 0-8Q10-8 10 10M-5 10Q-5-1 0-1Q5-1 5 10" fill="none" stroke="currentColor" '
+      + 'stroke-width="1.8" stroke-linecap="round"/>',
     concha: '<g transform="scale(1.25)">'
       + '<path d="M0 4.5L-6.3-1.8Q-6.6-7.4 0-7.6Q6.6-7.4 6.3-1.8Z" fill="none" stroke="currentColor" stroke-width="1.2" '
       + 'stroke-linejoin="round"/><path d="M0 4.5L-4.4-5.6M0 4.5L-1.5-7.3M0 4.5L1.5-7.3M0 4.5L4.4-5.6M-2.6 4.6h5.2" '
@@ -489,7 +520,7 @@ const EMBLEMAS = {
       b.innerHTML = casillaSVG(x, i);
       return b;
     });
-    const header = h("header", {}, h("b", {}, T("sitio.viaje.cred_t")), h("span", {}, c.cuenta));
+    const header = h("header", {}, h("b", {}, c.titulo || T("sitio.viaje.cred_t")), h("span", {}, c.cuenta));
     return h("div", { class: "cred" }, header, h("div", { class: "cred-rejilla" }, caja), dice);
   }
   /** La hoja de la Compostela (o la Fisterrana): un recuerdo de la app, no el documento oficial. */

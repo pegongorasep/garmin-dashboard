@@ -1432,6 +1432,7 @@
 "sitio.viaje.orden.sin_empezar": "You have not started this trip yet.",
 "sitio.viaje.orden.solo": "Alone: {km} {u}",
 "sitio.viaje.orden.veces": "Done {n} times",
+"sitio.viaje.orden.ver_llegada": "See the arrival at {lugar}",
 "sitio.viaje.otra_vez": "Do it again",
 "sitio.viaje.pais_etq": "Country for your trip",
 "sitio.viaje.parte_desde_entrada": "Counts from when you joined the group",

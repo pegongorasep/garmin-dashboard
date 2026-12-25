@@ -262,6 +262,9 @@
 .cred-caja svg { width: 100%; height: 100%; display: block; }
 .cred-caja:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .cred-dice { margin: 0; height: 1.5em; line-height: 1.5em; font: 12.5px/1.5em var(--font-sans); color: var(--viaje-cred-tenue); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.p-medalla { display: flex; align-items: center; gap: var(--space-8); height: 84px; width: 100%; }
+.p-medalla-dib svg { display: block; width: 68px; height: 80px; }
+.p-medalla b { color: var(--ink); font-size: var(--text-s); line-height: 18px; }
 .p-compos { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-8); }
 .boton.oro { background: var(--viaje-dorado); color: var(--viaje-dorado-fondo); }
 .compo { background: var(--viaje-cred-papel); color: var(--viaje-cred-tinta); border-radius: var(--radius-card); padding: var(--space-24) var(--space-16) var(--space-16); display: grid; gap: var(--space-8); justify-items: center; text-align: center; box-shadow: inset 0 0 0 1px var(--viaje-cred-borde), inset 0 0 0 6px var(--viaje-cred-papel), inset 0 0 0 7px var(--viaje-cred-borde); font-family: Georgia, "Times New Roman", serif; }
@@ -440,6 +443,8 @@
 .vo-dato { font-size: var(--text-s); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; min-height: 4.2em; }
 .vo-et, .vo-llego { display: grid; gap: var(--space-8); align-content: start; }
 .vo-et-cab { display: flex; justify-content: space-between; align-items: center; gap: var(--space-8); }
+.vo-et-cab h3 { flex: 1; min-width: 0; }
+.vo-ver { font-size: var(--text-m); color: var(--accent); }
 .vo-quitar { flex: none; width: 44px; height: 44px; border: 0; background: none; color: var(--ink-2); font-size: var(--text-xl); cursor: pointer; }
 .vo-quitar:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .vo-botones { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); }

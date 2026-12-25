@@ -151,6 +151,10 @@ const ESCENAS = (() => {
     const sello = el("g", { class: "v-esc-sello", opacity: 0 }, svg);
     el("circle", { r: 56, fill: "var(--surface)", stroke: tinta, "stroke-width": 5 }, sello);
     el("circle", { r: 48, fill: "none", stroke: tinta, "stroke-width": 1.5 }, sello);
+    if (o.meta) {   // the goal of a piece of an ordered trip: a larger stamp with a double gold edge
+      el("circle", { r: 62, fill: "none", stroke: "var(--viaje-esc-oro)", "stroke-width": 4 }, sello);
+      el("circle", { r: 66.5, fill: "none", stroke: "var(--viaje-esc-oro)", "stroke-width": 1.2 }, sello);
+    }
     const dibujo = el("g", { transform: "translate(0 26) scale(1.15)", style: [28, 55, 42, 75, 62, 14, 50, 88].map((p, i) => `--viaje-i${i + 1}:color-mix(in srgb,${tinta} ${p}%,transparent)`).join(";") }, sello);
     dibujo.innerHTML = o.sello || o.arte || "";
     return (ms) => {
@@ -158,7 +162,8 @@ const ESCENAS = (() => {
       quienes.coloca(afuera + (parado - afuera) * suave(u), PISO - salta - (u < 1 ? Math.abs(Math.sin(ms / 100)) * 4 : 0), k, 1);
       quienes.pose(u < 1 ? "corre" : ms > 1880 ? "festeja" : "quieto", ms / 100);
       const cae = tramo(ms, 5600, 520), p = suave(cae), v = tramo(ms, 6080, 750);
-      pon(sello, { transform: `translate(${sx} ${sy}) rotate(${-8 + (1 - p) * 26}) scale(${2.7 - 1.7 * p})`, opacity: entre(cae * 2.2) });
+      const tamano = (2.7 - 1.7 * p) * (o.meta ? 1.18 : 1);   // a goal's stamp is a little larger
+      pon(sello, { transform: `translate(${sx} ${sy}) rotate(${-8 + (1 - p) * 26}) scale(${tamano})`, opacity: entre(cae * 2.2) });
       pon(onda, { r: 58 + 55 * v, opacity: v > 0 && v < 1 ? 0.8 * (1 - v) : 0 });
       papel(ms - 5900);
     };

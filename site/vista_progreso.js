@@ -109,7 +109,7 @@ function cargarViaje() {
   const pasaporte = document.getElementById("dif-viaje-pasaporte-js");
   const enOrden = document.getElementById("dif-viaje-orden-js");   // Tu viaje en orden: an extra, only used with the switch on
   // los fondos propios de cada país
-  const fondos = ["dif-escenas-yucatan-js", "dif-escenas-holanda-js", "dif-escenas-camino-primitivo-js"];
+  const fondos = ["dif-escenas-yucatan-js", "dif-escenas-holanda-js", "dif-escenas-camino-primitivo-js", "dif-escenas-baja-california-js"];
   const lugares = fondos.map((id) => document.getElementById(id));
   if (!js) return Promise.reject(new Error("sin viaje.js"));
   const hoja = css && !document.getElementById("viaje-css")

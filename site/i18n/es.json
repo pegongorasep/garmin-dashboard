@@ -1432,6 +1432,7 @@
 "sitio.viaje.orden.sin_empezar": "Todavía no empiezas este viaje.",
 "sitio.viaje.orden.solo": "Solo: {km} {u}",
 "sitio.viaje.orden.veces": "Hecha {n} veces",
+"sitio.viaje.orden.ver_llegada": "Ver la llegada a {lugar}",
 "sitio.viaje.otra_vez": "Hacerla otra vez",
 "sitio.viaje.pais_etq": "País del viaje",
 "sitio.viaje.parte_desde_entrada": "Cuenta desde que entraste al grupo",

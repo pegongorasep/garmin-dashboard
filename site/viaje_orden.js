@@ -200,6 +200,48 @@ const VIAJE_ORDEN = (() => {
   /** La línea de largo: «Entre todos: 109 km» (grupo) o «Solo: 36 km». */
   const lineaLargo = (grupo, largo) => T(grupo ? "sitio.viaje.orden.entre_todos" : "sitio.viaje.orden.solo", { km: U.total(largo) });
 
+  /** The arrival scene of a stage that is done (`e.escena`): the place and the stamp (bigger, with a gold edge, when the stage is a goal).
+   *  false if it cannot open. */
+  function abrirLlegada(trip, e, volver) {
+    if (typeof ESCENAS === "undefined" || !e.escena) return false;
+    const lugar = ultimo(e.pueblos);
+    const dibujo = DIBUJOS.dib(lugar.dibujo);
+    const llegada = { tipo: "llegada", id: e.escena, nombre: lugar.nombre, km: e.km, arte: dibujo, sello: dibujo };
+    llegada.meta = !!e.meta;
+    llegada.grupo = false;
+    const alVer = () => anotarLlegada(trip, e);
+    return !!ESCENAS.abrir({ salida: null, llegada, desde: "llegada", destino: lugar.nombre, falta_km: null, volver, onVisto: alVer });
+  }
+
+  /** What this phone has already seen of the arrivals of a trip: stage id plus times done, so a repeat plays again. */
+  const llaveLlegadas = (trip) => `viaje-orden-llegadas-${trip.pais}`;
+  function llegadasVistas(trip) {
+    try {
+      const guardado = JSON.parse(localStorage.getItem(llaveLlegadas(trip)));
+      return Array.isArray(guardado) ? guardado : [];
+    } catch (e) {
+      return null;
+    }
+  }
+  const marcaLlegada = (e) => `${e.id}-${e.veces}`;
+  function anotarLlegada(trip, e) {
+    const vistas = llegadasVistas(trip);
+    if (vistas === null || vistas.includes(marcaLlegada(e))) return;
+    try {
+      localStorage.setItem(llaveLlegadas(trip), JSON.stringify([...vistas, marcaLlegada(e)]));
+    } catch (error) {
+      return;
+    }
+  }
+  /** The arrival that just happened plays by itself once per phone (never on a phone that cannot remember: it would play every time). */
+  function llegadaSola(trip) {
+    const llego = trip.ultima_llegada;
+    const e = llego ? trip.etapas.find((x) => x.id === llego.id) : null;
+    const vistas = llegadasVistas(trip);
+    if (!e || vistas === null || vistas.includes(marcaLlegada(e))) return;
+    abrirLlegada(trip, e, null);
+  }
+
   /** Los dos botones de la llegada a una meta (siempre ya hay otra etapa en marcha: nada se bloquea). */
   function llegadaNodo(trip, ops) {
     const sigue = trip.siguiente_meta;
@@ -230,7 +272,12 @@ const VIAJE_ORDEN = (() => {
     if (e.veces > 1) detalle.push(T("sitio.viaje.orden.veces", { n: e.veces }));
     const quitar = h("button", { type: "button", class: "vo-quitar", "aria-label": T("sitio.viaje.orden.quitar"),
       onclick: () => ops.tocar(e.id, false, ".vo-fila") }, "×");
-    const titulo = h("div", { class: "vo-et-cab" }, h("h3", {}, e.nombre), quitar);
+    const etiquetaVer = T("sitio.viaje.orden.ver_llegada", { lugar: nombreMeta(e) });
+    const ver = e.escena && typeof ESCENAS !== "undefined"
+      ? h("button", { type: "button", class: "vo-quitar vo-ver", "aria-label": etiquetaVer,
+        onclick: (ev) => abrirLlegada(trip, e, ev.currentTarget) }, "▶")
+      : null;
+    const titulo = h("div", { class: "vo-et-cab" }, h("h3", {}, e.nombre), ver, quitar);
     const dato = h("p", { class: "vo-dato" }, e.dato);
     const accion = accionBoton(trip, e, acc, ops);
     return h("div", { class: "vo-et" }, titulo, h("p", { class: "vo-detalle" }, detalle.join(" · ")), dato, accion);
@@ -387,6 +434,7 @@ const VIAJE_ORDEN = (() => {
     }
     ops.estado.sel = ops.estado.sel || null;
     dibujar(null);
+    llegadaSola(trip);
   }
 
   return { pintar, mapa, proyeccion, hastaKm, colocarLetreros, glifoDe };

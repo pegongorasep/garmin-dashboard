@@ -314,6 +314,7 @@ def construir(zona: str, idioma: str, *, activo: bool, propios: list[ViajeTramo]
             "km_hechos": round(hecho_km, 1), "faltan": round(restos[sid], 1), "version_etapa": "caminar" if datos_viaje.es_caminata(rid) else "correr",
             "largos": {"correr": round(largo_nuevo_de(sid), 1), "caminar": round(largo_nuevo_de(sid + datos_viaje.SUFIJO_CAMINATA), 1)},
             "salida": {k: ruta["salida"][k] for k in ("id", "nombre", "lon", "lat", "dibujo")},
+            "escena": f"llegada-{ruta['paradas'][-1]['id']}" if sid in done else None,   # the scene of the place it reaches, only once the stage is done
             "pueblos": _pueblos(ruta, hecho_km)})
     actual = base_de(abierto.ruta) if abierto is not None else None
     piezas_ids = orden.pieces(zona)

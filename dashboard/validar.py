@@ -112,14 +112,18 @@ def _km_antes_vale(antes, km) -> bool:
 
 def _llegada_vale(x, estado: str) -> bool:
     """`llegada` of a Tu viaje card (docs/PLAN_LLEGADA.md): {id, ruta, ruta_id, sentido, veces, sello, href_pasaporte, premios}; no dates, no place ids."""
-    if not isinstance(x, dict) or set(x) != {"id", "ruta", "ruta_id", "sentido", "veces", "sello", "href_pasaporte", "premios"} or estado == "invitar":
+    base = {"id", "ruta", "ruta_id", "sentido", "veces", "sello", "href_pasaporte", "premios"}
+    # an ordered trip (Baja California, B4) adds the scene of the place it reaches (`llegada-<place>`, a drawing id; never a date or a person)
+    if not isinstance(x, dict) or set(x) not in (base, {*base, "escena"}) or estado == "invitar":
+        return False
+    if "escena" in x and re.fullmatch(r"llegada-[a-z0-9_]+", str(x["escena"])) is None:
         return False
     sello = x["sello"]
     return (re.fullmatch(r"(p|g\d+)-[a-z0-9_]+-(ida|regreso)-\d+", str(x["id"])) is not None and isinstance(x["ruta"], str)
             and re.fullmatch(r"[a-z0-9_]+", str(x["ruta_id"])) is not None and x["sentido"] in ("ida", "regreso") and type(x["veces"]) is int and x["veces"] >= 1
             and isinstance(sello, dict) and sello.get("fecha") == "" and sello.get("detalle") == ""
             and re.fullmatch(r"#viaje/mio/pasaporte", str(x["href_pasaporte"])) is not None and isinstance(x["premios"], list) and len(x["premios"]) <= 6
-            and all(isinstance(q, dict) and set(q) == {"clave", "titulo", "href"} and re.fullmatch(r"(baile[123]|mascota|oro|abre_[a-z0-9_]+)", str(q["clave"])) is not None
+            and all(isinstance(q, dict) and set(q) == {"clave", "titulo", "href"} and re.fullmatch(r"(baile[123]|mascota|oro|paliacate|botas|cinturon|chaleco|sombrero|abre_[a-z0-9_]+)", str(q["clave"])) is not None
                     and isinstance(q["titulo"], str) and re.fullmatch(r"#(monito/[a-z_]{3,20}|viaje/mio|juntos/\d+/viaje)", str(q["href"])) is not None for q in x["premios"]))
 
 

@@ -165,7 +165,7 @@ return { hecha, aqui, pregunta, registro: registro.map((r) => r[1].replace(/^csr
 q(".vo-fila")[0].click(); await asentar(5);
 return { botones: q(".vo-hueco button").map((b) => b.textContent), quien: texto(".vo-quien"), version: q("#vo-version").length };
 """)
-    assert mi["errores"] == [] and mi["guion"]["botones"] == ["×"] and mi["guion"]["version"] == 0
+    assert mi["errores"] == [] and mi["guion"]["botones"] == ["▶", "×"] and mi["guion"]["version"] == 0
     assert mi["guion"]["quien"] == "Elige quien administra el grupo. Pídeselo a Ana Prueba."
 
 
