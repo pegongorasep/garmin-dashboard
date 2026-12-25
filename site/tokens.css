@@ -358,6 +358,24 @@
   --sello-cara-2: #f7c9b8;
   --sello-tinta-cara: #23262b;
   --sello-hoja-papel: #f3ecd9;
+  --mascota-correcaminos: #8b6b4a;
+  --mascota-correcaminos-osc: #4d3823;
+  --mascota-correcaminos-claro: #b58e63;
+  --mascota-correcaminos-parche: #e0503c;
+  --mascota-zorro: #9a9fa6;
+  --mascota-zorro-osc: #6c7178;
+  --mascota-zorro-claro: #e6e3dc;
+  --mascota-zorro-oreja: #c9a58a;
+  --viaje-obj-vaq-paja: #dbb074;
+  --viaje-obj-vaq-ala: #c99a5b;
+  --viaje-obj-vaq-borde: #6d4520;
+  --viaje-obj-vaq-bota: #a8622b;
+  --viaje-obj-vaq-bota-borde: #4a2c12;
+  --viaje-obj-vaq-crema: #f3e3bd;
+  --viaje-obj-vaq-oro: #f2c14e;
+  --viaje-obj-vaq-oro-borde: #7a4f14;
+  --viaje-obj-vaq-chaleco: #8a4f24;
+  --viaje-obj-vaq-rojo: #c8483a;
   --shadow-card: 0 0 0 1px rgba(180, 200, 230, 0.10);
   --shadow-flotante: 0 4px 14px rgba(0, 0, 0, 0.45);
 }

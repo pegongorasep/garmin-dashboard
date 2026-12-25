@@ -1,4 +1,4 @@
-// The pets (docs/PLAN_BAILES.md B4/B5): six companions, two per zone (flamenco, iguana | vaca, bici | perrito, burro), ported from the approved sample
+// The pets (docs/PLAN_BAILES.md B4/B5): eight companions, two per zone (flamenco, iguana | vaca, bici | perrito, burro | correcaminos, zorrito), ported from the approved sample
 // docs/muestras/bailes_y_companeros.html. Pure drawing + a small animation; no data. Colors only from tokens.css (`--mascota-*`, `--viaje-mono-halo`).
 //   MASCOTAS.dibujar(svgPadre, id, {x, y, k, lado}) -> {g, id, datos, coloca(x, y, k, lado), paso(ms, modo, u)}
 //     `x, y` = where the pet's feet stand (svg units, the same scale as `CORREDOR.monito`), `k` = scale, `lado` = 1 faces right, -1 faces left.
@@ -255,11 +255,95 @@ const MASCOTAS = (() => {
     return { g, pose };
   }
 
-  const DIBUJOS = { flamenco, iguana, vaca, bici, perrito, burro };
+  // ── Roadrunner (correcaminos): slim, brown streaks, long tail, shaggy crest; runs fast on thin legs.
+  //    Celebration = hops, crest up, tail wags ──
+  function correcaminos(padre) {
+    const g = el("g", {}, padre), body = el("g", {}, g);
+    const PARDO = "var(--mascota-correcaminos)";
+    const OSC = "var(--mascota-correcaminos-osc)";
+    const CLARO = "var(--mascota-correcaminos-claro)";
+    const legs = [[-1, 0.5 + 3.1, OSC], [1.5, 0, OSC]].map(([x, o, col]) => ({ x, o, set: pata(body, col, 1.6, HALO, 0.9) }));
+    const tail = pata(body, PARDO, 3, HALO, 0.9);
+    sh(body, "ellipse", { cx: 0, cy: -13, rx: 8.5, ry: 3.8, fill: PARDO, transform: "rotate(-8 0 -13)" });
+    el("ellipse", { cx: 2.5, cy: -11.8, rx: 5, ry: 2, fill: CLARO }, body);
+    const streaks = { stroke: OSC, "stroke-width": 0.7, "stroke-linecap": "round", fill: "none" };
+    el("path", { d: "M-5 -14L-1 -16M-2 -12L2 -14.5M1 -15.5L4 -16.5", ...streaks }, body);
+    const neck = pata(body, PARDO, 3.4, HALO, 0.9);
+    const head = el("g", {}, body);
+    const crestShape = "M-2 -2L-4.5 -6.5L-0.8 -4.8L-0.6 -8L1.4 -4.4L3 -6.4L2.6 -2Z";
+    const crest = el("path", { d: crestShape, fill: OSC, stroke: HALO, "stroke-width": 0.5 }, head);
+    sh(head, "circle", { r: 3.2, fill: CLARO });
+    sh(head, "path", { d: "M2.6 -0.8L9.5 0.4L2.8 1.8Z", fill: OSC, "stroke-width": 0.6 });
+    el("circle", { cx: 0.6, cy: -0.8, r: 0.8, fill: "var(--mascota-tinta)" }, head);
+    const patch = { stroke: "var(--mascota-correcaminos-parche)", "stroke-width": 1, fill: "none", "stroke-linecap": "round" };
+    el("path", { d: "M-0.8 1.2Q1 2.6 2.6 1.4", ...patch }, head);
+    function pose(ph, c, u) {
+      const run = 1 - c, fast = ph * 1.4;
+      legs.forEach((l) => {
+        const a = lerp(Math.sin(fast + l.o) * 1.0, 0.1, c);
+        const bend = lerp(Math.max(0, Math.cos(fast + l.o)) * 1.1 + 0.15, 0.3, c);
+        l.set(legPts([l.x, -11], a, bend, 5.4));
+      });
+      const hop = 9 * Math.abs(Math.sin(u * Math.PI * 3)) * c + Math.abs(Math.sin(fast)) * 0.9 * run;
+      body.setAttribute("transform", `translate(0 ${(-hop).toFixed(2)})`);
+      const wag = 0.15 * Math.sin(ph * 2) * run + 0.45 * Math.sin(u * 40) * c;
+      const tp = mas([-7, -14], -(1.55 + wag), 13);
+      tail([[-7, -14], [(tp[0] - 7) / 2 - 1, (tp[1] - 14) / 2 + 2], tp]);
+      const lift = 1 + 3 * c;
+      const hd = [7 + 0.6 * Math.sin(fast) * run, -21 - lift];
+      neck([[4, -14], [5.5, -17.5], hd]);
+      head.setAttribute("transform", `translate(${pt(hd)}) rotate(${(8 - 10 * c).toFixed(1)})`);
+      crest.setAttribute("transform", `scale(1 ${(1 + 0.45 * c).toFixed(2)})`);
+    }
+    return { g, pose };
+  }
+
+  // ── Gray fox (zorrito): small, grey back, pale belly, big ears, bushy tail with a dark tip; trots.
+  //    Celebration = pounce jumps, tail up ──
+  function zorrito(padre) {
+    const g = el("g", {}, padre), body = el("g", {}, g);
+    const GRIS = "var(--mascota-zorro)";
+    const OSC = "var(--mascota-zorro-osc)";
+    const CLARO = "var(--mascota-zorro-claro)";
+    const legSpec = [[-5.5, 0.5 + 3.1, OSC], [5, 0.5, OSC], [-5.5, 3.1, GRIS], [5, 0, GRIS]];
+    const legs = legSpec.map(([x, o, col]) => ({ x, o, set: pata(body, col, 2.2, HALO, 0.9) }));
+    const tail = pata(body, GRIS, 4.6, HALO, 0.9);
+    const tip = el("circle", { r: 2.3, fill: "var(--mascota-tinta)" }, body);
+    sh(body, "ellipse", { cx: 0, cy: -12, rx: 8, ry: 4.2, fill: GRIS });
+    el("ellipse", { cx: 1, cy: -9.8, rx: 6, ry: 1.9, fill: CLARO }, body);
+    const head = el("g", {}, body);
+    sh(head, "path", { d: "M-2 -2L-2.4 -7.5L1.4 -3.6Z", fill: GRIS, "stroke-width": 0.8 });
+    sh(head, "path", { d: "M1.4 -3.6L4 -7.6L4.6 -2Z", fill: OSC, "stroke-width": 0.8 });
+    el("path", { d: "M-1.6 -3.2L-1.8 -6L0.3 -3.6Z", fill: "var(--mascota-zorro-oreja)" }, head);
+    sh(head, "ellipse", { rx: 4.6, ry: 3.8, fill: GRIS });
+    sh(head, "path", { d: "M2 -0.4L8.6 1.6L2.4 3.4Z", fill: CLARO, "stroke-width": 0.7 });
+    el("circle", { cx: 8.4, cy: 1.5, r: 0.9, fill: "var(--mascota-tinta)" }, head);
+    el("circle", { cx: 2.2, cy: -0.9, r: 0.8, fill: "var(--mascota-tinta)" }, head);
+    function pose(ph, c, u) {
+      const run = 1 - c;
+      legs.forEach((l, i) => {
+        const front = i === 1 || i === 3;
+        const a = lerp(Math.sin(ph + l.o) * 0.8, front ? 0.5 : -0.3, c);
+        const bend = lerp(Math.max(0, Math.cos(ph + l.o)) * 1.0 + 0.2, 0.8, c);
+        l.set(legPts([l.x, -9.5], a, bend, 4.6));
+      });
+      const pounce = 12 * Math.abs(Math.sin(u * Math.PI * 2)) * c;
+      body.setAttribute("transform", `translate(0 ${(-pounce - Math.abs(Math.sin(ph)) * 0.9 * run).toFixed(2)})`);
+      const tp = mas([-7.5, -13], -(1.7 + 0.25 * Math.sin(ph * 2) * run - 0.5 * c + 0.3 * Math.sin(u * 30) * c), 9);
+      tail([[-7.5, -13], tp]);
+      tip.setAttribute("cx", tp[0].toFixed(2));
+      tip.setAttribute("cy", tp[1].toFixed(2));
+      head.setAttribute("transform", `translate(8 ${(-17 + Math.sin(ph * 2) * 0.5 * run).toFixed(1)}) rotate(${(-8 * c).toFixed(1)})`);
+    }
+    return { g, pose };
+  }
+
+  const DIBUJOS = { flamenco, iguana, vaca, bici, perrito, burro, correcaminos, zorrito };
   const LISTA = {
     flamenco: { zona: "yucatan", mx: 20, cx: -18 }, iguana: { zona: "yucatan", mx: 20, cx: -10 },
     vaca: { zona: "holanda", mx: 20, cx: -18 }, bici: { zona: "holanda", mx: -2, cx: 4, walk: true, vel: 0.5 },
     perrito: { zona: "camino_primitivo", mx: 20, cx: -18 }, burro: { zona: "camino_primitivo", mx: 20, cx: -18 },
+    correcaminos: { zona: "baja_california", mx: 20, cx: -16 }, zorrito: { zona: "baja_california", mx: 20, cx: -16 },
   };
   const CICLO = 4.6, CORRE = 3.5;   // seconds: trot, then celebrate for the rest
 
