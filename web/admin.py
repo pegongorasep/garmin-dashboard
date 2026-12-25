@@ -9,10 +9,10 @@ from sqlalchemy.orm import Session
 
 from plan import motor_v6
 from plan import simulador
-from . import auth, conexion, formatos, hora, permisos, sincronizar, sync_web, tubo, uso
+from . import auth, conexion, formatos, hora, permisos, sincronizar, sync_web, tubo, uso, viajes_en_orden
 from .atleta import crudo_de
 from .deps import actual, formulario, get_db, render, settings as get_settings
-from .modelos import Invitacion, Sincronizacion, Subida, Usuario, ahora
+from .modelos import Grupo, Invitacion, Sincronizacion, Subida, Usuario, ahora
 
 DIAS_ATRASADO = 2
 
@@ -37,6 +37,16 @@ def diseno_de(db: Session, settings) -> dict:
              if not es_admin(u, settings)]
     return {"con": [{"id": u.id, "correo": u.correo} for u in otros if u.ve_diseno],
             "sin": [(str(u.id), u.correo) for u in otros if not u.ve_diseno]}
+
+
+def viajes_de(db: Session, settings) -> dict:
+    """The «Viajes en orden (prueba)» card: who has the switch on, and who can be given it (people and groups)."""
+    personas = [u for u in db.scalars(select(Usuario).where(Usuario.borrado.is_(None)).order_by(Usuario.correo))]
+    grupos = list(db.scalars(select(Grupo).order_by(Grupo.nombre, Grupo.id)))
+    return {"con": [{"tipo": "persona", "id": u.id, "nombre": u.correo} for u in personas if u.viajes_en_orden]
+                   + [{"tipo": "grupo", "id": g.id, "nombre": g.nombre} for g in grupos if g.viajes_en_orden],
+            "personas": [(str(u.id), u.correo) for u in personas if not u.viajes_en_orden],
+            "grupos": [(str(g.id), g.nombre) for g in grupos if not g.viajes_en_orden]}
 
 
 def usuarios_de(db: Session, admin: Usuario) -> list[dict]:
@@ -122,7 +132,7 @@ def admin_de(usuario, settings) -> Usuario:
 
 def pagina(request, db, admin, **extra):
     return render(request, "admin.html", atleta=admin, pref="", invitaciones=invitaciones_de(db), usadas=usadas_de(db),
-                  usuarios=usuarios_de(db, admin), diseno=diseno_de(db, request.app.state.settings),
+                  usuarios=usuarios_de(db, admin), diseno=diseno_de(db, request.app.state.settings), viajes=viajes_de(db, request.app.state.settings),
                   dias=DIAS_ATRASADO, formatos=formatos.lista(db), **extra)
 
 
@@ -174,6 +184,21 @@ def permiso_diseno(request: Request, form=Depends(formulario), usuario=Depends(a
     db.commit()
     clave = "admin.diseno_dado" if persona.ve_diseno else "admin.diseno_quitado"
     return pagina(request, db, admin, diseno_mensaje=request.state.t(clave, correo=persona.correo))
+
+
+@router.post("/admin/viajes-en-orden")
+def interruptor_viajes_en_orden(request: Request, form=Depends(formulario), usuario=Depends(actual), db: Session = Depends(get_db), settings=Depends(get_settings)):
+    """Turns the «Viajes en orden (prueba)» switch on (`acceso=1`) or off (`acceso=0`) for a person or a group (`tipo`)."""
+    admin = admin_de(usuario, settings)
+    tipo, ident, acceso = str(form.get("tipo", "")), str(form.get("id", "")), str(form.get("acceso", ""))
+    if tipo not in ("persona", "grupo") or acceso not in ("0", "1") or not re.fullmatch(r"[0-9]{1,9}", ident):
+        raise HTTPException(404)
+    fila = viajes_en_orden.poner(db, tipo, int(ident), acceso == "1")
+    if fila is None:
+        raise HTTPException(404)
+    nombre = fila.correo if tipo == "persona" else fila.nombre
+    clave = "admin.viajes_dado" if acceso == "1" else "admin.viajes_quitado"
+    return pagina(request, db, admin, viajes_mensaje=request.state.t(clave, nombre=nombre))
 
 
 def _persona(db: Session, ident: int, settings) -> Usuario:

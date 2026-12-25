@@ -64,7 +64,7 @@ def test_permiso_de_ver_el_sistema_de_diseno(web_ctx):
     b, cl_b = listo(web_ctx, "b@x.com")
     assert cl_b.get("/diseno").status_code == 404
     html = cl.get("/admin").text
-    assert "Nadie más tiene permiso" in html and f'<option value="{admin_id}"' not in html
+    assert "Nadie más tiene permiso" in html and f'<option value="{admin_id}"' not in html.split("Viajes en orden (prueba)")[0]   # the next card lists the admin too
     r = cl.post("/admin/diseno", data={"csrf": csrf_de(html), "id": str(b), "acceso": "1"})
     assert r.status_code == 200 and "b@x.com ya puede ver" in r.text
     assert cl_b.get("/diseno").status_code == 200
