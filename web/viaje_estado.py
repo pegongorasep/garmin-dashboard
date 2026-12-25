@@ -12,7 +12,9 @@ from dashboard import i18n
 from dashboard import vestuario as vestuario_motor
 from dashboard import viaje as v
 
-from . import perfil, premios, tubo, vestuario, viaje_km, viaje_largo, viaje_lugares, viaje_niveles
+from viaje import orden
+
+from . import perfil, premios, tubo, vestuario, viaje_etapas, viaje_km, viaje_largo, viaje_lugares, viaje_niveles, viajes_en_orden
 from .modelos import PasoLugar, Sello, Viaje, ViajeTramo, Usuario
 
 log = logging.getLogger(__name__)
@@ -27,7 +29,10 @@ AVISO_HOY = "viaje_hoy"   # `avisos_ocultos`: dijo «Ahora no» a la invitación
 
 
 def viaje_de(db: Session, usuario: Usuario) -> Viaje | None:
-    return db.scalar(sa.select(Viaje).where(Viaje.usuario_id == usuario.id))
+    viaje = db.scalar(sa.select(Viaje).where(Viaje.usuario_id == usuario.id))
+    if viaje is not None and viaje.pais in orden.TRIPS and not viajes_en_orden.persona_lo_tiene(usuario):
+        viaje_etapas.apagar(db, usuario, viaje)   # the switch is off: the app of today must not see the ordered trip (nothing is lost)
+    return viaje
 
 
 def _ultimo(db: Session, viaje: Viaje) -> ViajeTramo | None:
@@ -361,7 +366,7 @@ def auto_iniciar(db: Session, usuario: Usuario, hoy: date, viaje: Viaje | None =
     the one just finished) with the capped leftovers of `elegir`, marked `auto_inicio`. Never for a trip that was never started or was abandoned
     on purpose. Idempotent (once the route is open nothing qualifies). True if it started one."""
     viaje = viaje or viaje_de(db, usuario)
-    if viaje is None or viaje.ruta is not None or viaje.abandonado:
+    if viaje is None or viaje.ruta is not None or viaje.abandonado or viaje_etapas.es_orden(viaje):   # an ordered trip starts the next stage at once
         return False
     ult = ult or _ultimo(db, viaje)
     if ult is None or not ult.cerrado:
@@ -395,7 +400,7 @@ def abandonar(db: Session, usuario: Usuario, ruta: str, hoy: date) -> None:
     (si ya había llegado, cuenta como llegada). Idempotente: solo actúa si `ruta` sigue siendo la ruta en curso."""
     revisar(db, usuario, hoy)
     viaje = viaje_de(db, usuario)
-    if viaje is None or viaje.ruta is None or viaje.ruta != ruta:
+    if viaje is None or viaje.ruta is None or viaje.ruta != ruta or viaje_etapas.es_orden(viaje):   # ordered trips are left by choosing another stage
         return
     abierto = tramo_abierto(db, viaje)
     if abierto is not None:
@@ -461,6 +466,8 @@ def revisar(db: Session, usuario: Usuario, hoy: date, fecha_minima: date | None 
     viaje = viaje_de(db, usuario)
     if viaje is None:
         return None
+    if viaje_etapas.es_orden(viaje):
+        return viaje_etapas.revisar(db, usuario, viaje, hoy, fecha_minima)
     tramos = _tramos(db, viaje)
     _reparar_cerrados(db, usuario.id, viaje, tramos)
     t = tramos[-1] if tramos and not tramos[-1].cerrado else None
@@ -666,6 +673,8 @@ def para_hoy(db: Session, usuario: Usuario, hoy: date, saltados: set, con_activi
         viaje = viaje_de(db, usuario)
         if viaje is None:
             return {"estado": "invitar", "ocultar": "/api/viaje/ocultar"} if con_actividad and AVISO_HOY not in saltados else None
+        if viaje_etapas.es_orden(viaje):
+            return None   # the Hoy card of an ordered trip comes with its screen (B3)
         tramos = _tramos(db, viaje)
         if not tramos:
             return None

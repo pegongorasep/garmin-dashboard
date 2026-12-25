@@ -1,7 +1,7 @@
 # Ordered trip: Baja California, Tijuana to Los Cabos (docs/PLAN_VIAJES_EN_ORDEN.md, phase B1).
 # Not a zone of `viaje.PAISES`: ordered trips have their own registry (`viaje.orden`) and nobody sees them until the screens (B2-B4) use them.
 # Same conventions as the zone yamls (`viaje/yucatan.yaml`): a place `id` is fixed forever (stored in the database), the same in every route.
-# A stage `id` is stored forever as the route id: prefix `bc_`, never ending in `__caminata`, never equal to an id of the other zones.
+# A stage `id` is stored forever as the route id: prefix `bc_`, at most 20 characters (the walking id adds `__caminata` and must fit 30), never ending in `__caminata`, never equal to an id of the other zones.
 # Each town: [id, name, longitude, latitude, km from the START OF THE STAGE, drawing, English name]; the last town of a stage is its
 # destination (km = the stage length). The start of a stage is the end of the previous one (the trip `start` for the first): derived.
 # `km` = TEAM running km. Alone and walking come from `dashboard.etapas.stage_km`; the towns are scaled in proportion. The km live only here.
@@ -93,7 +93,7 @@ stages:
       es: Loreto se fundó en 1697 y fue el primer asentamiento español en la península. Después fue capital de las Californias hasta 1777.
       en: Loreto was founded in 1697 and was the first Spanish settlement on the peninsula. Later it was the capital of the Californias until 1777.
   # Wikipedia, «Ciudad Constitución»: farming of wheat, chickpea, cotton, asparagus, citrus and vegetables.
-  - id: bc_ciudad_constitucion
+  - id: bc_cd_constitucion
     name: {es: Ciudad Constitución, en: Ciudad Constitución}
     km: 145
     goal: true

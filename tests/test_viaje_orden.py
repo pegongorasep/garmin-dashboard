@@ -93,8 +93,15 @@ def test_ids_do_not_collide_with_existing_ones(trip):
     assert not any(i.endswith(viaje.SUFIJO_CAMINATA) for i in stage_ids)
     assert not {p["id"] for p in _places(trip)} & (route_ids | place_ids)
     assert not {viaje.ruta_base(i) for i in stage_ids} & route_ids
-    for stage_id in stage_ids:
-        assert viaje.buscar_ruta(stage_id) == (None, None)
+    for stage_id in stage_ids:   # B2: a stage is found as a route of its own trip, never of a zone of `PAISES`
+        zone, route = viaje.buscar_ruta(stage_id)
+        assert zone == trip["zone"] and route["id"] == stage_id and route["paradas"][-1]["id"] == next(
+            s for s in trip["stages"] if s["id"] == stage_id)["towns"][-1]["id"]
+        assert viaje.ruta_de(trip["zone"], stage_id + viaje.SUFIJO_CAMINATA)["km"] == route["km"] / 2
+
+
+def test_stage_ids_fit_the_route_columns_with_the_walking_suffix(trip):
+    assert all(len(s["id"] + viaje.SUFIJO_CAMINATA) <= 30 for s in trip["stages"])
 
 
 def test_towns_and_the_road_are_on_land(trip):
@@ -147,14 +154,17 @@ def test_bad_data_is_refused(trip):
             orden.validate(raw, zone)
 
 
-def test_nobody_sees_ordered_trips_yet():
+def test_nobody_sees_ordered_trips_without_the_switch():
+    """B2: the registry is read only by the files of the person's ordered trip; none of the lists of zones (`PAISES`, cities, screens) has it."""
     assert not set(orden.TRIPS) & set(viaje.PAISES)
     for city in viaje.ciudades():
         assert "tijuana" not in str(city).lower()
+    reading = {ROOT / "web" / name for name in ("viaje_estado.py", "viaje_etapas.py", "viaje_largo.py", "viaje.py", "viaje_llegada.py",
+                                                 "mientras.py", "calculo.py", "viaje_grupo.py", "viaje_grupo_etapas.py")} | {ROOT / "viaje" / "__init__.py"}
     inside = {ROOT / "viaje" / "orden", ROOT / "tests"}
     for folder in ("web", "dashboard", "site", "plan", "scripts", "viaje"):
         for path in (ROOT / folder).rglob("*"):
-            if path.suffix not in (".py", ".js", ".html", ".yaml") or any(parent in inside for parent in path.parents):
+            if path.suffix not in (".py", ".js", ".html", ".yaml") or any(parent in inside for parent in path.parents) or path in reading:
                 continue
             text = path.read_text(encoding="utf-8", errors="ignore")
             assert "viaje.orden" not in text and "from viaje import orden" not in text, path

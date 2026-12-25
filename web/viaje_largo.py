@@ -5,11 +5,17 @@ members for a group trip. A tramo without it (null) started before the levels an
 Every place that needs «the route as this trip measures it» asks here, so the catalog can change without moving trips that are on their way."""
 import viaje as datos_viaje
 from dashboard import viaje as v
+from viaje import orden
 
 
 def ruta_en(pais: str, ruta_id: str | None, km_ruta: float | None, grupo: bool, idioma: str = "es") -> dict | None:
     """The route as a trip with this stored length measures it (`km_ruta` None = started before the levels). A group trip takes the group route
     of that id and, if the zone has none, the personal one (never scaled: its stored length is its own)."""
+    zona = orden.zone_of(ruta_id)
+    if zona is not None:   # a stage of an ordered trip, whichever trip the person is on now: it measures what its tramo stored
+        return datos_viaje.ruta_de(zona, ruta_id, idioma=idioma, km=km_ruta)
+    if pais in orden.TRIPS and ruta_id:   # a route of another trip, seen while the person is on an ordered one
+        pais = (datos_viaje.buscar_ruta(ruta_id)[0] or pais)
     if not ruta_id or pais not in datos_viaje.PAISES:
         return None
     viejo = km_ruta is None

@@ -10,8 +10,10 @@ from sqlalchemy.orm import Session
 import viaje as datos_viaje
 from dashboard import i18n
 
-from . import premios, viaje_niveles
-from .modelos import Premio, Sello
+from viaje import orden
+
+from . import premios, viaje_niveles, viajes_en_orden
+from .modelos import Premio, Sello, Usuario
 
 DIAS_NUEVA = 1   # an arrival is celebrated by itself only on the day it happens or the next (local dates); older ones stay in the passport
 HREF_PASAPORTE = "#viaje/mio/pasaporte"   # the group stamps live in the same passport
@@ -57,8 +59,11 @@ def de(db: Session, usuario_id: int, clave: str, hoy: date, idioma: str = "es") 
     href_pasaporte, premios: [{clave, titulo, href}]} or None when the latest real arrival is older than `DIAS_NUEVA` days (or there is none)."""
     from . import viaje as web_viaje   # lazy: web.viaje imports the estado modules that import this one
     dia = sa.func.coalesce(Sello.ultima, Sello.fecha)
-    fila = db.scalar(sa.select(Sello).where(Sello.usuario_id == usuario_id, Sello.clave == clave, Sello.de_paso.is_not(True),
-                                            dia >= hoy - timedelta(days=DIAS_NUEVA)).order_by(dia.desc(), Sello.id.desc()))
+    donde = [Sello.usuario_id == usuario_id, Sello.clave == clave, Sello.de_paso.is_not(True), dia >= hoy - timedelta(days=DIAS_NUEVA)]
+    fila = db.scalar(sa.select(Sello).where(*donde).order_by(dia.desc(), Sello.id.desc()))
+    if fila is not None and fila.pais in orden.TRIPS and not viajes_en_orden.persona_lo_tiene(db.get(Usuario, usuario_id)):
+        # ordered trips are invisible without the switch: the latest arrival of the trips of today
+        fila = db.scalar(sa.select(Sello).where(*donde, Sello.pais.notin_(orden.TRIPS)).order_by(dia.desc(), Sello.id.desc()))
     if fila is None:
         return None
     grupo = clave != "p"

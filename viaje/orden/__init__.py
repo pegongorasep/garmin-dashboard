@@ -15,7 +15,7 @@ from viaje import ID_LUGAR, SUFIJO_CAMINATA
 FOLDER = Path(__file__).parent
 TRIPS = ("baja_california",)   # the registry of ordered trips (not `viaje.PAISES`)
 LANGUAGES = ("es", "en")
-STAGE_ID = re.compile(r"[a-z][a-z0-9_]{0,29}")
+STAGE_ID = re.compile(r"[a-z][a-z0-9_]{0,19}")   # at most 20: `<id>__caminata` must fit the 30 characters of a route column
 
 
 class OrderedTripError(ValueError):
@@ -131,3 +131,59 @@ def scaled_towns(stage: dict, alone: bool = False, walking: bool = False) -> lis
     """The towns of the stage for that length: same places, km in proportion (the last one at the stage length)."""
     total = stage_km(stage["km"], alone, walking)
     return [{**t, "km": t["km"] / stage["km"] * total} for t in stage["towns"]]
+
+
+# ---- Stages seen as routes: the rest of the app (tramos, sellos, places) only knows routes (docs/PLAN_VIAJES_EN_ORDEN.md, B2) ----
+def zone_of(route_id: str | None) -> str | None:
+    """The ordered trip a route id (either version) belongs to, or None (a route of a zone of `viaje.PAISES`, or nothing)."""
+    base = route_id[:-len(SUFIJO_CAMINATA)] if route_id and route_id.endswith(SUFIJO_CAMINATA) else route_id
+    return next((zone for zone in TRIPS if base in stage_ids(zone)), None)
+
+
+def _name(text: dict, idioma: str) -> str:
+    return text["en"] if idioma == "en" else text["es"]
+
+
+def route(zone: str, route_id: str, km: float | None = None, idioma: str = "es") -> dict | None:
+    """A stage as a route of the zone dicts (`viaje.ruta_de`): id, nombre, km, paradas and the keys the route code reads. `route_id` may carry the
+    walking suffix. `km` = the length this trip measures (null: the team length, half of it walking); the towns are scaled in proportion, exact floats.
+    Extras for the screens: `salida` (where the stage starts), `meta` (it is a goal) and `orden` (the trip)."""
+    if zone not in TRIPS:
+        return None
+    walking = route_id.endswith(SUFIJO_CAMINATA)
+    base = route_id[:-len(SUFIJO_CAMINATA)] if walking else route_id
+    stage = next((s for s in load(zone)["stages"] if s["id"] == base), None)
+    if stage is None:
+        return None
+    default = stage_km(stage["km"], walking=walking)
+    total = default if km is None else float(km)
+    towns = [{**t, "km": t["km"] / stage["km"] * total} for t in stage["towns"]]
+    towns[-1]["km"] = total
+    place = lambda t: {"id": t["id"], "nombre": t["name_en"] if idioma == "en" and t.get("name_en") else t["name"],   # noqa: E731
+                       "nombre_en": t["name_en"], "lon": t["lon"], "lat": t["lat"], "km": t["km"], "dibujo": t["drawing"]}
+    out = {"id": route_id, "nombre": _name(stage["name"], idioma), "nombre_en": stage["name"]["en"], "km": total,
+           "paradas": [{**place(t), "km_base": o["km"]} if walking else place(t) for t, o in zip(towns, stage["towns"])],
+           "dato": _name(stage["fact"], idioma), "dato_en": stage["fact"]["en"], "nivel": None, "km_tabla": None,
+           "salida": place({**stage["start"], "km": 0.0}), "meta": stage["goal"], "orden": zone}
+    if walking:
+        out.update({"caminata": True, "km_base": stage["km"]})
+    return out
+
+
+def routes(zone: str, walking: bool = False, idioma: str = "es") -> list:
+    return [route(zone, s["id"] + (SUFIJO_CAMINATA if walking else ""), None, idioma) for s in load(zone)["stages"]]
+
+
+def zone_data(zone: str, idioma: str = "es") -> dict:
+    """The trip shaped like a zone of `viaje.cargar` (name, start, coast, `rutas`, `rutas_caminata`...), so the code that paints or measures a zone
+    works on it. `grupo` lists are the same stages: an ordered trip has one team length per stage."""
+    trip = load(zone)
+    start = trip["start"]
+    out = {"pais": zone, "nombre": _name(trip["name"], idioma), "corto": _name(trip["name"], idioma), "nombre_en": trip["name"]["en"],
+           "corto_en": trip["name"]["en"], "variante": "", "variante_en": "", "emblema": "", "tipo": "region", "orden": True,
+           "inicio": {"id": start["id"], "nombre": start["name_en"] if idioma == "en" else start["name"], "nombre_en": start["name_en"],
+                      "lon": start["lon"], "lat": start["lat"], "dibujo": start["drawing"]},
+           "costa": trip["coast"], "agua": None, "isla": None, "deco": [], "mar": [], "puntos": [], "legado": {}}
+    out["rutas"] = out["grupo"] = routes(zone, False, idioma)
+    out["rutas_caminata"] = out["grupo_caminata"] = routes(zone, True, idioma)
+    return out

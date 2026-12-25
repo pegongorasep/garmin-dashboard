@@ -18,7 +18,8 @@ from dashboard import viaje as v
 from .atleta import crudo_de
 from . import hora
 from dashboard import premios as motor_premios
-from . import perfil, premios, tubo, vestuario, viaje_estado, viaje_km, sello_marca, viaje_largo, viaje_llegada, viaje_niveles
+from viaje import orden
+from . import perfil, premios, tubo, vestuario, viaje_estado, viaje_etapas, viaje_km, sello_marca, viaje_largo, viaje_llegada, viaje_niveles
 from .deps import actual, formulario, get_db
 from .moderation.hidden import hidden_for
 from .modelos import AvisoOculto, Grupo, MiembroGrupo, PasoLugar, Premio, Sello, Usuario, Viaje, ViajeTramo
@@ -587,6 +588,9 @@ def armar(db: Session, request: Request, usuario: Usuario, pais_id: str | None =
     viaje_estado.revisar(db, usuario, hoy)
     viaje_estado.auto_iniciar(db, usuario, hoy)
     viaje_real = viaje_estado.viaje_de(db, usuario)
+    viaje_completo = viaje_real   # an ordered trip (switch on) is told apart in `orden`; the rest of the answer is the one of a person with no trip
+    if viaje_etapas.es_orden(viaje_real):
+        viaje_real = None
     pedido = pais_id if pais_id in datos_viaje.PAISES else None
     suelto = viaje_real is not None and viaje_real.ruta is None and bool(viaje_real.abandonado)   # abandonó: se mira como sin ruta
     mirando = viaje_real is not None and viaje_real.ruta is not None and pedido is not None   # en camino: solo mirar (cualquier país, también el propio)
@@ -664,13 +668,14 @@ def armar(db: Session, request: Request, usuario: Usuario, pais_id: str | None =
     viste, completas = vestuario.de_zonas_completo(db, usuario.id, datos_viaje.PAISES)   # lo que lleva en cada zona: una sola consulta, también para el pasaporte
     respuesta = {**respuesta_viaje(pais_id=pais_id, pais=pais, idioma=idioma, estado=estado, previa=previa, ruta=ruta, rv=rv, av=av, sentido=sentido,
                                    textos=textos, filas=filas, hoy=hoy, version=version,
-                                   ya_llego=db.scalar(select(Sello.id).where(Sello.usuario_id == usuario.id).limit(1)) is not None),
+                                   ya_llego=db.scalar(select(Sello.id).where(Sello.usuario_id == usuario.id, Sello.pais.in_(datos_viaje.PAISES)).limit(1)) is not None),
                  "sobrante": sobrante, "parada": parada, "siguiente": siguiente, "recomendada": recomendada,
                  "pasaporte": pasaporte(db, request, usuario, hoy=hoy, inscritas=inscritas, de_regreso=de_regreso, viste=viste, completas=completas), "foto": perfil.urls_foto(db, [usuario.id]).get(usuario.id),
                  "reloj": usuario.id in tubo.con_reloj(db, [usuario.id])}
     puesto = viste.get(pais_id, []) if estado in ("en_camino", "llego") else []   # la zona del viaje (sin viaje, sin nada)
     pet = premios.mascotas_de(db, [usuario.id], pais_id).get(usuario.id) if estado in ("en_camino", "llego") else None
-    return {**respuesta, **({"cambio": True} if cambio else {}), **({"viste": puesto} if puesto else {}), **({"mascota": pet} if pet else {})}   # sin nada, las claves no salen
+    en_orden = {"orden": viaje_etapas.estado(db, usuario, viaje_completo, hoy, idioma)} if viaje_etapas.tiene(usuario) else {}   # only with the switch on
+    return {**respuesta, **({"cambio": True} if cambio else {}), **({"viste": puesto} if puesto else {}), **({"mascota": pet} if pet else {}), **en_orden}   # sin nada, las claves no salen
 
 
 @router.get("/api/viaje")
@@ -691,11 +696,13 @@ def elegir(request: Request, form=Depends(formulario), usuario=Depends(actual), 
     version = version_pedida(form, ruta)
     if version is None:
         return JSONResponse({"error": "version"}, status_code=400, headers=_SIN_CACHE)
+    if pais in orden.TRIPS:   # an ordered trip: only for who has the switch on; for anybody else it does not exist
+        return _elegir_orden(request, db, usuario, pais, ruta, version)
     ruta = id_de_version(ruta, version)
     viaje = viaje_estado.viaje_de(db, usuario)
     if pais not in datos_viaje.PAISES or datos_viaje.ruta_de(pais, ruta) is None:
         return JSONResponse({"error": "ruta"}, status_code=400, headers=_SIN_CACHE)
-    if viaje is not None and viaje.ruta is not None and version_de(viaje.ruta) != version:   # the version is chosen at the start
+    if viaje is not None and viaje.ruta is not None and version_de(viaje.ruta) != version and not viaje_etapas.es_orden(viaje):   # the version is chosen at the start
         return JSONResponse({"error": "version"}, status_code=400, headers=_SIN_CACHE)
     sentido = str(form.get("sentido") or "ida")
     tramos = viaje_estado._tramos(db, viaje) if viaje is not None else []
@@ -708,6 +715,9 @@ def elegir(request: Request, form=Depends(formulario), usuario=Depends(actual), 
     hoy: date = hora.hoy_de(request.app.state.reloj, crudo_de(db, usuario))
     llegada = None
     try:
+        if viaje_etapas.es_orden(viaje) and viaje.pais != pais:
+            viaje_etapas.dejar(db, usuario, pais, hoy)   # leaving an ordered trip: its stage under way stays saved
+            viaje = viaje_estado.viaje_de(db, usuario)
         if viaje is not None and viaje.pais != pais:
             viaje_estado.cambiar_pais(db, usuario, pais, hoy)   # solo si ya llegó (sin ruta en curso); si no, ValueError -> 400
             viaje = viaje_estado.viaje_de(db, usuario)
@@ -722,6 +732,33 @@ def elegir(request: Request, form=Depends(formulario), usuario=Depends(actual), 
     except ValueError:
         return JSONResponse({"error": "ruta"}, status_code=400, headers=_SIN_CACHE)
     # `llegada_ahora`: the route was completed by the km that were left over, at the moment of choosing it (so the screen can celebrate it)
+    return JSONResponse({**armar(db, request, usuario), **({"llegada_ahora": True} if llegada else {})}, headers=_SIN_CACHE)
+
+
+def _elegir_orden(request: Request, db: Session, usuario, pais: str, ruta: str, version: str) -> JSONResponse:
+    """`/api/viaje/elegir` on an ordered trip: starts it (no `ruta`: the stage the order rule gives) or changes stage by hand. 400 `ruta` when the
+    person has not the switch or the stage does not exist; 400 `etapa_cerrada` (with `terminar` and a `mensaje` naming the stage to finish first)
+    when the stage is closed."""
+    if not viaje_etapas.tiene(usuario):
+        return JSONResponse({"error": "ruta"}, status_code=400, headers=_SIN_CACHE)
+    hoy: date = hora.hoy_de(request.app.state.reloj, crudo_de(db, usuario))
+    idioma = request.state.idioma
+    llegada = None
+    try:
+        for intento in range(2):
+            try:
+                llegada = viaje_etapas.elegir(db, usuario, pais, ruta or None, hoy, version)
+                break
+            except IntegrityError:   # another tab started the trip at the same time: the second try is a change of stage
+                db.rollback()
+                if intento:
+                    raise
+    except viaje_etapas.EtapaCerrada as cerrada:
+        nombre = orden.route(pais, cerrada.terminar, None, idioma)["nombre"]
+        return JSONResponse({"error": "etapa_cerrada", "terminar": {"id": cerrada.terminar, "nombre": nombre},
+                             "mensaje": _t(request, "viaje.etapa_cerrada", etapa=nombre)}, status_code=400, headers=_SIN_CACHE)
+    except ValueError:
+        return JSONResponse({"error": "ruta"}, status_code=400, headers=_SIN_CACHE)
     return JSONResponse({**armar(db, request, usuario), **({"llegada_ahora": True} if llegada else {})}, headers=_SIN_CACHE)
 
 

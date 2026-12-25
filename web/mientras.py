@@ -11,6 +11,7 @@ import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
 import viaje as datos_viaje
+from viaje import orden
 from dashboard import i18n
 from dashboard import viaje as v
 
@@ -46,7 +47,7 @@ def _filas(db: Session, uid: int, desde: date, hasta: date, idioma: str) -> list
     """[(day, order, text)] of everything earned with `desde` <= day <= `hasta`: arrivals, stamps won in passing, prizes."""
     out: list[tuple[date, int, str]] = []
     dia = sa.func.coalesce(Sello.ultima, Sello.fecha)
-    sellos = db.scalars(sa.select(Sello).where(Sello.usuario_id == uid, dia >= desde, dia <= hasta)).all()
+    sellos = db.scalars(sa.select(Sello).where(Sello.usuario_id == uid, dia >= desde, dia <= hasta, Sello.pais.notin_(orden.TRIPS))).all()   # ordered trips: their own screen
     mudos = premios.viajes_sin_km(db, uid) if any(s.clave != "p" for s in sellos) else set()
     for s in sellos:
         grupo = s.clave != "p"

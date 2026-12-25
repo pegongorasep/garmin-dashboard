@@ -1054,7 +1054,7 @@ def armar(db: Session, request: Request, usuario, grupo: Grupo, admin: bool, pai
                         extra=personas_de, otras={r["id"]: r for r in gemelas_}, cerradas=cerradas, cerradas_cortas=cortas)
     return {**respuesta_viaje(pais_id=pais_id, pais=pais, idioma=idioma, estado=estado, previa=previa, ruta=ruta, rv=rv, av=av, sentido=sentido,
                               textos=textos, filas=filas, hoy=hoy, version=version,
-                              ya_llego=db.scalar(select(Sello.id).where(Sello.usuario_id == usuario.id).limit(1)) is not None
+                              ya_llego=db.scalar(select(Sello.id).where(Sello.usuario_id == usuario.id, Sello.pais.in_(datos_viaje.PAISES)).limit(1)) is not None
                               or bool(_idas_selladas(db, grupo.id))),
             **({"cambio": True} if cambio and (viaje_real is None or pais_id == viaje_real.pais) else {}),   # another country: no change button (only on arrival)
             "es_admin": es_admin, "puede_elegir": admin, "n_personas": sum(1 for m, _ in d.miembros if not m.pausado),

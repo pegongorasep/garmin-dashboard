@@ -350,9 +350,14 @@ _CACHE: dict = {}
 
 def cargar(pais: str, idioma: str = IDIOMA_BASE) -> dict:
     """Lee y valida `viaje/<pais>.yaml` (una vez por proceso), con los textos en `idioma` (es por defecto; `en` si hay traducción)."""
+    idioma = idioma if idioma == "en" else IDIOMA_BASE
+    from viaje import orden   # lazy: `orden` imports this module
+    if pais in orden.TRIPS:   # an ordered trip (docs/PLAN_VIAJES_EN_ORDEN.md): not in `PAISES`, but its stages are routes
+        if (pais, idioma) not in _CACHE:
+            _CACHE[(pais, idioma)] = orden.zone_data(pais, idioma)
+        return _CACHE[(pais, idioma)]
     if pais not in PAISES:
         raise ViajeError(f"país desconocido: {pais}")
-    idioma = idioma if idioma == "en" else IDIOMA_BASE
     if (pais, idioma) not in _CACHE:
         base = _CACHE.get((pais, "crudo"))   # the Spanish data as validated, before the labels of the return stop
         if base is None:
@@ -386,6 +391,9 @@ def ruta_de(pais: str, ruta_id: str, grupo: bool = False, idioma: str = IDIOMA_B
     """La ruta con ese id (personal, o de grupo si `grupo`); None si no existe. `km`: el largo de un viaje ya empezado (la ruta de grupo se
     mide por las personas del grupo): las mismas paradas, en proporción. `legado`: la ruta como era antes de los niveles, para los viajes que
     ya iban en camino (sin versión vieja, la actual: no cambió)."""
+    from viaje import orden
+    if pais in orden.TRIPS:   # a stage: `km` is the length its trip measures (alone, walking...), not a proportion of a catalog one
+        return orden.route(pais, ruta_id, km, idioma)
     sufijo = "_caminata" if es_caminata(ruta_id) else ""
     datos = cargar(pais, idioma)
     ruta = None
@@ -412,6 +420,10 @@ def buscar_ruta(ruta_id: str, grupo: bool = False) -> tuple[str, dict] | tuple[N
         r = (ruta_de(pais, ruta_id, grupo=True) if grupo else None) or ruta_de(pais, ruta_id)
         if r is not None:
             return pais, r
+    from viaje import orden
+    zona = orden.zone_of(ruta_id)   # a stage of an ordered trip (the ids never repeat the ones above)
+    if zona is not None:
+        return zona, orden.route(zona, ruta_id)
     return None, None
 
 
