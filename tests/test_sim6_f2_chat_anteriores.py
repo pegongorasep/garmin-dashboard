@@ -62,3 +62,11 @@ def test_the_endpoint_pages_by_id_for_members_only(web_ctx):
     assert [m["texto"] for m in previas["mensajes"]] == [f"m{n}" for n in range(10)] and previas["anteriores"] is False
     otra, otro = listo(web_ctx, "b@x.com")
     assert otro.get(f"/api/grupos/{gid}/chat?antes=999&previa=1").status_code == 404
+
+
+def test_group_trip_card_says_the_share_is_of_this_route():
+    """Sim6 F2 4c: «Tu parte» restarts with each route; the label says so (both languages, both keys)."""
+    from dashboard import i18n
+    es, en = i18n.cargar("es"), i18n.cargar("en")
+    for clave in ("sitio.viaje.hoy_tu_parte", "sitio.viaje.hoy_tu_parte_tope"):
+        assert es[clave].startswith("Tu parte en esta ruta: {km} {u}") and en[clave].startswith("Your share of this route: {km} {u}")
