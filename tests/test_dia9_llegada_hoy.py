@@ -102,3 +102,38 @@ def test_la_pagina_del_grupo_dice_a_donde_van_y_enlaza_al_viaje(m):  # noqa: F81
     html = m.cl["Ana"].get(f"/grupos/{m.gid}").text
     assert "Van rumbo a Progreso: faltan 15" in html and "para Progreso" in html
     assert f'href="/#viaje/g/{m.gid}"' in html
+
+
+def _writes_during(db, action):
+    """The INSERT/UPDATE/DELETE statements `action` sends to the database (before any commit)."""
+    from sqlalchemy import event
+    seen = []
+
+    def spy(conn, cursor, statement, params, context, many):
+        if statement.lstrip().split(" ", 1)[0].upper() in ("INSERT", "UPDATE", "DELETE"):
+            seen.append(statement[:60])
+    event.listen(db.get_bind(), "before_cursor_execute", spy)
+    try:
+        result = action()
+    finally:
+        event.remove(db.get_bind(), "before_cursor_execute", spy)
+    return result, seen
+
+
+def test_group_change_preview_writes_nothing(m):  # noqa: F811
+    from datetime import date
+    from web import viaje_grupo as vg
+    assert m.elegir("progreso").status_code in (200, 303)
+    camina(m, "Ana", 10)
+    hoy = date.fromisoformat(m.cl["Ana"].get("/data.json").json()["generado"][:10])
+    with m.ctx.sesiones() as db:
+        promesa, escrituras = _writes_during(db, lambda: vg.previa_cambio(db, m.gid, "yucatan", "izamal", hoy))
+        assert escrituras == []
+        assert vg.viaje_de(db, m.gid).ruta == "progreso"   # nothing of the simulated change stays in the session
+        antes = vg.previa_cambio(db, m.gid, "yucatan", "izamal", hoy)
+        assert antes == promesa
+    camina(m, "Beto", 40)   # arrives
+    hoy = date.fromisoformat(m.cl["Ana"].get("/data.json").json()["generado"][:10])
+    with m.ctx.sesiones() as db:
+        promesa, escrituras = _writes_during(db, lambda: vg.previa_cambio(db, m.gid, "yucatan", "izamal", hoy))
+        assert escrituras == [] and promesa is not None

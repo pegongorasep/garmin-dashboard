@@ -369,39 +369,49 @@ def _marca(viaje: Viaje, ruta_id: str, hoy: date, sentido: str, km_ruta: float |
                       lugares_km=viaje_lugares.CERRADO, sentido=sentido, km_ruta=km_ruta)
 
 
-def elegir(db: Session, grupo_id: int, pais: str, ruta_id: str, hoy: date, sentido: str = "ida", ahora: datetime | Callable | None = None) -> None:
+def elegir(db: Session, grupo_id: int, pais: str, ruta_id: str, hoy: date, sentido: str = "ida", ahora: datetime | Callable | None = None,
+           previa: list | None = None) -> None:
     """Inicia el viaje, cambia de ruta o de sentido, o empieza la siguiente tras llegar o abandonar (nunca empieza sola). ValueError si el país,
     la ruta o el sentido no existen, o si se pide un regreso que aún no está abierto. Al cambiar se fijan los km de cada tramo y se abre otro con el mismo `desde` y descuento = lo ya gastado; así, al volver a una
     ruta se sigue donde se iba. Sin tramos abiertos (inicio, tras llegar o tras abandonar): `desde` = hoy y, si el viaje ya existía, sin lo ya
     hecho hoy (`previo_km`). `hoy` es el de quien actúa (el viaje y la revisión); con `ahora` (el reloj de la app) cada tramo nuevo usa el hoy de
-    SU persona (su zona); sin él, todos el `hoy` dado."""
+    SU persona (su zona); sin él, todos el `hoy` dado. Con `previa` (una lista) NO escribe nada: no bloquea, no hace flush ni revisa, y deja en la lista
+    los tramos nuevos y las actividades con que se contaron (`previa_cambio` los lee y luego suelta lo cambiado en memoria)."""
+    solo_leer = previa is not None
     ruta = ruta_de(pais, ruta_id)
     if ruta is None or sentido not in v.SENTIDOS:
         raise ValueError("ruta desconocida")
-    viaje = viaje_de(db, grupo_id, bloquear=True)
+    viaje = viaje_de(db, grupo_id, bloquear=not solo_leer)
     if viaje is None and sentido == "regreso":
         raise ValueError("sin regreso")
     miembros = grupos.miembros_de(db, grupo_id)
     activos = [u.id for m, u in miembros if not m.pausado]
     if viaje is None:
         viaje = Viaje(grupo_id=grupo_id, pais=pais, ruta=ruta_id, desde=hoy, sentido=sentido)
-        db.add(viaje)
-        db.flush()
+        if not solo_leer:
+            db.add(viaje)
+            db.flush()
         suyos = _hoys(db, activos, hoy, ahora)
         km_ruta = km_del_viaje(pais, ruta_id, len(miembros))   # fixed now: nobody joining or leaving moves it
         inicios = _inicio_semana(db, miembros, activos, suyos)   # the first trip starts with what each one has done this week
         nuevos = [ViajeTramo(viaje_id=viaje.id, ruta=ruta_id, usuario_id=u, desde=inicios[u], descuento_km=0.0, sentido=sentido, abierto=suyos[u],
                              km_ruta=km_ruta) for u in activos]
-        db.add_all(nuevos)
+        if not solo_leer:
+            db.add_all(nuevos)
         if not activos:
-            db.add(_marca(viaje, ruta_id, hoy, sentido, km_ruta))
+            if not solo_leer:
+                db.add(_marca(viaje, ruta_id, hoy, sentido, km_ruta))
         else:
             acts = viaje_km.de_personas(db, activos, min(inicios.values()))
             _topar_sobrantes(acts, [], nuevos, viaje_largo.ruta_en(pais, ruta_id, km_ruta, True) or ruta)
-        db.flush()
+            if solo_leer:
+                previa.extend([nuevos, acts])
+        if not solo_leer:
+            db.flush()
         return
     d = _Datos(db, viaje, grupo_id)
-    _revisar(db, viaje, d, hoy)   # primero: la ida que se acaba de terminar ya abre su regreso
+    if not solo_leer:
+        _revisar(db, viaje, d, hoy)   # primero: la ida que se acaba de terminar ya abre su regreso
     if viaje.pais != pais:   # otro país solo al llegar (sin ruta en curso): lo hecho y los sellos de antes se quedan donde estaban
         if viaje.ruta is not None:
             raise ValueError("otro país")
@@ -409,6 +419,8 @@ def elegir(db: Session, grupo_id: int, pais: str, ruta_id: str, hoy: date, senti
     if sentido == "regreso" and not puede_regreso(pais, ruta, _terminadas(d.tramos, "ida") | _idas_selladas(db, grupo_id)):
         raise ValueError("sin regreso")
     if viaje.ruta == ruta_id and sentido_de(viaje) == sentido:
+        if solo_leer:
+            return
         for t in d.tramos:   # choosing the route already open CONFIRMS it: nobody is left to change it (the km stay as they are)
             if not t.cerrado:
                 t.auto_inicio = False
@@ -450,6 +462,9 @@ def elegir(db: Session, grupo_id: int, pais: str, ruta_id: str, hoy: date, senti
     if faltan:
         d.acts.update(viaje_km.de_personas(db, faltan, min(t.desde for t in nuevos)))
     _topar_sobrantes(d.acts, [t for t in _de_la_ruta(d.tramos, ruta_id, sentido) if t.cerrado], nuevos, ruta_nueva)
+    if solo_leer:
+        previa.extend([nuevos, d.acts])
+        return
     db.add_all(nuevos)
     if not activos:
         db.add(_marca(viaje, ruta_id, hoy, sentido, km_ruta))
@@ -495,19 +510,25 @@ def _topar_sobrantes(acts: dict, cerrados: list[ViajeTramo], nuevos: list[ViajeT
 
 def previa_cambio(db: Session, grupo_id: int, pais: str, ruta_id: str, hoy: date) -> dict | None:
     """What the group would have if it changed to `ruta_id` today: {km: what it starts with on that route, guardados: the part kept saved
-    for the next one}. It runs the real `elegir` inside a SAVEPOINT and rolls it back, so the preview and the choice can never disagree.
-    None if the route cannot be chosen."""
-    savepoint = db.begin_nested()
+    for the next one}. READ-ONLY (it is called from a GET): it runs the same `elegir` arithmetic with `previa`, which never writes, and drops
+    the in-memory changes afterwards. None if the route cannot be chosen."""
+    resultado: list = []
     try:
-        elegir(db, grupo_id, pais, ruta_id, hoy)
-        viaje = viaje_de(db, grupo_id)
-        d = _Datos(db, viaje, grupo_id, hoy)
-        nuevos = [t for t in _de_la_ruta(d.tramos, ruta_id, sentido_de(viaje)) if not t.cerrado]
-        return {"km": round(sum(d.km_vivo(t) for t in nuevos), 1), "guardados": round(sum(t.retenido_km or 0.0 for t in nuevos), 1)}
+        with db.no_autoflush:
+            elegir(db, grupo_id, pais, ruta_id, hoy, "ida", previa=resultado)
+            if not resultado:
+                return None
+            nuevos, acts = resultado
+            km = 0.0
+            for t in nuevos:
+                suyas = v.sin_previo(acts.get(t.usuario_id, []), t.desde, t.previo_km)
+                km += v.km_tramo(suyas, t.desde, viaje_km.descuento_de(t, suyas), t.km_fijo)
+            return {"km": round(km, 1), "guardados": round(sum(t.retenido_km or 0.0 for t in nuevos), 1)}
     except ValueError:
         return None
     finally:
-        savepoint.rollback()
+        for obj in list(db.dirty):   # what the simulation changed in memory (closed tramos, the route) is never written
+            db.expire(obj)
 
 
 def auto_iniciar(db: Session, grupo_id: int, hoy: date) -> bool:
