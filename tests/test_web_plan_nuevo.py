@@ -447,10 +447,10 @@ def test_mas_salta_hasta_un_valor_que_cambia_la_semana_1_empezando_45(web_ctx):
     d = incrusto(r)
     mas = d["volumen"]["mas"]
     assert mas and mas["valor"] > 5                                    # +5 % seguiría en 45: salta más lejos
-    assert mas["etiqueta"] == f"+ {mas['valor']} %"                   # la etiqueta muestra el salto real
     p = paquete(datos_json(cl, "empezando", ajuste_pct=str(mas["valor"])))
+    assert mas["etiqueta"] == f"+ {mas['valor']} % · {p['semanas'][0]['min']} min"   # the label shows the real jump and where it lands
     assert p["ajuste_pct"] == mas["valor"] and int(re.search(r"(\d+) min/semana", p["volumen"]["texto"]).group(1)) > 45
-    assert p["semanas"][0]["min"] > 45 and p["volumen"]["menos"]["valor"] < mas["valor"] and p["volumen"]["menos"]["etiqueta"] == f"− {mas['valor'] - p['volumen']['menos']['valor']} %"
+    assert p["semanas"][0]["min"] > 45 and p["volumen"]["menos"]["valor"] < mas["valor"] and p["volumen"]["menos"]["etiqueta"].startswith(f"− {mas['valor'] - p['volumen']['menos']['valor']} %")
 
 
 def subir_hasta_el_tope(cl, nivel, **kw):
@@ -574,3 +574,45 @@ def test_la_pagina_del_sitio_sigue_arrancando_sin_la_vista_previa():
     v = (sitio / "vistas.js").read_text(encoding="utf-8")
     assert 'const ES_SITIO = !!$("app");' in v and "if (ES_SITIO) iniciar();" in v and "if (ES_SITIO) {" in v
     assert '<script src="vistas.js"></script>' in (sitio / "index.html").read_text(encoding="utf-8") and 'id="app"' in (sitio / "index.html").read_text(encoding="utf-8")
+
+
+def sembrar_a_mano(ctx, uid, dias_atras_y_minutos):
+    from web.modelos import ActividadManual
+    hoy = datetime.now().date()
+    with ctx.sesiones() as db:
+        for atras, minutos in dias_atras_y_minutos:
+            db.add(ActividadManual(usuario_id=uid, fecha=hoy - timedelta(days=atras), tipo="correr", distancia_m=minutos * 150, duracion_s=minutos * 60))
+        db.commit()
+
+
+def test_sim6_b2_without_a_garmin_the_questions_come_prefilled_from_the_last_four_weeks(web_ctx):
+    """Sim6 B2 #7a: six runs a week (one of 120 min) on the app: «días que corres» and «minutos de la más larga» are not empty and Base+ is suggested."""
+    uid, cl = nueva(web_ctx)
+    sembrar_a_mano(web_ctx, uid, [(1 + s * 7 + j, 120 if (s, j) == (0, 3) else 50) for s in range(4) for j in range(6)])
+    r = cl.get("/plan/nuevo")
+    tag = lambda n: re.search(r'<input[^>]*value="%s"[^>]*>' % n, r.text).group(0)
+    assert "checked" not in tag("empezando") and "checked" in tag("base") + tag("corredor")
+    r = cl.post("/plan/nuevo/preguntas", data={"csrf": csrf_de(r.text), "nivel": "corredor"})
+    assert re.search(r'name="frecuencia_actual"[^>]*value="6"', r.text) or re.search(r'value="6"[^>]*name="frecuencia_actual"', r.text)
+    assert re.search(r'name="corrida_larga"[^>]*value="120"', r.text) or re.search(r'value="120"[^>]*name="corrida_larga"', r.text)
+
+
+def test_sim6_b2_the_why_line_and_the_volume_row_say_the_same_start_minutes(web_ctx):
+    """Sim6 B2 #7b: «Empiezas con N min» is the real week-1 minutes (not the requested start the sessions' caps cut down)."""
+    uid, cl = nueva(web_ctx)
+    r = vista(cl, "corredor", frecuencia_actual="6", corrida_larga="120", dias="3")
+    minutos, _ = volumen_texto(r)
+    m = re.search(r"Empiezas con (\d+) min", r.text)
+    assert m is None or int(m.group(1)) == minutos
+
+
+def test_sim6_b2_a_volume_jump_bigger_than_one_step_says_where_it_lands(web_ctx):
+    """Sim6 B2 #7c: «− 45 %» next to «+ 5 %» looked like a single step; when a button skips steps that change nothing, it names the minutes it gives."""
+    from web import plan_nuevo
+    ajuste = {"pct": 0, "menos": -45, "mas": 5, "razon": None, "menos_min": 300, "mas_min": 345}
+    plan = {"meta": {"dias": 3}, "weeks": [{"sessions": []}]}
+    from unittest import mock
+    with mock.patch.object(plan_nuevo, "minutos_inicio", return_value=340):
+        v = plan_nuevo.volumen_en_palabras(plan, ajuste, lambda k, **kw: f"{k}:{sorted(kw.items())}")
+    assert "min" in v["menos"]["etiqueta"] and "300" in v["menos"]["etiqueta"]   # skipped steps: names the minutes
+    assert "345" not in v["mas"]["etiqueta"]   # a plain +5 % step stays plain
