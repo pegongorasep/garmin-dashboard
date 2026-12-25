@@ -499,7 +499,7 @@ const VIAJE = (() => {
   }
   /** Pinta un viaje en orden (personal o de grupo) con lo de aquí: pedir, confirmar, el selector de viajes y el regreso a lo demás. */
   function pintarOrden(raiz, d, trip, ops, est, grupo) {
-    const urlVer = (ops.url || "").replace(/\/elegir$/, "");
+    const urlVer = (ops.url || "/api/viaje/elegir").replace(/\/elegir$/, "");
     const pintarDe = grupo ? pintarGrupo : pintar;
     const repintar = (nuevo) => pintarDe(raiz, nuevo, { ...ops, estado: est, mensaje: "" });
     const aPais = async (id) => {

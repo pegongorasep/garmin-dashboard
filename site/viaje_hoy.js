@@ -239,7 +239,13 @@ const VIAJE_HOY = (() => {
     const d = dibujo(el, v), deGrupo = typeof v.grupo === "string", llave = llaveDe(cuenta, v), visto = llave ? leer(llave) : undefined;
     const miraPantalla = typeof IntersectionObserver !== "undefined";
     // an arrival this phone has not run yet (nothing saved under its own key) starts from the beginning of the route
-    let desde = visto === undefined || sinMovimiento() || !miraPantalla ? v.km : (visto === null && llegadaDe(v) ? 0 : desdeDe(visto, v.km));
+    // ordered trip: the phone remembers where it saw the person in the WHOLE trip (`v.base` = km of the earlier pieces), so a run
+    // that crossed a goal or changed stage since still plays, from the start of this piece when it began in an earlier one
+    const base = v.orden ? v.base || 0 : 0;
+    const vistoAqui = typeof visto === "number" ? visto - base : visto;
+    const empiezaAntes = v.orden && typeof vistoAqui === "number" && vistoAqui < 0 && v.km >= 0.05;
+    let desde = visto === undefined || sinMovimiento() || !miraPantalla ? v.km
+      : empiezaAntes ? 0 : (visto === null && llegadaDe(v) ? 0 : desdeDe(vistoAqui, v.km));
     const anima = desde < v.km, festejo = v.km >= v.total ? LLEGADA : AVANCE;
     let repiteCosa = false, cuadro = 0, ojo = null, ms = 0, antes = null, paso = -LETRERO, lugar = "", festejando = false;
     let pasados = new Set(v.lugares.filter((s) => s.km <= desde).map((s) => s.km));
@@ -395,7 +401,7 @@ const VIAJE_HOY = (() => {
         }
         let fiesta = null, letrero = ms - pasoM < LETRERO ? T("sitio.viaje.hoy_g_paso", { lugar: lugarM }) : null;
         if (f >= 0 && f < festejo.dura) {
-          if (!guardado) { guardado = true; guardar(llave, v.km); }
+          if (!guardado) { guardado = true; guardar(llave, v.km + base); }
           if (f < 40 && festejo.meta) dc.late();
           fiesta = { ...festejo, f };
           const avanzo = T("sitio.viaje.hoy_g_avanzo", { n: num(U.dist(v.km - desdeM, 1)) });
@@ -419,7 +425,7 @@ const VIAJE_HOY = (() => {
     if (typeof ResizeObserver !== "undefined") new ResizeObserver(() => { if (el.querySelector(".vr-dib").clientWidth !== d.ancho()) arma(); }).observe(el);
     if (typeof document !== "undefined" && document.fonts) document.fonts.ready.then(arma);   // los nombres se miden con la letra puesta
     if (visto === undefined) return;
-    if (!miraPantalla) { guardar(llave, v.km); return; }
+    if (!miraPantalla) { guardar(llave, v.km + base); return; }
 
     /** «Repetir»: el monito corre otra vez desde `k` (los km de antes de lo último) con el mismo festejo; solo si no va corriendo ya. */
     function reinicia(k) {
@@ -450,7 +456,7 @@ const VIAJE_HOY = (() => {
       const f = ms - ESPERA - CARRERA;   // ms festejando
       let fiesta = null, letrero = ms - paso < LETRERO ? T(deGrupo ? "sitio.viaje.hoy_g_paso" : "sitio.viaje.hoy_paso", { lugar }) : null;
       if (f >= 0 && f < festejo.dura) {
-        if (!festejando) { festejando = true; guardar(llave, v.km); if (festejo.meta) d.late(); }
+        if (!festejando) { festejando = true; guardar(llave, v.km + base); if (festejo.meta) d.late(); }
         fiesta = { ...festejo, f };
         letrero = festejo.meta ? T(deGrupo ? "sitio.viaje.hoy_g_llegaron" : "sitio.viaje.hoy_llegaste", { ruta: nombreDe(v) })
           : T(deGrupo ? "sitio.viaje.hoy_g_avanzo" : "sitio.viaje.hoy_avanzo", { n: num(U.dist(v.km - desde, 1)) });
@@ -466,10 +472,10 @@ const VIAJE_HOY = (() => {
     ojo = new IntersectionObserver((vistas) => {
       if (!el.isConnected) { parar(); return; }
       const r = vistas[vistas.length - 1].intersectionRatio;
-      if (!anima) { if (r >= 0.95) { guardar(llave, v.km); parar(); anunciar(); } }
+      if (!anima) { if (r >= 0.95) { guardar(llave, v.km + base); parar(); anunciar(); } }
       else if (r >= 0.95 && !cuadro) {
         const ya = leer(llave);   // la misma tarjeta sale en Hoy y en «Tus grupos»: si ya corrió en la otra, aquí queda quieta
-        if (!festejando && typeof ya === "number" && ya >= v.km) { d.pinta(v.km, 0, false, null, null); parar(); anunciar(); return; }
+        if (!festejando && typeof ya === "number" && ya >= v.km + base) { d.pinta(v.km, 0, false, null, null); parar(); anunciar(); return; }
         if (sin) { parar(); carreraMonitos(desde, true); return; }   // sin monitos: crece y corren en el mapa chico
         antes = null; cuadro = requestAnimationFrame(tic);
         if (!sinMovimiento() && nueva() && !escondida) { escondida = true; esconder(); }   // va a ponérsela al terminar de correr

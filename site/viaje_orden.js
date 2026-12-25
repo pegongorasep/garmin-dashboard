@@ -198,7 +198,7 @@ const VIAJE_ORDEN = (() => {
   const largoEn = (e, version) => (e.version_etapa === version ? e.km : e.largos[version]);
 
   /** La línea de largo: «Entre todos: 109 km» (grupo) o «Solo: 36 km». */
-  const lineaLargo = (grupo, largo) => T(grupo ? "sitio.viaje.orden.entre_todos" : "sitio.viaje.orden.solo", { km: km(largo) });
+  const lineaLargo = (grupo, largo) => T(grupo ? "sitio.viaje.orden.entre_todos" : "sitio.viaje.orden.solo", { km: U.total(largo) });
 
   /** Los dos botones de la llegada a una meta (siempre ya hay otra etapa en marcha: nada se bloquea). */
   function llegadaNodo(trip, ops) {
@@ -363,10 +363,11 @@ const VIAJE_ORDEN = (() => {
       const total = trip.etapas.reduce((suma, e) => suma + e.km, 0);
       const meta = trip.siguiente_meta;
       const textoMeta = (m) => T("sitio.viaje.orden.meta_faltan", { lugar: m.nombre, n: num(U.dist(m.faltan, 1)) });
+      const textoEntraste = (x) => T("sitio.viaje.orden.entraste", { n: x.etapa, de: x.de, destino: x.destino });
+      const textoEtapa = (e) => T("sitio.viaje.orden.etapa_n", { n: trip.etapas.indexOf(e) + 1, de: trip.etapas.length, nombre: e.nombre });
       const lineas = trip.activo && aqui ? [
         h("p", { class: "vo-meta", id: "vo-meta" }, meta ? textoMeta(meta) : ""),
-        h("p", { class: "vo-sub" }, ops.entraste ? T("sitio.viaje.orden.entraste", ops.entraste)
-          : T("sitio.viaje.orden.etapa_n", { n: trip.etapas.indexOf(aqui) + 1, de: trip.etapas.length, nombre: aqui.nombre }))] : [
+        h("p", { class: "vo-sub" }, ops.entraste ? textoEntraste(ops.entraste) : textoEtapa(aqui))] : [
         h("p", { class: "vo-meta" }, T("sitio.viaje.orden.resumen", { n: trip.etapas.length, km: U.total(total) })),
         h("p", { class: "vo-sub" }, T("sitio.viaje.orden.sin_empezar"))];
       const hueco = h("div", { class: "vo-hueco" }, trip.activo ? accionNodo(trip, opsPantalla) : arrancarNodo(trip, opsPantalla));

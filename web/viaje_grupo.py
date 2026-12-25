@@ -926,7 +926,7 @@ def _tarjeta_hoy_orden(db: Session, grupo_id: int, viaje: Viaje, yo: int, hoy: d
         return None
     d.fotos = perfil.urls_foto(db, [u.id for m, u in d.miembros if not m.pausado])
     d.relojes = tubo.con_reloj(db, [u.id for m, u in d.miembros if not m.pausado])
-    _viste_de(db, d, viaje.pais)
+    _viste_de(db, d, viaje.pais if viaje.pais in datos_viaje.PAISES else None)   # an ordered trip has no wardrobe yet (B4)
     return {**tarjeta, "corredores": _corredores_hoy(d, [t for t in d.tramos if not t.cerrado], yo)}
 
 
