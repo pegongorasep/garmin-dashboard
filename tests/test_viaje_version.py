@@ -513,3 +513,13 @@ def test_proxima_ruta_shortest_picks_the_shortest_pending_route_not_the_recommen
     assert proxima_ruta("yucatan", en, {"a"}, 20.0, corta=True) == ("yucatan", "d")   # the done one is skipped
     assert proxima_ruta("yucatan", en, set(), 20.0, 18.0, corta=True) == ("yucatan", "d")   # 30 km is under 2x the 18 km carried
     assert proxima_ruta("yucatan", en, {"a", "b", "c", "d"}, 20.0, corta=True) == ("yucatan", "a")   # all done: the shortest overall
+
+
+def test_group_recommendation_goes_to_the_shortest_route_when_the_real_pace_needs_over_six_weeks():
+    """Sim6 F1: the badge of a slow group (real pace = last 28 days / 4) never marks a route that takes it more than 6 weeks."""
+    from web.viaje_grupo import recomendada_de_grupo
+    rutas = [{"id": "a", "km": 30}, {"id": "b", "km": 100}, {"id": "c", "km": 120}]
+    assert recomendada_de_grupo(rutas, 20.0, 5.0) == "a"        # the default pace picks «c» (6 weeks at 20); at a real 5 km/week that is 24 weeks
+    assert recomendada_de_grupo(rutas, 20.0, 0.0) == "c"        # no data: today's rule
+    assert recomendada_de_grupo(rutas, 20.0, 20.0) == "c"       # a fast group keeps it (120 km = exactly 6 weeks)
+    assert recomendada_de_grupo(rutas, 20.0, 19.0) == "a"       # 6.3 weeks: over

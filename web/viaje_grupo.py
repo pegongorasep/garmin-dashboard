@@ -532,6 +532,17 @@ def previa_cambio(db: Session, grupo_id: int, pais: str, ruta_id: str, hoy: date
             db.expire(obj)
 
 
+def recomendada_de_grupo(pendientes: list, ritmo_defecto: float, ritmo_real: float) -> str:
+    """The route marked «Recomendada» for a group. Today's rule (closest to `SEMANAS_META` weeks at the group's pace with defaults), except
+    for a group whose REAL recent pace (`ritmo_real`, km a week of the last 28 days; 0 = no data, keep the rule) would need more than
+    `SEMANAS_META` weeks for it: then the shortest pending route."""
+    recomendada = v.recomendada(pendientes, ritmo_defecto, SEMANAS_META)
+    km = next(r["km"] for r in pendientes if r["id"] == recomendada)
+    if ritmo_real > 0 and km / ritmo_real > SEMANAS_META + 1e-9:
+        return min(pendientes, key=lambda r: r["km"])["id"]
+    return recomendada
+
+
 def auto_iniciar(db: Session, grupo_id: int, hoy: date) -> bool:
     """Behaviour: after an ARRIVAL (never for a group that never chose, nor after abandoning on purpose), if `AUTO_DIAS_GRUPO` full days pass
     without a route, starts the recommended next one (same version as the one just finished, with the capped leftovers of `elegir`), marks
@@ -959,7 +970,8 @@ def armar(db: Session, request: Request, usuario, grupo: Grupo, admin: bool, pai
     cortas = viaje_niveles.motivos(lambda clave, **vars: _t(request, clave, **vars), rutas, abiertos, True, corto=True)
     para_empezar = viaje_niveles.solo_abiertas(rutas, abiertos)   # the recommendation is always a route that can be started
     pendientes = [r for r in para_empezar if r["id"] not in hechas] or para_empezar
-    recomendada = v.recomendada(pendientes, v.ritmo_de_grupo([v.ritmo_semanal(acts, hoy) for acts in activas]), SEMANAS_META)
+    ritmos = [v.ritmo_semanal(acts, hoy) for acts in activas]
+    recomendada = recomendada_de_grupo(pendientes, v.ritmo_de_grupo(ritmos), sum(ritmos))
     terminada = d.tramos[-1].ruta if viaje is not None and en_curso is None and not suelto and d.tramos else None
     estado = "sin_empezar" if viaje is None else "en_camino" if en_curso else "sin_ruta" if suelto else "llego"
     sentido = sentido_de(viaje) if en_curso else sentido_de(d.tramos[-1]) if terminada else "ida"
