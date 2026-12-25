@@ -261,6 +261,8 @@ def crear_app_sim(carpeta: Path, puerto: int = PORT_DEFAULT):
     settings = settings_sim(carpeta, puerto)
     motor = crear_motor(settings.database_url)
     migrar(motor)
+    with motor.connect() as conexion:   # several personas write at once: WAL avoids «database is locked» (stays set in the file)
+        conexion.exec_driver_sql("PRAGMA journal_mode=WAL")
     app = crear_app(settings, motor, enviar=grabador_correo(carpeta, reloj), reloj=reloj, mandar_push=grabador_push(carpeta, reloj))
     return app
 

@@ -111,3 +111,9 @@ node scripts/sim/telefono.js cerrar-todos
 - Sin Garmin (tubo apagado), sin Google/Apple al entrar, sin pagos. Todo correo es del recorder.
 - Para que las llegadas y avisos de grupo (que solo corren con cookies seguras, como en producción) funcionen, la simulación fuerza
   `cookie_segura=True` en su propia configuración; Chrome acepta esas cookies en `127.0.0.1`.
+
+## Bots (grupos grandes sin abrir la app)
+
+`bots.py crear bot01 bot02 ... [--nombre-base Corredor]` registra botNN@sim.example por HTTP real (código del correo grabado, «soy nuevo», perfil con aviso);
+`bots.py unir <liga o token> bot01 ...` los mete a un grupo por `/grupos/unirse/<token>`. Sesión en `bot_<nombre>.json` de la corrida (si venció, vuelve a entrar).
+Después, `actividad.py bot01@sim.example --km 8 --min 48` y `dia.py estado` funcionan. Un 429 = límite de entradas por IP: reinicia el servidor.
