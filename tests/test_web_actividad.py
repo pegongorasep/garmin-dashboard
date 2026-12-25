@@ -355,3 +355,12 @@ def test_far_above_usual_manual_entry_asks_before_saving(web_ctx):
     r = enviar(cl2, "/actividad/nueva", datos(tipo="correr", distancia="35", tiempo="4:30:00", fecha="2026-11-23"))
     assert r.status_code == 200 and "mucho más" in r.text   # 35 > 30 and 35 > 3 x 10
     assert enviar(cl2, "/actividad/nueva", datos(tipo="correr", distancia="29", tiempo="3:30:00", fecha="2026-11-23")).status_code == 303   # under 30
+
+
+def test_form_opens_on_the_type_of_the_last_manual_activity(web_ctx):
+    uid, cl = listo(web_ctx)
+    assert 'value="correr" data-unidad="km" checked' in cl.get("/actividad/nueva").text   # no history: Correr
+    r = enviar(cl, "/actividad/nueva", datos(tipo="caminar", distancia="3", tiempo="40:00"))
+    assert r.status_code == 303
+    assert 'value="caminar" data-unidad="km" checked' in cl.get("/actividad/nueva").text
+    assert 'value="correr" data-unidad="km" checked' in cl.get("/actividad/nueva?tipo=correr").text   # an explicit type wins
