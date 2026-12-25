@@ -317,12 +317,16 @@ def _con_llegada(db: Session, uid: int, clave: str, hoy: date, idioma: str, tarj
         db.rollback()
 
 
-def _novedades(db: Session, uid: int, hoy: date, idioma: str, filas_premios: list, callado: frozenset | set = frozenset()) -> list[dict]:
+def _novedades(db: Session, uid: int, hoy: date, idioma: str, filas_premios: list,
+               callado: tuple[set, set] = (frozenset(), frozenset())) -> list[dict]:
     """`ui.novedades`: what was won today or yesterday (prizes first, then garments) as `paso`-like items {cosa, titulo|nombre, dato, zona}, at most
-    ONE (the most important): the phone celebrates it if it has not seen it; nothing older is ever replayed, not even on a new phone. Never breaks the data.json."""
+    ONE (the most important): the phone celebrates it if it has not seen it; nothing older is ever replayed, not even on a new phone. Never breaks the data.json.
+    `callado` = (prizes, places) from a group trip where the person put in 0 km (`premios.silenciados`): those are not celebrated."""
     try:
-        todas = [*premios.recientes(db, uid, hoy, idioma, filas=filas_premios), *viaje_estado.cosas_nuevas(db, uid, hoy, idioma)]
-        return viaje_estado.la_mas_nueva([x for x in todas if x.get("zona") not in callado])   # `callado`: zones where the person put in 0 km
+        premios_callados, lugares_callados = callado
+        ganados = [x for x in premios.recientes(db, uid, hoy, idioma, filas=filas_premios)
+                   if (x["zona"], x["cosa"].removeprefix(f"premio_{x['zona']}_")) not in premios_callados]
+        return viaje_estado.la_mas_nueva([*ganados, *viaje_estado.cosas_nuevas(db, uid, hoy, idioma, callados=lugares_callados)])
     except Exception:   # noqa: BLE001 - the card works without it
         log.exception("ui.novedades de usuario %s", uid)
         db.rollback()
@@ -348,13 +352,13 @@ def _ui_viaje(db: Session, usuario: Usuario, salida: dict, base: dict, cfg: dict
             for tarjeta in de_grupo:
                 _con_llegada(db, usuario.id, f"g{tarjeta['grupo_id']}", hoy_viaje, cfg["idioma"], tarjeta)
             salida["ui"]["viajes_grupo"] = de_grupo
-    try:   # a member of a group trip who put in 0 km in a zone does not celebrate what the group won there (the stamp and places stay theirs)
-        callado = premios.zonas_sin_km(db, usuario.id) if n_grupos else set()
+    try:   # a member who put in 0 km in a group's trip does not celebrate what THAT trip won (the stamp and places stay theirs)
+        callado = premios.silenciados(db, usuario.id) if n_grupos else (set(), set())
     except Exception:   # noqa: BLE001
         db.rollback()
-        callado = set()
+        callado = (set(), set())
     try:
-        viaje_estado.marcar_nuevos(db, usuario.id, hoy_viaje, [p for p in pendientes if p[1] not in callado])
+        viaje_estado.marcar_nuevos(db, usuario.id, hoy_viaje, [p for p in pendientes if (p[1], p[2]) not in callado[1]])
     except Exception:   # noqa: BLE001 - the globito works without `nuevo`
         db.rollback()
     try:

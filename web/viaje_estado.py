@@ -546,9 +546,9 @@ def resumir_novedades(items: list[dict], idioma: str, maximo: int = 5) -> list[d
              "lista": lista, "cosas": [i["cosa"] for i in items]}]
 
 
-def cosas_nuevas(db: Session, usuario_id: int, hoy: date, idioma: str, dias: int = 1) -> list[dict]:
+def cosas_nuevas(db: Session, usuario_id: int, hoy: date, idioma: str, dias: int = 1, callados: set | frozenset = frozenset()) -> list[dict]:
     """Every garment the person won by crossing a place for the FIRST time in the last `dias` days, newest first, for the «while you were away»
-    celebration: [{cosa, nombre, dato, zona}]. One query; place ids and dates never reach the output."""
+    celebration: [{cosa, nombre, dato, zona}]. One query; place ids and dates never reach the output. `callados`: {(zone, place id)} not celebrated."""
     desde = hoy - timedelta(days=dias)
     antes = sa.orm.aliased(PasoLugar)
     filas = db.execute(sa.select(PasoLugar.pais, PasoLugar.lugar, sa.func.min(PasoLugar.fecha)).where(
@@ -557,6 +557,8 @@ def cosas_nuevas(db: Session, usuario_id: int, hoy: date, idioma: str, dias: int
                            antes.fecha < desde)).group_by(PasoLugar.pais, PasoLugar.lugar).order_by(sa.func.min(PasoLugar.fecha).desc())).all()
     salida, vistas = [], set()
     for pais, lugar, fecha in filas:
+        if (pais, lugar) in callados:
+            continue
         try:
             x = vestuario_motor.vestuario(pais)["lugares"].get(lugar)
         except Exception:   # noqa: BLE001 - an unknown zone just has no garment
