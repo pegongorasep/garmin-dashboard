@@ -523,7 +523,10 @@ const VIAJE = (() => {
     const elige = vacio && !previa;
     // el botón aparte, para la ruta que se está viendo
     function accion(x, sentido) {
-      const texto = d.cambio ? T("sitio.viaje.cambiar_a_esta") : elige ? T("sitio.viaje.empezar_este")
+      const actual = !!d.ruta && x.id === d.ruta.id;
+      // the route already open: choosing it keeps it (the auto-start becomes a chosen trip)
+      const keyOrChange = T(actual ? "sitio.viaje.quedarme_con_esta" : "sitio.viaje.cambiar_a_esta");
+      const texto = d.cambio ? keyOrChange : elige ? T("sitio.viaje.empezar_este")
         : suelto ? textoSinRuta(x) : T(x.hecha ? "sitio.viaje.otra_vez" : "sitio.viaje.elegir_esta");
       return { texto, alTocar: (b) => enviar(x.id, b, sentido) };
     }

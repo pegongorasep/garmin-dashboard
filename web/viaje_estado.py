@@ -21,7 +21,7 @@ log = logging.getLogger(__name__)
 AUTO_DIAS_PERSONAL = 2
 AUTO_DIAS_GRUPO = 3
 AUTO_CAMBIO_DIAS = 7   # changing an auto-started route within this many days of its start moves ALL its km to the newly chosen route
-AUTO_AVISO_DIAS = 3    # how long Hoy keeps saying «we started the trip for you»
+AUTO_AVISO_DIAS = AUTO_CAMBIO_DIAS    # how long Hoy keeps saying (as long as the change is allowed) «we started the trip for you»
 LISTA_RESUMEN = 6      # lines the «you won N things while away» card lists before «and N more»
 AVISO_HOY = "viaje_hoy"   # `avisos_ocultos`: dijo «Ahora no» a la invitación de Hoy
 
@@ -273,6 +273,9 @@ def elegir(db: Session, usuario: Usuario, ruta: str, hoy: date, sentido: str = "
     abierto = tramo_abierto(db, viaje)
     if abierto is not None:
         if abierto.ruta == ruta and sentido_de(abierto) == sentido:
+            if abierto.auto_inicio:   # choosing the route already open CONFIRMS it: it is a chosen trip now (the km stay as they are)
+                abierto.auto_inicio = False
+                db.commit()
             return None
         if auto_cambiable(abierto, hoy):
             # started by the system: nothing was chosen, so its km are not kept on it; they all move to the route now chosen (capped, the

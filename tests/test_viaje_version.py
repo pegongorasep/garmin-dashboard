@@ -1,5 +1,6 @@
 """R5 (docs/PLAN_RUTAS_CAMINATA.md): the walking version in the web: `version=correr|caminar` on the two «elegir» routes, the payloads
 (real km, line «<ruta> · versión caminata», both lengths per route) and the passport."""
+from web.modelos import ViajeTramo
 import viaje as datos_viaje
 from dashboard import validar
 from web.modelos import Grupo, MiembroGrupo
@@ -337,6 +338,44 @@ def test_auto_started_trip_offers_a_direct_change_and_carries_the_km(web_ctx):
     assert r["estado"] == "en_camino" and r["ruta"]["id"] == otra and "cambio" not in r
     hoy = hoy_viaje(cl)
     assert hoy["trae"]["km"] > 0 and "cambio" not in hoy
+
+
+def test_choosing_the_same_auto_started_route_confirms_it(web_ctx):
+    uid, cl = _arribo_caminando(web_ctx)
+    _dia(web_ctx, "2026-11-29")   # the system starts the route when first seen
+    assert hoy_viaje(cl)["auto"] is True
+    _dia(web_ctx, "2026-12-03")   # 4 days after: the notice and the change button are still on
+    auto = cl.get("/api/viaje").json()["ruta"]["id"]
+    assert hoy_viaje(cl)["auto"] is True and hoy_viaje(cl)["cambio"] is True
+    km_antes = cl.get("/api/viaje").json()["km"]
+    r = post(cl, auto).json()   # «keep this one»: a choice, so nothing is left to change
+    assert r["ruta"]["id"] == auto and "cambio" not in r and abs(r["km"] - km_antes) < 0.01
+    hoy = hoy_viaje(cl)
+    assert "auto" not in hoy and "cambio" not in hoy and "cambio" not in cl.get("/api/viaje").json()
+    with web_ctx.sesiones() as db:
+        assert not any(t.auto_inicio for t in db.query(ViajeTramo).filter_by(usuario_id=uid).all() if not t.cerrado)
+
+
+def test_choosing_another_route_leaves_no_auto_mark(web_ctx):
+    uid, cl = _arribo_caminando(web_ctx)
+    _dia(web_ctx, "2026-11-29")
+    d = cl.get("/api/viaje").json()
+    otra = next(r["id"] for r in d["rutas"] if r["id"] not in (d["ruta"]["id"], "progreso" + SUF))
+    post(cl, otra)
+    with web_ctx.sesiones() as db:
+        abiertos = [t for t in db.query(ViajeTramo).filter_by(usuario_id=uid).all() if not t.cerrado]
+        assert abiertos and not any(t.auto_inicio for t in abiertos)
+    assert "auto" not in hoy_viaje(cl) and "cambio" not in hoy_viaje(cl)
+
+
+def test_the_auto_notice_lasts_as_long_as_the_change_is_allowed(web_ctx):
+    uid, cl = _arribo_caminando(web_ctx)
+    _dia(web_ctx, "2026-11-29")   # the system starts the route when first seen
+    assert hoy_viaje(cl)["auto"] is True
+    _dia(web_ctx, "2026-12-06")   # 7 days after the auto start
+    assert hoy_viaje(cl)["auto"] is True and hoy_viaje(cl)["cambio"] is True
+    _dia(web_ctx, "2026-12-07")   # 8 days
+    assert "auto" not in hoy_viaje(cl) and "cambio" not in hoy_viaje(cl)
 
 
 def test_the_change_offer_ends_after_a_week(web_ctx):

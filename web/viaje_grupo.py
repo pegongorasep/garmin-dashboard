@@ -407,6 +407,10 @@ def elegir(db: Session, grupo_id: int, pais: str, ruta_id: str, hoy: date, senti
     if sentido == "regreso" and not puede_regreso(pais, ruta, _terminadas(d.tramos, "ida") | _idas_selladas(db, grupo_id)):
         raise ValueError("sin regreso")
     if viaje.ruta == ruta_id and sentido_de(viaje) == sentido:
+        for t in d.tramos:   # choosing the route already open CONFIRMS it: nobody is left to change it (the km stay as they are)
+            if not t.cerrado:
+                t.auto_inicio = False
+        db.flush()
         return
     seguir: dict[int, ViajeTramo] = {}
     for t in d.tramos:

@@ -996,6 +996,32 @@ def test_group_auto_started_route_can_be_changed_by_any_member_directly(m):
     assert m.elegir(auto, "Carla").status_code == 403   # no longer auto-started: only the admin
 
 
+def test_group_choosing_the_same_auto_started_route_confirms_it(m):
+    llegar(m, exacto=True)
+    m.dia(27)
+    r = m.ver("Beto").json()
+    auto, km = r["ruta"]["id"], r["km"]
+    assert r["cambio"] is True
+    assert m.elegir(auto, "Beto").status_code == 200   # «keep this one»
+    n = m.ver("Beto").json()
+    assert n["ruta"]["id"] == auto and "cambio" not in n and n["puede_elegir"] is False and abs(n["km"] - km) < 0.01
+    with m.ctx.sesiones() as db:
+        abiertos = [t for t in db.scalars(sa.select(ViajeTramo).where(ViajeTramo.ruta == auto)) if not t.cerrado]
+        assert abiertos and not any(t.auto_inicio for t in abiertos)
+    assert m.elegir(auto, "Carla").status_code == 403   # now a chosen trip: only the admin
+
+
+def test_group_choosing_another_route_leaves_no_auto_mark(m):
+    llegar(m, exacto=True)
+    m.dia(27)
+    auto = m.ver().json()["ruta"]["id"]
+    otra = "progreso" if auto != "progreso" else "izamal"
+    m.elegir(otra)
+    with m.ctx.sesiones() as db:
+        abiertos = [t for t in db.scalars(sa.select(ViajeTramo).where(ViajeTramo.ruta == otra)) if not t.cerrado]
+        assert abiertos and not any(t.auto_inicio for t in abiertos)
+
+
 def test_group_change_window_closes_after_a_week(m):
     llegar(m, exacto=True)
     m.dia(27)

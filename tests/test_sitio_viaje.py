@@ -236,6 +236,22 @@ espera().then(() => console.log(JSON.stringify({ antes, despues, posts })));
 
 
 @con_node
+def test_en_modo_cambio_la_ruta_actual_dice_quedarme_y_las_otras_cambiar():
+    r = _pantalla("""
+d.cambio = true;
+VIAJE.pintar(raiz, d, { csrf: "c" });
+const textos = {};
+d.rutas.forEach((x) => {
+  el("v-fila-" + x.id).toca("click");
+  textos[x.id] = el("v-accion").textContent;
+});
+console.log(JSON.stringify({ textos, actual: d.ruta.id }));
+""", estado="sin_empezar")
+    esperado = {k: ("quedarme_con_esta" if k == r["actual"] else "cambiar_a_esta") for k in r["textos"]}
+    assert r["textos"] == esperado
+
+
+@con_node
 def test_el_mapa_dibuja_las_paradas_y_los_km_de_la_version_elegida():
     r = _pantalla("""
 d.rutas.forEach((x) => { x.base = x.id; x.version = "correr"; x.versiones = {

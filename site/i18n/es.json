@@ -1360,6 +1360,7 @@
 "sitio.viaje.pas_vacio": "Aún no tienes sellos. Termina una ruta para ganar el primero.",
 "sitio.viaje.pas_ver_todos": "Ver los {n} sellos por ganar ›",
 "sitio.viaje.paso": "Pasaste por {lugar}",
+"sitio.viaje.quedarme_con_esta": "Quedarme con este viaje",
 "sitio.viaje.recomendada": "Recomendada",
 "sitio.viaje.repetir": "Repetir la carrera de los monitos",
 "sitio.viaje.rutas_t": "Rutas",
