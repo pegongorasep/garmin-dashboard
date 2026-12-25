@@ -45,7 +45,6 @@ Reemplaza el desbloqueo por niveles de `docs/PLAN_NIVELES_RUTAS.md` (reglas 4 y 
 ## Los cuatro viajes
 
 Km corriendo. En grupo, los de Yucatán, Holanda y Camino son **por persona** y crecen con los integrantes, como hoy. Baja mide lo mismo para todos.
-Caminando: un cuarto.
 
 - **Yucatán** (circuito, 460): Progreso 30, Izamal 40, Chichén Itzá 50, Cancún 70, Bacalar 80, Campeche 90, Mérida 100.
 - **Holanda** (circuito, 460): Kinderdijk 30, Maastricht 40, Giethoorn 50, Groninga 70, Ámsterdam 80, Keukenhof 90, La Haya 100.
@@ -66,6 +65,22 @@ Caminando: un cuarto.
 
 Km de la tabla de carretera del Automobile Club of Southern California (https://math.ucr.edu/~ftm/bajaPages/BajaRoadPages/Route1/DistanceMiles_PrinterFriendly.html),
 pasados a km y redondeados a 5. Falta verificar en B1 las posiciones de los pueblos y los datos curiosos.
+
+## Caminar
+
+- **Todo viaje tiene su versión caminando**, con los mismos lugares y premios y unos ¼ de los km: Yucatán y Holanda 115, Camino 100, Baja 410.
+- Correr y caminar suman km en las dos versiones, como hoy; la versión solo cambia el largo.
+- Se elige al empezar el viaje (la app sugiere una según lo que haces) y sigue igual en cada etapa. Se puede cambiar al empezar cualquier etapa.
+- Una etapa hecha de una forma **cuenta como hecha**: abre la siguiente y no se repite sola. El sello dice cómo se hizo; repetirla de la otra forma da
+  el otro sello, sin premios nuevos.
+- En grupo la versión es una para todos.
+
+## Cuántos son en el grupo
+
+- Yucatán, Holanda y Camino: km por persona × integrantes, como hoy, **calculado al empezar cada etapa**. Si entra alguien, la etapa en curso solo crece antes del
+  primer pueblo (como hoy) y la siguiente ya lo cuenta.
+- Baja: no se multiplica, ni corriendo ni caminando.
+- Descartado: elegir una ruta Normal, Doble o Triple. El único «×2» es la marca del sello al repetir.
 
 ## Lo que ya existe no se pierde
 
