@@ -1347,7 +1347,7 @@
 "sitio.viaje.hoy_sigue": "Elige tu siguiente ruta",
 "sitio.viaje.hoy_t": "Tu viaje a {ruta}",
 "sitio.viaje.hoy_tu_parte": "Tu parte: {km} {u}",
-"sitio.viaje.hoy_tu_parte_tope": "Tu parte: {km} {u}. El viaje solo necesitó una parte de tu última caminata; el resto cuenta para tu próximo viaje",
+"sitio.viaje.hoy_tu_parte_tope": "Tu parte: {km} {u}. El viaje solo necesitó una parte de lo último que hiciste; el resto cuenta para tu próximo viaje",
 "sitio.viaje.km_ruta": "{km} {u}",
 "sitio.viaje.lugar_ver": "Ver el dato de {lugar}",
 "sitio.viaje.menu": "Opciones de la ruta",

@@ -1347,7 +1347,7 @@
 "sitio.viaje.hoy_sigue": "Pick your next route",
 "sitio.viaje.hoy_t": "Your trip to {ruta}",
 "sitio.viaje.hoy_tu_parte": "Your share: {km} {u}",
-"sitio.viaje.hoy_tu_parte_tope": "Your share: {km} {u}. The trip only needed part of your last walk; the rest counts toward your next trip",
+"sitio.viaje.hoy_tu_parte_tope": "Your share: {km} {u}. The trip only needed part of your last activity; the rest counts toward your next trip",
 "sitio.viaje.km_ruta": "{km} {u}",
 "sitio.viaje.lugar_ver": "See the fact about {lugar}",
 "sitio.viaje.menu": "Route options",
