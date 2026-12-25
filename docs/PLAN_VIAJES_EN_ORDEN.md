@@ -52,29 +52,29 @@ caminando, un sexto). Nada se multiplica por integrantes ni cambia si alguien en
 | Camino (su distancia real) | 400 | 133 | 200 | 67 |
 | Yucatán | 800 | 267 | 400 | 133 |
 | Holanda | 1,200 | 400 | 600 | 200 |
-| Baja | 1,640 | 547 | 820 | 273 |
+| Baja | 1,638 | 546 | 819 | 273 |
 
 Km de equipo corriendo por etapa (las otras tres columnas salen de aquí; se muestran sin decimales):
 
 - **Yucatán** (circuito desde Mérida): Progreso 60, Izamal 80, Chichén Itzá 110, **Cancún** 150 · Bacalar 140, Campeche 130, **Mérida** 130.
 - **Holanda** (circuito desde La Haya): Kinderdijk 90, Maastricht 130, **Giethoorn** 180 · Groninga 190, **Ámsterdam** 210 · Keukenhof 200, **La Haya** 200.
-- **Camino** (desde Oviedo): Salas 47, Pola de Allande 47, Grandas 37, Lugo 81, Santiago 101, **Fisterra** 87.
-- **Baja California** (1,640):
+- **Camino** (desde Oviedo): Salas 47, Pola de Allande 47, Grandas 37, **Lugo** 81 · Santiago 101, **Fisterra** 87.
+- **Baja California** (1,638):
 
 | # | Etapa | Km | Pueblos | Premio al juntar ese número de sellos |
 |---|---|---|---|---|
-| 1 | Tijuana a Ensenada | 110 | Rosarito | Baile: taconeo |
-| 2 | San Quintín | 190 | San Vicente, Colonet | Paliacate |
+| 1 | Tijuana a Ensenada | 109 | Rosarito | Baile: taconeo |
+| 2 | San Quintín | 192 | San Vicente, Colonet | Paliacate |
 | 3 | Cataviña | 180 | El Rosario | Baile: patadas y vuelta |
-| 4 | Guerrero Negro | 235 | Punta Prieta | Botas vaqueras |
-| 5 | Santa Rosalía | 215 | Vizcaíno, San Ignacio | Mascota: correcaminos |
-| 6 | Loreto | 195 | Mulegé | Baile: saltos |
-| 7 | Ciudad Constitución | 145 | Ciudad Insurgentes | Cinturón con hebilla |
-| 8 | La Paz | 215 | El Centenario | Chaleco |
+| 4 | Guerrero Negro | 233 | Punta Prieta | Botas vaqueras |
+| 5 | Santa Rosalía | 214 | Vizcaíno, San Ignacio | Mascota: correcaminos |
+| 6 | Loreto | 196 | Mulegé | Baile: saltos |
+| 7 | Ciudad Constitución | 143 | Ciudad Insurgentes | Cinturón con hebilla |
+| 8 | La Paz | 216 | El Centenario | Chaleco |
 | 9 | Los Cabos | 155 | Todos Santos | Sombrero, traje completo y sello de oro |
 
 Km de la tabla de carretera del Automobile Club of Southern California (https://math.ucr.edu/~ftm/bajaPages/BajaRoadPages/Route1/DistanceMiles_PrinterFriendly.html),
-pasados a km y redondeados a 5. Falta verificar en B1 las posiciones de los pueblos y los datos curiosos.
+pasados a km, sin redondear a números cerrados (los km son estimados y no tienen que ser redondos). Falta verificar en B1 las posiciones de los pueblos y los datos curiosos.
 
 ## Metas: el viaje en pedazos de unos 400 km
 
@@ -84,16 +84,20 @@ Idea de Pedro (2026-12-25): nadie ve el total; ve lo que falta para su meta. Hay
 |---|---|
 | Yucatán | Cancún 400, Mérida 400 |
 | Holanda | Giethoorn 400, Ámsterdam 400, La Haya 400 |
-| Camino | Fisterra 400 |
-| Baja | Cataviña 480, Santa Rosalía 450, Ciudad Constitución 340, Los Cabos 370 |
+| Camino | Lugo 212, Fisterra 188 |
+| Baja | Cataviña 481, Santa Rosalía 447, Ciudad Constitución 339, Los Cabos 371 |
 
 - **Hoy** enseña dos números: el próximo sello («Izamal: faltan 40 km») y la meta («Meta: Cancún, faltan 300»). El total del viaje solo sale en el mapa grande.
+- **El mapa chico enseña solo el pedazo hasta la meta**, no el viaje entero: así el Camino, con 16 lugares, ya no se ve amontonado (por eso se parte en Lugo).
+- **El Camino se sugiere como primer viaje**: es el corto y su primera meta llega pronto.
 - **Al llegar a la meta**, festejo grande y dos opciones: «Seguir a {siguiente meta}» u «Otro viaje» (desde la 1 o donde se quedó). Si nadie elige, sigue solo en el mismo viaje.
   Lo que se corra antes de elegir ya cuenta en el viaje que sigue; si después eligen otro, esos km se pasan (hasta 7 días, como hoy).
-- **Regla para cualquier viaje, de hoy o futuro:** pedazos de más o menos 400 km (entre 340 y 480 está bien) y los que hagan falta: desde uno; 2,000 km con 5 pedazos
+- **Regla para cualquier viaje, de hoy o futuro:** pedazos de más o menos 300 a 400 km (algo más o menos está bien) y los que hagan falta: desde uno; 2,000 km con 5 pedazos
   también vale. Los datos y las pantallas no suponen un número fijo de metas ni de etapas.
 - **Un viaje puede crecer** agregando pedazos al final sin tocar lo ya hecho; quien lo tenía completo ve que hay algo nuevo y conserva sus premios y su sello de oro.
-- La meta no trae premios nuevos; los premios van por sellos.
+- **Cada pedazo termina en un lugar con algo especial** (pedido por Pedro, 2026-12-25), también los de en medio como Lugo: escena propia del lugar, sello grande con borde
+  dorado y una medalla del lugar en el pasaporte. Al final del viaje, además, el sello de oro de siempre. Los premios por sellos no cambian.
+- **Palabras en la app:** se dice «tu meta» solo para el final del pedazo en que vas; nunca «milestone» ni cuántas metas «intermedias» hay.
 - Meses para terminar el viaje completo, un grupo de 4 (lo normal según Pedro son 10 km por semana cada quien):
 
 | Km por semana cada quien | Camino 400 | Yucatán 800 | Holanda 1,200 | Baja 1,640 |
