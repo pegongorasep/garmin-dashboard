@@ -307,6 +307,7 @@ a.hoy-linea { color: var(--accent); }
 .tv-pas-vacio .tv-ver { justify-self: start; }
 .sn-n { font: 600 19px/24px var(--font-sans); min-height: 24px; overflow-wrap: anywhere; }
 .sn-monitos { min-height: 10em; }
+.sn-quien { margin: 0; color: var(--ink-2); font-size: var(--text-s); text-align: center; }
 .sn-corridas { display: grid; gap: var(--space-8); }
 .sn-cab { display: flex; align-items: center; gap: var(--space-4); height: 44px; min-width: 0; }   /* altura fija con o sin caritas */
 .sn-cab .sn-n { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
