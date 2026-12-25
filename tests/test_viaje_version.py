@@ -497,7 +497,7 @@ def test_zone_finished_text_names_the_next_zone_and_its_first_route():
     en = lambda p: rutas.get(p, [])   # noqa: E731
     pais = {"corto": "Yucatán"}
     texto = viaje.texto_zona_terminada(request, "yucatan", pais, en, {"a"}, True)
-    assert texto.startswith("Terminaron Yucatán. Siguiente zona: ") and texto.endswith(" · Corta. Elijan la siguiente ruta."), texto   # the shortest pending of the next zone
+    assert texto.startswith("Terminaron Yucatán. Siguiente zona: ") and texto.endswith(" · Corta. Elijan la siguiente ruta; si no, el viaje sigue solo en unos días."), texto   # the shortest pending of the next zone
     assert viaje.texto_zona_terminada(request, "yucatan", pais, en, set(), True) is None   # the zone is not finished: nothing to say
     assert viaje.texto_zona_terminada(request, "yucatan", pais, en, {"a"}, False).startswith("Terminaste Yucatán")
     assert viaje_estado.primera_pendiente(rutas["holanda"])["id"] == "y"

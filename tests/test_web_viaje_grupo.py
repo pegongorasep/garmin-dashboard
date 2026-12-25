@@ -1180,3 +1180,16 @@ def test_auto_start_counts_as_carried_only_what_the_new_trip_really_carries(m, m
     with m.ctx.sesiones() as db:
         carried = sum((t.traido_km or 0.0) + (t.retenido_km or 0.0) for t in db.scalars(sa.select(ViajeTramo).where(ViajeTramo.auto_inicio.is_(True))))
     assert vistos and abs(vistos[0] - carried) < 0.05 and abs(carried - 2.0) < 0.05
+
+
+def test_group_auto_start_with_the_zone_finished(m, monkeypatch):
+    """Every startable route of the zone is done: after the same days the trip goes on by itself in the next zone."""
+    from web import viaje_grupo as vg
+    llegar(m, exacto=True)   # crosses on the 23rd
+    todas = {r["id"] for r in datos_viaje.cargar("yucatan")["rutas"]}
+    monkeypatch.setattr(vg, "_terminadas", lambda tramos, sentido: todas)
+    m.dia(26)
+    assert m.ver().json()["estado"] == "llego"
+    m.dia(27)
+    r = m.ver().json()
+    assert r["estado"] == "en_camino" and r["pais"]["id"] == "holanda"

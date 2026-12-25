@@ -193,7 +193,7 @@ def _miembros_desde(db: Session, grupo_id: int) -> dict[int, date]:
 
 def _revisar(db: Session, viaje: Viaje, d: _Datos, hoy: date | None) -> dict | None:
     """Si ya se cruzó la meta: fija los km de todos (la actividad que cruza se recorta), marca la vuelta como terminada, deja el viaje sin
-    ruta y da el sello (fecha de esa actividad) a quien seguía en el grupo o aportó km (sin mínimo); si ya lo tenía, le suma una ida o un regreso. Con dos aperturas a
+    ruta y da el sello (fecha de esa actividad) a quien está en el grupo (quien ya salió no gana nada nuevo); si ya lo tenía, le suma una ida o un regreso. Con dos aperturas a
     la vez, la segunda ve la fila ya cambiada."""
     if viaje.ruta is None or _cruce(viaje, d) is None:
         return None
