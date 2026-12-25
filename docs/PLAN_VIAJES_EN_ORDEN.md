@@ -49,16 +49,16 @@ caminando, un sexto). Nada se multiplica por integrantes ni cambia si alguien en
 
 | Viaje | Equipo corriendo | Solo corriendo | Equipo caminando | Solo caminando |
 |---|---|---|---|---|
-| Yucatán | 1,200 | 400 | 600 | 200 |
+| Camino (su distancia real) | 400 | 133 | 200 | 67 |
+| Yucatán | 800 | 267 | 400 | 133 |
 | Holanda | 1,200 | 400 | 600 | 200 |
-| Camino | 1,200 | 400 | 600 | 200 |
 | Baja | 1,640 | 547 | 820 | 273 |
 
 Km de equipo corriendo por etapa (las otras tres columnas salen de aquí; se muestran sin decimales):
 
-- **Yucatán** (circuito desde Mérida): Progreso 90, Izamal 130, **Chichén Itzá** 180 · Cancún 190, **Bacalar** 210 · Campeche 200, **Mérida** 200.
+- **Yucatán** (circuito desde Mérida): Progreso 60, Izamal 80, Chichén Itzá 110, **Cancún** 150 · Bacalar 140, Campeche 130, **Mérida** 130.
 - **Holanda** (circuito desde La Haya): Kinderdijk 90, Maastricht 130, **Giethoorn** 180 · Groninga 190, **Ámsterdam** 210 · Keukenhof 200, **La Haya** 200.
-- **Camino** (desde Oviedo): Salas 160, **Pola de Allande** 240 · Grandas 160, **Lugo** 240 · Santiago 220, **Fisterra** 180.
+- **Camino** (desde Oviedo): Salas 47, Pola de Allande 47, Grandas 37, Lugo 81, Santiago 101, **Fisterra** 87.
 - **Baja California** (1,640):
 
 | # | Etapa | Km | Pueblos | Premio al juntar ese número de sellos |
@@ -70,7 +70,7 @@ Km de equipo corriendo por etapa (las otras tres columnas salen de aquí; se mue
 | 5 | Santa Rosalía | 215 | Vizcaíno, San Ignacio | Mascota: correcaminos |
 | 6 | Loreto | 195 | Mulegé | Baile: saltos |
 | 7 | Ciudad Constitución | 145 | Ciudad Insurgentes | Cinturón con hebilla |
-| 8 | La Paz | 215 | El Cien | Chaleco |
+| 8 | La Paz | 215 | El Centenario | Chaleco |
 | 9 | Los Cabos | 155 | Todos Santos | Sombrero, traje completo y sello de oro |
 
 Km de la tabla de carretera del Automobile Club of Southern California (https://math.ucr.edu/~ftm/bajaPages/BajaRoadPages/Route1/DistanceMiles_PrinterFriendly.html),
@@ -78,29 +78,29 @@ pasados a km y redondeados a 5. Falta verificar en B1 las posiciones de los pueb
 
 ## Metas: el viaje en pedazos de unos 400 km
 
-Idea de Pedro (2026-12-25): nadie ve «1,200 km»; ve lo que falta para su meta. Una meta es una etapa marcada (en negritas arriba), no una cosa aparte.
+Idea de Pedro (2026-12-25): nadie ve el total; ve lo que falta para su meta. Hay viajes cortos, medianos y largos, para que terminar una zona completa sea realista. Una meta es una etapa marcada (en negritas arriba), no una cosa aparte.
 
 | Viaje | Metas (km de equipo de cada pedazo) |
 |---|---|
-| Yucatán | Chichén Itzá 400, Bacalar 400, Mérida 400 |
+| Yucatán | Cancún 400, Mérida 400 |
 | Holanda | Giethoorn 400, Ámsterdam 400, La Haya 400 |
-| Camino | Pola de Allande 400, Lugo 400, Fisterra 400 |
+| Camino | Fisterra 400 |
 | Baja | Cataviña 480, Santa Rosalía 450, Ciudad Constitución 340, Los Cabos 370 |
 
-- **Hoy** enseña dos números: el próximo sello («Izamal: faltan 60 km») y la meta («Meta: Chichén Itzá, faltan 240»). El total del viaje solo sale en el mapa grande.
+- **Hoy** enseña dos números: el próximo sello («Izamal: faltan 40 km») y la meta («Meta: Cancún, faltan 300»). El total del viaje solo sale en el mapa grande.
 - **Al llegar a la meta**, festejo grande y dos opciones: «Seguir a {siguiente meta}» u «Otro viaje» (desde la 1 o donde se quedó). Si nadie elige, sigue solo en el mismo viaje.
   Lo que se corra antes de elegir ya cuenta en el viaje que sigue; si después eligen otro, esos km se pasan (hasta 7 días, como hoy).
-- **Regla para cualquier viaje, de hoy o futuro:** pedazos de más o menos 400 km (entre 340 y 480 está bien) y los que hagan falta: 1,200 km o más, 2,000 con 5 pedazos
+- **Regla para cualquier viaje, de hoy o futuro:** pedazos de más o menos 400 km (entre 340 y 480 está bien) y los que hagan falta: desde uno; 2,000 km con 5 pedazos
   también vale. Los datos y las pantallas no suponen un número fijo de metas ni de etapas.
 - **Un viaje puede crecer** agregando pedazos al final sin tocar lo ya hecho; quien lo tenía completo ve que hay algo nuevo y conserva sus premios y su sello de oro.
 - La meta no trae premios nuevos; los premios van por sellos.
-- Meses para llegar a cada meta, con 10 km por semana cada quien:
+- Meses para terminar el viaje completo, un grupo de 4 (lo normal según Pedro son 10 km por semana cada quien):
 
-| Grupo | Yucatán, Holanda o Camino | Baja |
-|---|---|---|
-| 3 personas | 3, 6 y 9 | 4, 7, 10 y 13 |
-| 4 personas | 2, 5 y 7 | 3, 5½, 7½ y 9½ |
-| 6 personas | 1½, 3 y 5 | 2, 4, 5 y 6½ |
+| Km por semana cada quien | Camino 400 | Yucatán 800 | Holanda 1,200 | Baja 1,640 |
+|---|---|---|---|---|
+| 8 | 3 | 6 | 8½ | 12 |
+| 10 | 2½ | 4½ | 7 | 9½ |
+| 15 | 1½ | 3 | 4½ | 6½ |
 
 ## Caminar
 
