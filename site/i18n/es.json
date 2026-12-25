@@ -1422,7 +1422,7 @@
 "sitio.viaje.orden.pide_admin": "Elige quien administra el grupo.",
 "sitio.viaje.orden.pieza_t": "Pedazo {n} de {de}: hasta {meta}",
 "sitio.viaje.orden.pista": "Toca una etapa del mapa o de la lista para verla.",
-"sitio.viaje.orden.quitar": "Cerrar esta etapa",
+"sitio.viaje.orden.quitar": "Dejar de ver esta etapa",
 "sitio.viaje.orden.repetir": "Repetir",
 "sitio.viaje.orden.resumen": "{n} etapas, {km} {u} en total",
 "sitio.viaje.orden.seguir_a": "Seguir a {meta}",
