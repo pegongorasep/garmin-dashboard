@@ -147,6 +147,32 @@
 <div class="acciones">{{ boton(t("admin.diseno_abrir"), "texto", chico=True, href="/diseno") }}</div>
 {% endcall %}
 
+{% call tarjeta(t("admin.viajes_titulo"), id="viajes") %}
+<p>{{ t("admin.viajes_nota") }}</p>
+{% if viajes_mensaje %}{% call aviso("ok") %}{{ viajes_mensaje }}{% endcall %}{% endif %}
+{% for tipo, texto, lista in [("persona", t("admin.viajes_persona"), viajes.personas), ("grupo", t("admin.viajes_grupo"), viajes.grupos)] %}
+{% if lista %}
+<form class="pila" method="post" action="/admin/viajes-en-orden#viajes">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="tipo" value="{{ tipo }}">
+  <input type="hidden" name="acceso" value="1">
+  {{ seleccion(texto, "id", lista) }}
+  <div class="acciones">{{ boton(t("admin.viajes_prender"), tipo="submit") }}</div>
+</form>
+{% endif %}
+{% endfor %}
+{% for u in viajes.con %}
+<form class="acciones" method="post" action="/admin/viajes-en-orden#viajes">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="tipo" value="{{ u.tipo }}">
+  <input type="hidden" name="id" value="{{ u.id }}">
+  <input type="hidden" name="acceso" value="0">
+  <span>{{ u.nombre }}</span>
+  {{ boton(t("admin.viajes_apagar"), "texto", chico=True, tipo="submit") }}
+</form>
+{% else %}<p>{{ t("admin.viajes_nadie") }}</p>{% endfor %}
+{% endcall %}
+
 {% call tarjeta(t("adm.uso.abrir")) %}
 <p>{{ t("adm.uso.abrir_nota") }}</p>
 <div class="acciones">{{ boton(t("adm.panel.abrir"), "texto", chico=True, href="/admin/panel") }}{{ boton(t("adm.uso.abrir"), "texto", chico=True, href="/admin/uso") }}</div>
