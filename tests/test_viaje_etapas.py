@@ -4,7 +4,6 @@ from datetime import date, timedelta
 import pytest
 import sqlalchemy as sa
 
-import viaje as datos_viaje
 from dashboard.etapas import stage_km
 from viaje import orden
 from web import cuenta, fusion, viaje_estado, viaje_etapas, viaje_llegada, viajes_en_orden

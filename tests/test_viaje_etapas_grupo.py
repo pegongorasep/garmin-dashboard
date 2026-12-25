@@ -1,13 +1,12 @@
 """B2 (docs/PLAN_VIAJES_EN_ORDEN.md): Baja California for a group, backend. The person's part is `test_viaje_etapas.py`."""
-from datetime import date, datetime, timezone
+from datetime import date
 
 import pytest
 import sqlalchemy as sa
 
 from viaje import orden
 from web import viaje_estado, viaje_etapas, viaje_grupo, viajes_en_orden
-from web.modelos import ChatMensaje, Grupo, MiembroGrupo, PasoLugar, Sello, Usuario, Viaje, ViajeTramo
-from ayudas import csrf_de
+from web.modelos import ChatMensaje, MiembroGrupo, PasoLugar, Sello, Usuario, Viaje, ViajeTramo
 from test_web_viaje_grupo import Mundo
 
 ZONA = "baja_california"

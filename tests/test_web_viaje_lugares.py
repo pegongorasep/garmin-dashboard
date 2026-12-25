@@ -392,7 +392,7 @@ def test_lugares_del_grupo_solo_para_quien_sigue_dentro_aunque_quien_salio_haya_
     m.post("Beto", f"/grupos/{m.gid}/salir")
     m.corre("Ana", 22, 60.0)    # 90.5: pasa Uxmal
     m.ver()
-    a, b = m.ids["Ana"], m.ids["Beto"]
+    a, _b = m.ids["Ana"], m.ids["Beto"]
     g = f"g{m.gid}"
     c = m.ids["Carla"]
     assert pasos(m.ctx) == sorted([(u, "campeche", g, "uxmal", N(22)) for u in (a, c, m.ids["Dora"])])   # Beto left before it: nothing new; Carla 0.5 km, Dora 0

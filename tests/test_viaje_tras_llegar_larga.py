@@ -2,7 +2,6 @@
 picks the same route the screen recommends (it used to take the shortest one: a fast group that finished Fisterra got Salas)."""
 from datetime import date
 
-import pytest
 
 from dashboard import viaje as v
 from web import viaje_estado, viaje_grupo

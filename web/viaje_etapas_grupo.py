@@ -259,7 +259,6 @@ def estado(db: Session, viaje: Viaje | None, d, usuario, admin: bool, hoy: date,
         abiertos = [t for t in lap if not t.cerrado]
         abierto = abiertos[-1] if abiertos else (lap[-1] if lap else None)
         caminar = datos_viaje.es_caminata(viaje.ruta) if en_zona else datos_viaje.es_caminata(tramos[-1].ruta) if tramos else False
-        base = terminadas(tramos, zona)
         previos = [t for t in tramos if t.terminado and (t.ruta != viaje.ruta if en_zona else True)]
         auto = en_zona and any(t.auto_inicio for t in abiertos)
         total_km = sum(d.km_vivo(t) for t in abiertos)   # the saved km of the closed tramos come from `construir`

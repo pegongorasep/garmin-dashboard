@@ -3,7 +3,6 @@ import io
 import json
 import zipfile
 
-from sqlalchemy import select
 
 from web import fusion, viajes_en_orden
 from web.modelos import Grupo, Usuario
