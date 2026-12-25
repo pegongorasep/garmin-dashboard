@@ -152,7 +152,7 @@ const VIAJE_ORDEN = (() => {
       const marca = e.id === ops.estado.sel ? sv("circle", { r: r + 8, fill: "none", stroke: "var(--focus)", "stroke-width": 2.5 }) : null;
       const boton = sv("g", { transform: `translate(${x.toFixed(1)} ${y.toFixed(1)})`, role: "button", tabindex: "0", class: "vo-nodo",
         "data-etapa": e.id, "aria-label": etiquetaEtapa(e), "aria-pressed": String(e.id === ops.estado.sel) },
-      sv("circle", { r: 18, fill: "transparent" }), marca, ...glifoDe(e, r));
+      sv("circle", { r: 26, fill: "transparent" }), marca, ...glifoDe(e, r));
       boton.addEventListener("click", () => ops.tocar(e.id));
       boton.addEventListener("keydown", (ev) => {
         if (ev.key !== "Enter" && ev.key !== " ") return;
@@ -162,7 +162,7 @@ const VIAJE_ORDEN = (() => {
       svg.append(boton);
       puntos.push({ x, y, r: r + 4, texto: fin.nombre, fuerte: true });
     });
-    colocarLetreros(svg, puntos, puntosXY, ANCHO, alto, pieza === null ? 12 : 11.5);
+    colocarLetreros(svg, puntos, puntosXY, ANCHO, alto, pieza === null ? 13 : 12.5);
     const aqui = etapas.find((e) => e.id === trip.ruta_actual);
     if (aqui && typeof CORREDOR !== "undefined") {
       const [x, y] = aXY(ultimo(hastaKm(lineaDe(aqui), Math.min(aqui.km_hechos, aqui.km))));
@@ -333,6 +333,7 @@ const VIAJE_ORDEN = (() => {
       puedeElegir,
       dibujar,
       tocar: (id, soloVer, desde = ".vo-nodo") => {
+        if (!trip.activo) return;   // before starting there is nothing to do with a stage: the start panel is the only action
         ops.estado.sel = !soloVer && ops.estado.sel === id ? null : id;
         dibujar(`${desde}[data-etapa="${id}"]`);
       },

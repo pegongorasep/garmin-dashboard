@@ -425,7 +425,7 @@
 .vo-card { display: grid; gap: var(--space-8); padding: var(--space-16); grid-template-columns: minmax(0, 1fr); }
 .vo-t { margin: 0; font-size: var(--text-l); line-height: 1.4; }
 .vo-meta { margin: 0; font-weight: 600; min-height: 1.4em; }
-.vo-sub { margin: 0; color: var(--ink-2); font-size: var(--text-s); line-height: 1.4; min-height: 2.8em; }
+.vo-sub { margin: 0; color: var(--ink-2); font-size: var(--text-s); line-height: 1.4; min-height: 4.2em; }
 .vo-h { margin: var(--space-8) 0 0; font-size: var(--text-s); line-height: 1.4; color: var(--ink-2); font-weight: 600; }
 .vo-mapa { display: block; width: 100%; height: auto; border-radius: var(--radius-inner); }
 .vo-nodo { cursor: pointer; }
@@ -433,7 +433,7 @@
 .vo-leyenda { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-4) var(--space-12); font-size: var(--text-xs); color: var(--ink-2); }
 .vo-leyenda li { display: flex; align-items: center; gap: var(--space-4); }
 .vo-forma { width: 22px; height: 22px; flex: none; }
-.vo-hueco { min-height: 14em; border: 1px solid var(--grid); border-radius: var(--radius-inner); padding: var(--space-12); display: grid; align-content: start; gap: var(--space-8); }
+.vo-hueco { min-height: 19em; border: 1px solid var(--grid); border-radius: var(--radius-inner); padding: var(--space-12); display: grid; align-content: start; gap: var(--space-8); }
 .vo-hueco h3, .vo-llego h3 { margin: 0; font-size: var(--text-l); line-height: 1.4; }
 .vo-hueco p { margin: 0; line-height: 1.4; }
 .vo-pista, .vo-detalle, .vo-quien { color: var(--ink-2); font-size: var(--text-s); }
