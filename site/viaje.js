@@ -622,7 +622,7 @@ const VIAJE = (() => {
         const target = raiz.querySelector("#" + foco);
         if (target) target.focus({ preventScroll: true });
       }
-      esperarSola(raiz, sola, tarjeta);
+      if (!pasaporte) esperarSola(raiz, sola, tarjeta);   // the scene waits for the map: the passport is what was asked for
     }
     dibujar(foco0);
     abrirCambioPedido(raiz, d);

@@ -1795,3 +1795,10 @@ def test_map_hides_a_name_that_would_overlap_another_instead_of_drawing_it_on_to
     from pathlib import Path
     mapa = (Path(__file__).resolve().parent.parent / "site" / "viaje_mapa.js").read_text(encoding="utf-8")
     assert "if (spot && !big && idx !== 0 && clashes(" in mapa
+
+
+def test_sim6_b4_the_personal_passport_never_plays_the_pending_departure_scene_over_itself():
+    """Sim6 B4 (item 11): «Ver pasaporte» from a festejo opened the personal trip with its «Salida» scene covering the passport."""
+    fuente = (SITE / "viaje.js").read_text(encoding="utf-8")
+    personal = fuente.split("function pintar(")[1].split("function pantallaLlego")[0]
+    assert "if (!pasaporte) esperarSola(raiz, sola, tarjeta);" in personal   # the scene waits for the map; the passport is what was asked for
