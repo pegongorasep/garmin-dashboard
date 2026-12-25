@@ -543,7 +543,8 @@ const VIAJE = (() => {
       } catch (e) {
         enviando = false;
         raiz.classList.remove("ocupado");
-        aviso.textContent = textoError(e, "sitio.viaje.fallo");
+        aviso.textContent = e && e.status === 400 ? T("sitio.viaje.no_se_puede") : textoError(e, "sitio.viaje.fallo");
+        aviso.scrollIntoView({ block: "nearest" });
         if (boton) boton.focus();
       }
     }
@@ -690,7 +691,8 @@ const VIAJE = (() => {
           ops.recargar(T("sitio.viaje.g_sin_permiso"));
           return;
         }
-        aviso.textContent = textoError(e, "sitio.viaje.fallo");
+        aviso.textContent = e && e.status === 400 ? T("sitio.viaje.no_se_puede") : textoError(e, "sitio.viaje.fallo");
+        aviso.scrollIntoView({ block: "nearest" });
         if (boton) boton.focus();
       }
     }

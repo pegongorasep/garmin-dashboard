@@ -1369,6 +1369,7 @@
 "sitio.viaje.nivel_km": "Nivel {n} · {km} {u}",
 "sitio.viaje.nivel_mapa": "Mapa",
 "sitio.viaje.nivel_pas": "Pasaporte",
+"sitio.viaje.no_se_puede": "Esa ruta no se puede elegir ahora. Elige otra de este mismo país; para cambiar de país hay que terminar la ruta.",
 "sitio.viaje.otra_vez": "Hacerla otra vez",
 "sitio.viaje.pais_etq": "País del viaje",
 "sitio.viaje.parte_desde_entrada": "Cuenta desde que entraste al grupo",
