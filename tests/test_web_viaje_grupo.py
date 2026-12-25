@@ -15,7 +15,7 @@ from ayudas import csrf_de, liga, post_grupos
 D = date
 DIA = lambda n: datetime(2026, 11, n, 18, 0, tzinfo=timezone.utc)   # noqa: E731
 CLAVES = {"estado", "puede_elegir", "es_admin", "pais", "paises", "mapa", "ruta", "km", "pct", "faltan", "textos", "rutas", "personas", "otros", "previa", "pasaporte", "version", "puede_version", "n_personas"}
-CLAVES_PERSONA = {"nombre", "color", "km", "pct", "yo", "foto"}
+CLAVES_PERSONA = {"nombre", "color", "km", "pct", "yo", "foto", "puesto"}
 
 
 KM_REDONDOS = {"progreso": 35, "izamal": 70}   # the trips of this file on these routes measure this much (round numbers), whatever the group size
@@ -172,6 +172,16 @@ def test_iniciar_reparto_alfabetico_sin_ranking_y_privacidad(m):
     assert "2026-" not in texto and "@" not in texto   # nunca fechas, correos ni ids
     en_curso = [x for x in r["rutas"] if x["en_curso"]]
     assert [x["id"] for x in en_curso] == ["progreso"] and en_curso[0]["avance_km"] == 18.0
+
+
+def test_each_person_carries_a_ranking_position_by_km_descending(m):
+    """Sim6 F1: the list paints a ranking (most km first, ties alphabetical) with no percentage; the payload order stays alphabetical (map)."""
+    m.elegir("progreso")
+    m.corre("Carla", 21, 3.0)
+    m.corre("Ana", 21, 3.0)
+    m.corre("Beto", 22, 9.0)
+    r = m.ver("Beto").json()
+    assert [(p["nombre"], p["puesto"]) for p in r["personas"]] == [("Ana P", 2), ("Beto P", 1), ("Carla P", 3)]
 
 
 def test_nombres_repetidos_y_mismo_nombre_en_tarjetas(web_ctx):

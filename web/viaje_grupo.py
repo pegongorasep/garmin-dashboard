@@ -694,6 +694,9 @@ def _personas(d: _Datos, tramos: list[ViajeTramo], ruta_km: float, yo: int, tota
                          "pct": pcts[i], "yo": f["usuario_id"] == yo, "foto": d.fotos.get(f["usuario_id"])})
     salen, pueden = v.peloton([{"color": color[f["usuario_id"]], "foto": d.fotos.get(f["usuario_id"]), "reloj": f["usuario_id"] in d.relojes, "km": f["bruto"],
                                 "yo": f["usuario_id"] == yo, "viste": d.viste.get(f["usuario_id"]), "mascota": d.mascotas.get(f["usuario_id"])} for f in nombrados], EN_ESCENAS, EN_MAPA)
+    por_km = sorted(range(len(personas)), key=lambda i: (-personas[i]["km"], i))   # the ranking the list paints: most km first, ties alphabetical
+    for puesto, i in enumerate(por_km, 1):
+        personas[i]["puesto"] = puesto
     corredores = [{"color": q["color"], "foto": q["foto"], "reloj": q["reloj"], "mapa": q["mapa"], "yo": q["yo"], **({"viste": q["viste"]} if q["viste"] else {}),
                    **({"mascota": q["mascota"]} if q["mascota"] else {})} for q in salen]
     peloton = {"corredores": corredores, "mas_mapa": pueden - sum(q["mapa"] for q in corredores), "mas": pueden - len(corredores)}

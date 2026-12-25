@@ -327,7 +327,7 @@ a.hoy-linea { color: var(--accent); }
 .sn-panel.sn-abierto .sn-panel-i { visibility: visible; transition: visibility 0s; }
 .sn-panel .sn-monitos { min-height: 0; }
 .sn-caja { box-sizing: border-box; margin-top: var(--space-8); padding: var(--space-12) var(--space-8); border-radius: var(--radius-card); background: color-mix(in srgb, var(--ink) 5%, var(--surface)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 12%, transparent); }
-.sn-integrantes { display: flex; justify-content: center; margin-top: var(--space-8); }
+.sn-integrantes { display: flex; justify-content: center; margin-top: var(--space-8); margin-bottom: var(--space-16); }   /* clears the bottom bar */
 @media (prefers-reduced-motion: reduce) { .sn-panel, .sn-pastilla, .sn-ver .ico, .sn-panel-i { transition: none; } }
 .gm-todos { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-8); max-width: calc(4 * 72px + 3 * var(--space-8)); margin-inline: auto; overflow: visible; padding-inline: 0; }   /* a lo más 4 por renglón; el último renglón también al centro */
 .gm-todos .gm-uno { flex: none; width: 72px; max-width: 72px; align-content: start; }

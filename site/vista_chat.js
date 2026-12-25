@@ -502,6 +502,7 @@ function chatLleno(S, r) {
       const j = await chatPost(`${url}/silenciar`, { silenciado: S.silenciado ? "0" : "1" });
       S.silenciado = !!j.silenciado;
       textoSilencio();
+      S.caja.aviso(T(S.silenciado ? "sitio.chat.silenciado_ok" : "sitio.chat.activado_ok"));   // in the composer's one-line slot
     } catch (e) { S.caja.error(chatTextoError(e, "sitio.chat.err_accion")); }
     silenciar.disabled = false;
   } });

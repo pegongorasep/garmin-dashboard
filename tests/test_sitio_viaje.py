@@ -1818,3 +1818,26 @@ console.log(JSON.stringify({ out, actual: d.ruta.id }));
 """, estado="sin_empezar")
     for ruta_id, (texto, quieta) in r["out"].items():
         assert (texto, quieta) == (("g_van_en_esta", True) if ruta_id == r["actual"] else ("cambiar_a_esta", False)), ruta_id
+
+
+@con_node
+def test_the_group_list_is_a_ranking_without_percent_and_the_change_confirm_says_the_km_carried():
+    """Sim6 F1: most km first, «Tú» marked, the gray bucket last, no «%»; in the change window the confirm says what they keep."""
+    gente = [{"nombre": "Ana", "color": 1, "km": 3, "pct": 9, "yo": True, "foto": None, "puesto": 2},
+             {"nombre": "Beto", "color": 2, "km": 9, "pct": 25, "yo": False, "foto": None, "puesto": 1}]
+    vista = {"km": 14, "pct": 40, "resumen": "r", "linea": "l", "mini": "m", "mapa_alt": "a", "personas": gente, "otros": {"km": 2, "pct": 6}}
+    r = _pantalla("""
+T = (k, v) => k.replace("sitio.viaje.", "") + (v ? JSON.stringify(v) : "");
+const txt = (n) => (n.texto !== undefined ? n.texto : (n.hijos || []).map(txt).join(" "));
+VIAJE.pintarGrupo(raiz, { ...d, estado: "sin_ruta", ruta: null, cambio: true, n_personas: 3, puede_elegir: true,
+  rutas: d.rutas.map((x) => ({ ...x, vista: VISTA, llevaria: x.id === "progreso" ? { km: 22.5, guardados: 0, total: 35, casi: false, texto: "t", detalle: "d" } : null })) },
+  { url: "/api/grupos/3/viaje/elegir", csrf: "c" });
+const filas = raiz.querySelectorAll("li").map(txt);
+el("v-fila-progreso").toca("click");
+el("v-accion").toca("click");
+console.log(JSON.stringify({ filas, confirma: txt(document.body.hijos.at(-1)) }));
+""".replace("VISTA", json.dumps(vista)))
+    km = [f for f in r["filas"] if "g_km_de" in f][:3]
+    assert len(km) == 3 and "Beto" in km[0] and "Tú" not in km[0] and "g_tu" in km[1] and "g_otros" in km[2]   # the stub T keeps the key
+    assert not any("pct" in f or "%" in f for f in km)
+    assert 'g_elegir_lleva{"km":"22.5"}' in r["confirma"]

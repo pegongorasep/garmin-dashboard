@@ -191,6 +191,7 @@
     const enviar = h("button", { type: "submit", class: "cc-enviar", "aria-label": enviarTxt, title: enviarTxt, disabled: true },
       ico("enviar"));
     const error = h("p", { class: "cc-error", role: "alert" });
+    const decir = (t) => { error.textContent = t || ""; error.classList.remove("cc-ok"); };
     const cerca = max - 100;   // la cuenta solo se ve cuando ya falta poco
     let adjunto = null;   // adjunto: { blob, vista }
     let enviando = false;
@@ -238,7 +239,7 @@
         const file = archivo.files && archivo.files[0];
         archivo.value = "";
         if (!file) return;
-        error.textContent = "";
+        decir("");
         adjunto = await achicarFoto(file);
         pintarPrevia();
         ajustar();
@@ -256,17 +257,17 @@
         recordados.clear();
         cierraMenu();
         adjunto = null;
-        error.textContent = "";
+        decir("");
         pintarPrevia();
         ajustar();
         campo.focus();
-        try { onEnviar(aMandar, blob, vista); } catch (err) { error.textContent = err && err.message ? err.message : ""; }
+        try { onEnviar(aMandar, blob, vista); } catch (err) { decir(err && err.message ? err.message : ""); }
         return;
       }
       enviando = true;
       enviar.disabled = true;
       enviar.classList.add("en-espera");
-      error.textContent = "";
+      decir("");
       const aEnviar = fichasMenciones(texto);
       if (adjunto) {
         enviar.title = enviar.ariaLabel = foto.subiendo;
@@ -280,7 +281,7 @@
         cierraMenu();
         adjunto = null;
       } catch (err) {
-        error.textContent = err && err.message ? err.message : "";
+        decir(err && err.message ? err.message : "");
       }
       enviando = false;
       enviar.classList.remove("en-espera");
@@ -381,7 +382,7 @@
     campo.addEventListener("blur", () => setTimeout(() => { if (!form.contains(document.activeElement)) cierraMenu(); }, 150));
     const toque = !!(window.matchMedia && matchMedia("(pointer: coarse)").matches);
     campo.addEventListener("input", () => {
-      error.textContent = "";
+      decir("");
       ajustar();
     });
     campo.addEventListener("keydown", (e) => {
@@ -397,7 +398,8 @@
     const form = h("form", { class: "cc", onsubmit: onSubmit },
       previa, h("div", { class: "cc-fila" }, h("div", { class: "cc-pastilla" }, campo, adjuntar), enviar, archivo),
       h("div", { class: "cc-pie" }, error, cuenta));
-    form.error = (t) => { error.textContent = t || ""; };
+    form.error = (t) => decir(t);
+    form.aviso = (t) => { decir(t); error.classList.add("cc-ok"); };   // a calm note in the same one-line slot (no height change)
     form.foco = () => campo.focus();
     form.valor = () => campo.value;
     return form;

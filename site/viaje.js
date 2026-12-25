@@ -703,7 +703,9 @@ const VIAJE = (() => {
       if (people < 2) return enviar(x.id, boton, sentido);
       const alt = est.version && x.versiones && x.version !== est.version ? x.versiones[est.version] : null;
       const longitud = T("sitio.viaje.km_ruta", { km: U.dist((alt || x).km, 1) });
-      const texto = T("sitio.viaje.g_elegir_x", { ruta: x.nombre, km: longitud, n: people });
+      const carried = x.llevaria && x.llevaria.km >= 0.1 ? U.dist(x.llevaria.km, 1) : 0;   // km already done: they move to the new route
+      const lleva = d.cambio && carried ? " " + T("sitio.viaje.g_elegir_lleva", { km: fmt(carried, carried % 1 ? 1 : 0) }) : "";
+      const texto = T("sitio.viaje.g_elegir_x", { ruta: x.nombre, km: longitud, n: people }) + lleva;
       let confirmed = false;
       dialogoConfirma(T("sitio.viaje.g_elegir_t"), texto, T("sitio.viaje.g_elegir_si"), T("sitio.viaje.abandonar_no"),
         () => { confirmed = true; enviar(x.id, boton, sentido); },
@@ -745,16 +747,17 @@ const VIAJE = (() => {
 
     function leyenda(x) {
       const { personas, otros } = x.vista;
-      const filas = personas.map((p) =>
-        ({ clase: "v-c" + p.color, nombre: p.yo ? T("sitio.viaje.g_tu") : p.nombre, km: p.km, pct: p.pct, foto: p.foto, color: p.color }));
-      if (otros.km > 0) filas.push({ clase: "v-c0", nombre: T("sitio.viaje.g_otros"), km: otros.km, pct: otros.pct });
+      const ranking = [...personas].sort((a, b) => (a.puesto || 0) - (b.puesto || 0));   // most km first (Python gives the position)
+      const filas = ranking.map((p) =>
+        ({ clase: "v-c" + p.color, nombre: p.yo ? T("sitio.viaje.g_tu") : p.nombre, km: p.km, foto: p.foto, color: p.color }));
+      if (otros.km > 0) filas.push({ clase: "v-c0", nombre: T("sitio.viaje.g_otros"), km: otros.km });
       const cara = (f) => {
         if (f.color === undefined) return h("span", {});
         return DS.avatar({ iniciales: f.nombre.slice(0, 1).toUpperCase(), color: f.color, foto: f.foto });
       };
       const item = (f) => {
         const kmTexto = fmt(U.dist(f.km, 1), U.dist(f.km, 1) % 1 ? 1 : 0);
-        const cifras = T("sitio.viaje.g_km_de", { km: kmTexto, total: U.total(x.km), pct: fmt(f.pct, 0) });
+        const cifras = T("sitio.viaje.g_km_de", { km: kmTexto, total: U.total(x.km) });
         return h("li", {}, h("span", { class: "v-muestra " + f.clase, "aria-hidden": "true" }), cara(f),
           h("span", { class: "v-ln" }, f.nombre), h("span", { class: "v-lk" }, cifras));
       };
