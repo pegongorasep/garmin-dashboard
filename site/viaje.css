@@ -128,6 +128,7 @@
 .v-menu button:hover { background: var(--ring); }
 .v-mas:focus-visible, .v-menu button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 /* Con una sola ruta (en curso) no hay nada que mirar aparte: sin renglones reservados, y el ⋯ comparte la última línea en vez de ocupar otra. */
+.v-version[hidden] { display: none; }
 .v-cuerpo:has(> .v-paneles[role="group"]) :is(.v-sec, .v-mini, .v-version) { min-height: 0; }
 .v-cuerpo:has(> .v-paneles[role="group"]) :is(.v-mini, .v-aviso, .v-version):empty { display: none; }
 .v-cuerpo:has(> .v-pie):has(> .v-paneles[role="group"]) { position: relative; }

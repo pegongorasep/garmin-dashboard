@@ -208,10 +208,13 @@ const VIAJE = (() => {
     }, svgDib(x.dibujo), h("span", { class: "v-rn" }, x.nombre), chicos[j], h("span", { class: "v-slot" }, insignia(x))));
     const fila = solo ? null : h("div", { class: "v-fila-rutas", role: "group", "aria-label": T("sitio.viaje.rutas_t") }, botones);
     const refs = [];   // the lines the version selector swaps, per panel
+    // looking at other routes there is no version selector (`puede_version` false): the version line reserves nothing
+    const sinSelector = d.puede_version === false;
+    const hayVersion = !sinSelector || vistas.some((x) => x.vista.version);
     const paneles = vistas.map((x) => {
       const num = h("div", { class: "v-num" }, x.vista.resumen);
       const barra = barraNodo(x.vista.pct, nombreDe(x));
-      const etq = h("p", { class: "v-version" }, x.vista.version || "");
+      const etq = h("p", { class: "v-version", hidden: !hayVersion }, x.vista.version || "");
       const sec = h("p", { class: "v-sec" }, x.vista.linea);
       const mini = h("p", { class: "v-mini" }, x.vista.mini);
       refs.push({ num, barra, etq, sec, mini });
