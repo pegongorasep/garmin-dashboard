@@ -49,10 +49,11 @@ def hechas(db: Session, uid: int, zona: str) -> dict[str, int]:
     return out
 
 
-def largo_nuevo(zona: str, ruta_id: str, caminando: bool | None = None) -> float:
-    """What a stage measures for a person on their own: a third of the team length, half of that walking. Exact float."""
+def largo_nuevo(zona: str, ruta_id: str, caminando: bool | None = None, solo: bool = True) -> float:
+    """What a stage measures: for a person on their own a third of the team length; for a group (`solo` False) the team length, whatever its
+    size; half of that walking. Exact float."""
     equipo = next(s["km"] for s in orden.load(zona)["stages"] if s["id"] == base_de(ruta_id))
-    return etapas.stage_km(equipo, alone=True, walking=datos_viaje.es_caminata(ruta_id) if caminando is None else caminando)
+    return etapas.stage_km(equipo, alone=solo, walking=datos_viaje.es_caminata(ruta_id) if caminando is None else caminando)
 
 
 def _largo(db: Session, viaje: Viaje, ruta_id: str) -> float:
@@ -61,7 +62,8 @@ def _largo(db: Session, viaje: Viaje, ruta_id: str) -> float:
     return km_ruta if en_curso and km_ruta else largo_nuevo(viaje.pais, ruta_id)
 
 
-def _abrir(db: Session, viaje: Viaje, uid: int, ruta_id: str, hoy: date, abierto: date | None = None, auto: bool = False) -> ViajeTramo:
+def _abrir(db: Session, viaje: Viaje, uid: int, ruta_id: str, hoy: date, abierto: date | None = None, auto: bool = False,
+           repite: bool = False) -> ViajeTramo:
     """Opens a tramo on `ruta_id` after the last one (which must be closed): same `desde`, the discount grows by what was spent, so what was walked
     since stays on the new stage. No cap on leftovers."""
     ant = viaje_estado._ultimo(db, viaje)
@@ -71,7 +73,7 @@ def _abrir(db: Session, viaje: Viaje, uid: int, ruta_id: str, hoy: date, abierto
         previo_hoy = sum(km for f, km in viaje_km.de_persona(db, uid, hoy) if f == hoy)
     desde, descuento, previo = v.siguiente_tramo(ant, hoy, previo_hoy, viaje_estado._descuento(db, uid, ant) if ant is not None else None)
     t = ViajeTramo(viaje_id=viaje.id, ruta=ruta_id, usuario_id=viaje.usuario_id or uid, desde=desde, descuento_km=descuento, previo_km=previo,
-                   sentido="ida", abierto=abierto or hoy, km_ruta=_largo(db, viaje, ruta_id), auto_inicio=True if auto else None)
+                   sentido="ida", abierto=abierto or hoy, km_ruta=_largo(db, viaje, ruta_id), auto_inicio=True if auto else None, repite=True if repite else None)
     viaje.ruta, viaje.sentido, viaje.abandonado = ruta_id, "ida", False
     db.add(t)
     db.flush()
@@ -111,11 +113,21 @@ def revisar(db: Session, usuario: Usuario, viaje: Viaje, hoy: date, fecha_minima
     viaje_estado._reparar_cerrados(db, usuario.id, viaje, tramos)
     zona = viaje.pais
     llegadas: list[dict] = []
+    done = set(hechas(db, usuario.id, zona))
     for _ in range(SALIDA_MAX):
         t = tramos[-1] if tramos and not tramos[-1].cerrado else None
         ruta = viaje_largo.de_tramo(zona, t, False) if t is not None else None
         if ruta is None:
             break
+        if not t.repite and base_de(t.ruta) in done:
+            # the stage became done from outside (the group finished it): it closes with no km of its own, so the km walked go to the next stage
+            t.km_fijo, t.cerrado = 0.0, True
+            viaje.ruta = viaje.sentido = None
+            db.flush()
+            proxima = siguiente(zona, tramos, done, t.ruta)
+            tramos.append(_abrir(db, viaje, usuario.id, proxima, hoy, auto=True, repite=base_de(proxima) in done))
+            db.commit()
+            continue
         previos = viaje_largo.previos(zona, [x for x in tramos if x.cerrado and x.ruta == ruta["id"]], False)
         acts = viaje_estado._acts(db, usuario.id, t)
         ll = v.llegada(acts, ruta["km"] - previos, t.desde, viaje_km.descuento_de(t, acts))
@@ -131,10 +143,10 @@ def revisar(db: Session, usuario: Usuario, viaje: Viaje, hoy: date, fecha_minima
         db.refresh(t)
         viaje_lugares.sumar_sello(db, usuario.id, zona, ruta["id"], "p", fecha, "ida")
         viaje.ruta = viaje.sentido = None
-        done = hechas(db, usuario.id, zona)
-        proxima = siguiente(zona, tramos, set(done), ruta["id"])
+        done.add(base_de(ruta["id"]))
+        proxima = siguiente(zona, tramos, done, ruta["id"])
         db.flush()
-        nuevo = _abrir(db, viaje, usuario.id, proxima, hoy, abierto=fecha, auto=True)
+        nuevo = _abrir(db, viaje, usuario.id, proxima, hoy, abierto=fecha, auto=True, repite=base_de(proxima) in done)
         tramos.append(nuevo)
         llegadas.append({"ruta": ruta["id"], "fecha": fecha, "sobrante": ll["sobrante"]})
     if llegadas:
@@ -228,7 +240,7 @@ def elegir(db: Session, usuario: Usuario, zona: str, ruta: str | None, hoy: date
         return llegada
     if abierto is not None:
         viaje_estado._cerrar(db, usuario, viaje, abierto)
-    _abrir(db, viaje, usuario.id, ruta_id, hoy)
+    _abrir(db, viaje, usuario.id, ruta_id, hoy, repite=oferta.action == "repeat")
     db.commit()
     return revisar(db, usuario, viaje, hoy, fecha_minima=hoy) or llegada
 
@@ -268,6 +280,55 @@ def _faltan_a(secuencia: list, done, desde: str, hasta: str, restante: float, la
     return round(total, 1)
 
 
+def construir(zona: str, idioma: str, *, activo: bool, propios: list[ViajeTramo], veces: dict, abierto: ViajeTramo | None, km_abierto: float,
+               caminar: bool, grupo: bool, largo_nuevo_de, proxima: str, anterior: str | None, cerrados_de) -> dict:
+    """One ordered trip as the screen needs it (the same for a person and for a group). `propios` = the tramos of this zone; `veces` = {stage: times
+    done}; `abierto` = a tramo of the stage under way (its `km_ruta` is the length) and `km_abierto` = what it has done (a group: all the members);
+    `largo_nuevo_de(route id)` = what a stage starting now measures; `proxima` = the stage the next stamp is for; `anterior` = the route id of
+    the arrival that opened the stage under way (None when it was chosen); `cerrados_de(route id)` = the closed tramos that count for its lap."""
+    secuencia = orden.stage_ids(zona)
+    done = set(veces)
+    sufijo = datos_viaje.SUFIJO_CAMINATA if caminar else ""
+    aside = _a_medias(zona, propios, done)
+    etapas_json, largos, restos = [], {}, {}
+    for etapa in orden.load(zona)["stages"]:
+        sid = etapa["id"]
+        en_curso_id = next((x for x in (sid, sid + datos_viaje.SUFIJO_CAMINATA) if abierto is not None and abierto.ruta == x), None)
+        cerrados = {rid: cerrados_de(rid) for rid in (sid, sid + datos_viaje.SUFIJO_CAMINATA)}
+        guardado = {rid: viaje_largo.previos(zona, ts, grupo) for rid, ts in cerrados.items()}
+        rid = en_curso_id or (aside if aside and base_de(aside) == sid else None) or sid + sufijo
+        ruta = viaje_largo.de_tramo(zona, abierto, grupo, idioma) if en_curso_id else None
+        if ruta is None:
+            _, lap, largo = viaje_largo.vuelta_abierta(zona, cerrados[rid], grupo)
+            ruta = orden.route(zona, rid, largo if lap and largo else largo_nuevo_de(rid), idioma)
+        hecho_km = guardado[rid] + (km_abierto if en_curso_id else 0.0)
+        oferta = etapas.offer(secuencia, done, sid)
+        estado_etapa = ("en_curso" if en_curso_id else "hecha" if sid in done else "cerrada" if oferta.action == "locked"
+                        else "a_medias" if aside and base_de(aside) == sid else "abierta")
+        largos[sid], restos[sid] = ruta["km"], max(0.0, ruta["km"] - hecho_km)
+        etapas_json.append({
+            "id": sid, "nombre": ruta["nombre"], "dato": ruta["dato"], "km": round(ruta["km"], 1), "km_equipo": etapa["km"], "meta": etapa["goal"],
+            "estado": estado_etapa, "hecha": sid in done, "veces": veces.get(sid, 0), "accion": oferta.action,
+            "terminar_primero": None if oferta.action != "locked" else {
+                "id": oferta.finish_first, "nombre": orden.route(zona, oferta.finish_first, None, idioma)["nombre"]},
+            "km_hechos": round(hecho_km, 1), "faltan": round(restos[sid], 1),
+            "salida": {"id": ruta["salida"]["id"], "nombre": ruta["salida"]["nombre"], "lon": ruta["salida"]["lon"], "lat": ruta["salida"]["lat"]},
+            "pueblos": _pueblos(ruta, hecho_km)})
+    actual = base_de(abierto.ruta) if abierto is not None else None
+    metas = [s["id"] for s in orden.load(zona)["stages"] if s["goal"]]
+    meta = next((m for m in [*secuencia[secuencia.index(proxima):], *secuencia[:secuencia.index(proxima)]] if m in metas), None)
+    nombre_de = {e["id"]: e["nombre"] for e in etapas_json}
+    llego = abierto is not None and bool(abierto.auto_inicio) and anterior is not None and base_de(anterior) in done
+    ultima = {"id": base_de(anterior), "nombre": nombre_de[base_de(anterior)], "meta": base_de(anterior) in metas} if llego else None
+    return {
+        "pais": zona, "nombre": orden.load(zona)["name"][idioma if idioma == "en" else "es"], "activo": activo, "version": "caminar" if caminar else "correr",
+        "ruta_actual": actual, "etapas": etapas_json, "completo": len(done) >= len(secuencia),
+        "siguiente_sello": {"id": proxima, "nombre": nombre_de[proxima], "faltan": round(restos[proxima], 1)},
+        "siguiente_meta": None if meta is None else {"id": meta, "nombre": nombre_de[meta],
+                                                      "faltan": _faltan_a(secuencia, done, proxima, meta, restos[proxima], largos)},
+        "ultima_llegada": ultima, "llego_meta": bool(ultima and ultima["meta"])}
+
+
 def estado(db: Session, usuario: Usuario, viaje: Viaje | None, hoy: date, idioma: str = "es") -> dict:
     """`orden` of GET /api/viaje for a person with the switch on: one entry per ordered trip. Python decides everything the screen paints:
     {viajes: [{pais, nombre, activo, version, ruta_actual, etapas: [{id, nombre, dato, km, km_equipo, meta, estado, hecha, veces, accion,
@@ -276,63 +337,22 @@ def estado(db: Session, usuario: Usuario, viaje: Viaje | None, hoy: date, idioma
     salida = []
     tramos_todos = viaje_estado._tramos(db, viaje) if viaje is not None else []
     for zona in orden.TRIPS:
-        secuencia = orden.stage_ids(zona)
         propios = [t for t in tramos_todos if orden.zone_of(t.ruta) == zona]
         activo = viaje is not None and viaje.pais == zona
         abierto = viaje_estado.tramo_abierto(db, viaje) if activo and viaje.ruta is not None else None
-        veces = hechas(db, usuario.id, zona)
-        done = set(veces)
         if abierto is not None:
             caminar = datos_viaje.es_caminata(abierto.ruta)
         elif propios:
             caminar = datos_viaje.es_caminata(propios[-1].ruta)
         else:
             caminar = viaje_km.version_sugerida(db, usuario.id, hoy) == "caminar"
-        sufijo = datos_viaje.SUFIJO_CAMINATA if caminar else ""
-        aside = _a_medias(zona, propios, done)
-        km_abierto = viaje_estado._km_del_tramo(db, usuario, abierto) if abierto is not None else 0.0
-        etapas_json, largos, restos = [], {}, {}
-        for etapa in orden.load(zona)["stages"]:
-            sid = etapa["id"]
-            # the length this stage has for the person: the lap under way keeps the one it started with
-            en_curso_id = next((x for x in (sid, sid + datos_viaje.SUFIJO_CAMINATA) if abierto is not None and abierto.ruta == x), None)
-            cerrados = {rid: _cerrados_de(propios, rid) for rid in (sid, sid + datos_viaje.SUFIJO_CAMINATA)}
-            guardado = {rid: viaje_largo.previos(zona, ts, False) for rid, ts in cerrados.items()}
-            rid = en_curso_id or (aside if aside and base_de(aside) == sid else None) or sid + sufijo
-            ruta = viaje_largo.de_tramo(zona, abierto, False, idioma) if en_curso_id else None
-            if ruta is None:
-                _, lap, largo = viaje_largo.vuelta_abierta(zona, cerrados[rid], False)
-                ruta = orden.route(zona, rid, largo if lap and largo else largo_nuevo(zona, rid), idioma)
-            hecho_km = guardado[rid] + (km_abierto if en_curso_id else 0.0)
-            oferta = etapas.offer(secuencia, done, sid)
-            estado_etapa = ("en_curso" if en_curso_id else "hecha" if sid in done else "cerrada" if oferta.action == "locked"
-                            else "a_medias" if aside and base_de(aside) == sid else "abierta")
-            largos[sid], restos[sid] = ruta["km"], max(0.0, ruta["km"] - hecho_km)
-            etapas_json.append({
-                "id": sid, "nombre": ruta["nombre"], "dato": ruta["dato"], "km": round(ruta["km"], 1), "km_equipo": etapa["km"], "meta": etapa["goal"],
-                "estado": estado_etapa, "hecha": sid in done, "veces": veces.get(sid, 0), "accion": oferta.action,
-                "terminar_primero": None if oferta.action != "locked" else {
-                    "id": oferta.finish_first, "nombre": orden.route(zona, oferta.finish_first, None, idioma)["nombre"]},
-                "km_hechos": round(hecho_km, 1), "faltan": round(restos[sid], 1),
-                "salida": {"id": ruta["salida"]["id"], "nombre": ruta["salida"]["nombre"], "lon": ruta["salida"]["lon"], "lat": ruta["salida"]["lat"]},
-                "pueblos": _pueblos(ruta, hecho_km)})
-        actual = base_de(abierto.ruta) if abierto is not None else None
-        proxima = actual or entrada(db, usuario, viaje, zona)
-        metas = [s["id"] for s in orden.load(zona)["stages"] if s["goal"]]
-        meta = next((m for m in [*secuencia[secuencia.index(proxima):], *secuencia[:secuencia.index(proxima)]] if m in metas), None)
-        nombre_de = {e["id"]: e["nombre"] for e in etapas_json}
-        previa = propios[-2] if len(propios) >= 2 and abierto is not None and propios[-1] is abierto else None
-        llego_meta = bool(abierto is not None and abierto.auto_inicio and previa is not None and previa.cerrado
-                          and base_de(previa.ruta) in done and base_de(previa.ruta) in metas)
-        ultima = {"id": base_de(previa.ruta), "nombre": nombre_de[base_de(previa.ruta)], "meta": base_de(previa.ruta) in metas} \
-            if abierto is not None and abierto.auto_inicio and previa is not None and previa.cerrado and base_de(previa.ruta) in done else None
-        salida.append({
-            "pais": zona, "nombre": orden.load(zona)["name"][idioma if idioma == "en" else "es"], "activo": activo, "version": "caminar" if caminar else "correr",
-            "ruta_actual": actual, "etapas": etapas_json, "completo": len(done) >= len(secuencia),
-            "siguiente_sello": {"id": proxima, "nombre": nombre_de[proxima], "faltan": round(restos[proxima], 1)},
-            "siguiente_meta": None if meta is None else {"id": meta, "nombre": nombre_de[meta],
-                                                          "faltan": _faltan_a(secuencia, done, proxima, meta, restos[proxima], largos)},
-            "ultima_llegada": ultima, "llego_meta": llego_meta})
+        previa = propios[-2] if len(propios) >= 2 and abierto is not None and propios[-1] is abierto and propios[-2].cerrado else None
+        salida.append(construir(
+            zona, idioma, activo=activo, propios=propios, veces=hechas(db, usuario.id, zona), abierto=abierto,
+            km_abierto=viaje_estado._km_del_tramo(db, usuario, abierto) if abierto is not None else 0.0, caminar=caminar, grupo=False,
+            largo_nuevo_de=lambda rid, z=zona: largo_nuevo(z, rid), anterior=previa.ruta if previa is not None else None,
+            proxima=base_de(abierto.ruta) if abierto is not None else entrada(db, usuario, viaje, zona),
+            cerrados_de=lambda rid, ps=propios: _cerrados_de(ps, rid)))
     return {"viajes": salida}
 
 

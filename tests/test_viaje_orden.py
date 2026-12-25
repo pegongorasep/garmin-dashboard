@@ -160,7 +160,7 @@ def test_nobody_sees_ordered_trips_without_the_switch():
     for city in viaje.ciudades():
         assert "tijuana" not in str(city).lower()
     reading = {ROOT / "web" / name for name in ("viaje_estado.py", "viaje_etapas.py", "viaje_largo.py", "viaje.py", "viaje_llegada.py",
-                                                 "mientras.py", "calculo.py", "viaje_grupo.py", "viaje_grupo_etapas.py")} | {ROOT / "viaje" / "__init__.py"}
+                                                 "mientras.py", "calculo.py", "viaje_grupo.py", "viaje_etapas_grupo.py", "viaje_lugares.py")} | {ROOT / "viaje" / "__init__.py"}
     inside = {ROOT / "viaje" / "orden", ROOT / "tests"}
     for folder in ("web", "dashboard", "site", "plan", "scripts", "viaje"):
         for path in (ROOT / folder).rglob("*"):

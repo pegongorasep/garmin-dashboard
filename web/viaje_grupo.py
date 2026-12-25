@@ -21,9 +21,10 @@ from sqlalchemy.orm import Session
 import viaje as datos_viaje
 from dashboard import viaje as v
 from dashboard.fechas import lunes
+from viaje import orden
 
 from .atleta import crudo_de
-from . import grupos, hora, perfil, premios, tubo, vestuario, viaje_km, viaje_largo, viaje_lugares, viaje_niveles
+from . import grupos, hora, perfil, premios, tubo, vestuario, viaje_etapas_grupo, viaje_km, viaje_largo, viaje_lugares, viaje_niveles
 from .deps import actual, formulario, get_db
 from .moderation.hidden import hidden_for
 from .modelos import Ajustes, Grupo, MiembroGrupo, Sello, Viaje, ViajeTramo
@@ -49,12 +50,15 @@ def hoy_de(request: Request, db: Session, usuario) -> date:
 def viaje_de(db: Session, grupo_id: int, bloquear: bool = False) -> Viaje | None:
     """`bloquear`: toma la fila hasta el commit (todo lo que abre o cierra tramos), para que dos a la vez no dejen dos abiertos."""
     q = select(Viaje).where(Viaje.grupo_id == grupo_id)
-    return db.scalar(q.with_for_update().execution_options(populate_existing=True) if bloquear else q)
+    viaje = db.scalar(q.with_for_update().execution_options(populate_existing=True) if bloquear else q)
+    if viaje is not None and viaje.pais in orden.TRIPS and not viaje_etapas_grupo.tiene(db.get(Grupo, grupo_id)):
+        viaje_etapas_grupo.apagar(db, viaje)   # the group's switch is off: the app of today must not see the ordered trip (nothing is lost)
+    return viaje
 
 
 def ruta_de(pais: str, ruta_id: str | None, idioma: str = "es") -> dict | None:
     """Una ruta de grupo o, si no, una personal del país (el grupo puede elegir las dos). Las de grupo mandan si el id se repite."""
-    if not ruta_id or pais not in datos_viaje.PAISES:
+    if not ruta_id or (pais not in datos_viaje.PAISES and pais not in orden.TRIPS):
         return None
     return datos_viaje.ruta_de(pais, ruta_id, grupo=True, idioma=idioma) or datos_viaje.ruta_de(pais, ruta_id, idioma=idioma)
 
@@ -195,6 +199,8 @@ def _revisar(db: Session, viaje: Viaje, d: _Datos, hoy: date | None) -> dict | N
     """Si ya se cruzó la meta: fija los km de todos (la actividad que cruza se recorta), marca la vuelta como terminada, deja el viaje sin
     ruta y da el sello (fecha de esa actividad) a quien está en el grupo (quien ya salió no gana nada nuevo); si ya lo tenía, le suma una ida o un regreso. Con dos aperturas a
     la vez, la segunda ve la fila ya cambiada."""
+    if viaje_etapas_grupo.es_orden(viaje):
+        return viaje_etapas_grupo.revisar(db, viaje, d, hoy)
     if viaje.ruta is None or _cruce(viaje, d) is None:
         return None
     db.flush()
@@ -334,10 +340,13 @@ def entra(db: Session, grupo_id: int, usuario_id: int, hoy: date, ahora: datetim
     propios = _de_la_ruta(_Datos.leer_tramos(db, viaje), viaje.ruta, sentido_de(viaje))
     km_ruta = propios[-1].km_ruta if propios else None
     aviso = None
-    if nuevo:
+    ordenado = viaje_etapas_grupo.es_orden(viaje)   # an ordered stage has the team length: nobody joining grows it
+    if ordenado:
+        km_ruta = km_ruta or viaje_etapas_grupo.largo_equipo(viaje, propios, viaje.ruta)
+    elif nuevo:
         km_ruta, aviso = _crecer(db, viaje, propios, len(grupos.miembros_de(db, grupo_id)))
     tramo = ViajeTramo(viaje_id=viaje.id, ruta=viaje.ruta, usuario_id=usuario_id, desde=suyo[usuario_id], descuento_km=0.0,
-                       previo_km=_km_de_hoy(db, suyo)[usuario_id], sentido=viaje.sentido, km_ruta=km_ruta)
+                       previo_km=_km_de_hoy(db, suyo)[usuario_id], sentido=viaje.sentido, km_ruta=km_ruta, abierto=suyo[usuario_id] if ordenado else None)
     db.add(tramo)
     db.flush()
     if aviso is not None:
@@ -389,10 +398,16 @@ def elegir(db: Session, grupo_id: int, pais: str, ruta_id: str, hoy: date, senti
     SU persona (su zona); sin él, todos el `hoy` dado. Con `previa` (una lista) NO escribe nada: no bloquea, no hace flush ni revisa, y deja en la lista
     los tramos nuevos y las actividades con que se contaron (`previa_cambio` los lee y luego suelta lo cambiado en memoria)."""
     solo_leer = previa is not None
+    if pais in orden.TRIPS:   # an ordered trip has its own module (and no preview: nothing is promised for a stage)
+        if solo_leer:
+            raise ValueError("sin previa")
+        return viaje_etapas_grupo.elegir(db, grupo_id, pais, ruta_id, hoy, "caminar" if datos_viaje.es_caminata(ruta_id) else "correr", ahora)
     ruta = ruta_de(pais, ruta_id)
     if ruta is None or sentido not in v.SENTIDOS:
         raise ValueError("ruta desconocida")
     viaje = viaje_de(db, grupo_id, bloquear=not solo_leer)
+    if not solo_leer and viaje_etapas_grupo.es_orden(viaje) and viaje.pais != pais:
+        viaje_etapas_grupo.dejar(db, grupo_id, pais)   # leaving an ordered trip: its stage under way stays saved
     if viaje is None and sentido == "regreso":
         raise ValueError("sin regreso")
     miembros = grupos.miembros_de(db, grupo_id)
@@ -561,7 +576,8 @@ def auto_iniciar(db: Session, grupo_id: int, hoy: date) -> bool:
     without a route, starts the recommended next one (same version as the one just finished, with the capped leftovers of `elegir`), marks
     its tramos `auto_inicio` and writes ONE chat line «the trip to X started (nobody had chosen)». Idempotent. True if it started one."""
     viaje = viaje_de(db, grupo_id)
-    if viaje is None or viaje.ruta is not None or viaje.abandonado or viaje.llegada is None or (hoy - viaje.llegada).days <= AUTO_DIAS_GRUPO:
+    if viaje is None or viaje.ruta is not None or viaje.abandonado or viaje.llegada is None or (hoy - viaje.llegada).days <= AUTO_DIAS_GRUPO \
+            or viaje_etapas_grupo.es_orden(viaje):   # an ordered trip starts its next stage at once
         return False
     viaje = viaje_de(db, grupo_id, bloquear=True)   # only now the row is locked; a second request sees the route already open
     if viaje.ruta is not None:
@@ -631,7 +647,7 @@ def abandonar(db: Session, grupo_id: int, ruta_id: str, hoy: date) -> None:
     if viaje is None:
         return
     revisar(db, grupo_id, hoy, commit=False)
-    if viaje.ruta is None or viaje.ruta != ruta_id:
+    if viaje.ruta is None or viaje.ruta != ruta_id or viaje_etapas_grupo.es_orden(viaje):   # an ordered trip is left by choosing another stage or trip
         return
     d = _Datos(db, viaje, grupo_id)
     for t in d.tramos:
@@ -840,7 +856,7 @@ def _joined_late(tramos, uid: int) -> bool:
 def _tarjeta_hoy(db: Session, grupo_id: int, yo: int, hoy: date, idioma: str, pendientes: list | None = None) -> dict | None:
     """La tarjeta de Hoy de un grupo (sin su id ni su nombre) o None si no hay nada que mostrar. Revisa la llegada y hace commit."""
     viaje = viaje_de(db, grupo_id)
-    if viaje is None:
+    if viaje is None or viaje_etapas_grupo.es_orden(viaje):   # the Hoy card of an ordered trip comes with its screen (B3)
         return None
     if auto_iniciar(db, grupo_id, hoy):
         viaje = viaje_de(db, grupo_id)
@@ -955,6 +971,9 @@ def armar(db: Session, request: Request, usuario, grupo: Grupo, admin: bool, pai
             d = _Datos(db, viaje, grupo.id, hoy, miembros=True, viewer=usuario.id)
         _lugares(db, viaje, d)
         db.commit()
+    en_orden = {"orden": viaje_etapas_grupo.estado(db, viaje, d, usuario, admin, hoy, idioma)} if viaje_etapas_grupo.tiene(grupo) else {}
+    if viaje_etapas_grupo.es_orden(viaje):   # the rest of the answer is the one of a group with no trip; the stages are in `orden`
+        viaje, d.tramos = None, []
     cambio = cambio_auto(db, viaje, hoy)
     es_admin = admin
     admin = puede_elegir(admin, viaje, cambio)   # from here on «admin» means «may choose the route»: texts and `puede_elegir` follow it
@@ -1060,7 +1079,8 @@ def armar(db: Session, request: Request, usuario, grupo: Grupo, admin: bool, pai
             "es_admin": es_admin, "puede_elegir": admin, "n_personas": sum(1 for m, _ in d.miembros if not m.pausado),
             **({"cambiar_semana": True} if _cambio_visible(d.tramos, estado, cambio, previa, hoy) else {}),
             **({"admin_nombre": _quien_administra(db, grupo.id, d.miembros, usuario.id)[1]} if not es_admin and d.miembros else {}),
-            **({"mi_tarde": True} if _joined_late(tramos_ruta, usuario.id) else {}), "personas": personas, "otros": otros, "pasaporte": _pasaporte_de(db, request, usuario, hoy)}
+            **({"mi_tarde": True} if _joined_late(tramos_ruta, usuario.id) else {}), "personas": personas, "otros": otros, "pasaporte": _pasaporte_de(db, request, usuario, hoy),
+            **en_orden}
 
 
 def _cambiar_semana_hoy(db: Session, grupo_id: int, d: "_Datos", tramos: list, llego: bool, hoy: date, yo: int) -> dict:
@@ -1121,6 +1141,8 @@ def elegir_ruta(gid: int, request: Request, form=Depends(formulario), usuario=De
     version = version_pedida(form, ruta)
     if version is None:
         return JSONResponse({"error": "version"}, status_code=400, headers=_SIN_CACHE)
+    if pais in orden.TRIPS:   # an ordered trip: only a group with the switch on; for the rest it does not exist
+        return _elegir_orden(gid, request, usuario, db, p, es_admin, pais, ruta, version)
     ruta = id_de_version(ruta, version)
     if ruta_de(pais, ruta) is None:
         return JSONResponse({"error": "ruta"}, status_code=400, headers=_SIN_CACHE)
@@ -1149,6 +1171,30 @@ def elegir_ruta(gid: int, request: Request, form=Depends(formulario), usuario=De
         db.rollback()
         return JSONResponse({"error": "ruta"}, status_code=400, headers=_SIN_CACHE)
     return JSONResponse(armar(db, request, usuario, p[0], True), headers=_SIN_CACHE)
+
+
+def _elegir_orden(gid: int, request: Request, usuario, db, p, es_admin: bool, pais: str, ruta: str, version: str) -> JSONResponse:
+    """`/api/grupos/{gid}/viaje/elegir` on an ordered trip: starts it (no `ruta`: the stage the order rule gives) or changes stage by hand. 400 `ruta`
+    when the group has not the switch or the stage does not exist, 400 `etapa_cerrada` (names the stage to finish first) when it is closed, 403 when
+    this member may not change it now."""
+    if not viaje_etapas_grupo.tiene(p[0]):
+        return JSONResponse({"error": "ruta"}, status_code=400, headers=_SIN_CACHE)
+    hoy = hoy_de(request, db, usuario)
+    viaje_ahora = viaje_de(db, gid, bloquear=True)
+    if not viaje_etapas_grupo.puede_elegir(es_admin, viaje_ahora, _Datos.leer_tramos(db, viaje_ahora), hoy):
+        return JSONResponse({"error": "Solo quien administra el grupo."}, status_code=403, headers=_SIN_CACHE)
+    try:
+        viaje_etapas_grupo.elegir(db, gid, pais, ruta or None, hoy, version, request.app.state.reloj)
+        db.commit()
+    except viaje_etapas_grupo.EtapaCerrada as cerrada:
+        db.rollback()
+        nombre = orden.route(pais, cerrada.terminar, None, request.state.idioma)["nombre"]
+        return JSONResponse({"error": "etapa_cerrada", "terminar": {"id": cerrada.terminar, "nombre": nombre},
+                             "mensaje": _t(request, "viaje.etapa_cerrada", etapa=nombre)}, status_code=400, headers=_SIN_CACHE)
+    except ValueError:
+        db.rollback()
+        return JSONResponse({"error": "ruta"}, status_code=400, headers=_SIN_CACHE)
+    return JSONResponse(armar(db, request, usuario, p[0], es_admin), headers=_SIN_CACHE)
 
 
 @router.post("/api/grupos/{gid}/viaje/abandonar")
