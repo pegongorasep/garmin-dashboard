@@ -520,7 +520,7 @@ const EMBLEMAS = {
     const words = String(name).toUpperCase().split(" ");
     return words.length === 2 && name.length > 8 ? words : [words.join(" ")];
   };
-  const MAX_NAME_WIDTH = 40;   // the chord of the ring at the baseline of the name, in the 80-unit sticker
+  const MAX_NAME_WIDTH = 36;   // the chord of the ring at the baseline of the name, in the 80-unit sticker
   /** One line of the name; squeezed to the ring when it would be wider (about 5.2 units per letter at this size). */
   function nameText(line, y, size) {
     const tooWide = line.length * 5.2 * (size / 7.5) > MAX_NAME_WIDTH;
