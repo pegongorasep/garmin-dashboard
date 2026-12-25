@@ -118,3 +118,9 @@ def test_sim6_b4_pet_pick_returns_to_the_scene_and_a_free_dance_card_has_a_hint(
     assert "window.scrollTo(0, 0)" in elegir   # the chooser card disappears: the page must not stay scrolled mid-height
     assert 'b.estado === "libre" ? T("sitio.monito.baile_libre")' in fuente   # the won, unchosen dance said nothing
     assert "sitio.monito.baile_libre" in (SITE.parent / "i18n" / "es.yaml").read_text(encoding="utf-8")
+
+
+def test_sim6_b4_a_festejo_closes_the_open_menu_before_it_shows():
+    fuente = (SITE / "celebraciones.js").read_text(encoding="utf-8")
+    cuerpo = fuente.split("const tarjeta = (")[1].split("const quieto")[1][:400]
+    assert "ponerMenu(false, false)" in cuerpo and "menuAbierto" in cuerpo

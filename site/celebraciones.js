@@ -368,6 +368,8 @@ const CELEBRA = (() => {
    *  repite la animación. onFin: una vez, al acabar la primera animación. Con «reducir movimiento»: cuadro final, sin ↻, sin transición. */
   const tarjeta = ({ titulo, lineas = [], filas = [], liga, escena: e, onCerrar, onFin } = {}) => {
     const quieto = sinMov();
+    // a festejo opening over the open ☰ menu overlapped it: the menu closes first (no focus move: the card is the news)
+    if (typeof menuAbierto !== "undefined" && menuAbierto && typeof ponerMenu === "function") ponerMenu(false, false);
     let cuadro = 0, espera = 0, terminada = false, cerrada = false;
     const anuncio = h("p", { class: "sr", role: "status" });
     const masNodo = h("span", { class: "cel-mas" });
