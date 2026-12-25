@@ -52,3 +52,30 @@ setTimeout(() => {{
                        capture_output=True, text=True, timeout=60)
     out = json.loads(r.stdout.split('<pre id="salida">')[1].split("</pre>")[0].replace("&quot;", '"'))
     assert out["tapado"] < 0.67, out
+
+
+@con_node
+def test_sim6_b7_the_admins_abandon_confirm_says_what_does_not_pass_to_the_next_route():
+    """Changing a route under way after the first week = abandon + choose; the km stay saved on the old route and do not pass to the next one."""
+    r = _pantalla("""
+const textoDe = (n) => todos(n).map((x) => x.texto || "").join("|");
+const confirmacion = (datos) => {
+  VIAJE.pintarGrupo(raiz, { ...datos, puede_elegir: true }, { url: "/api/grupos/3/viaje/elegir", csrf: "c" });
+  el("v-mas").toca("click"); el("v-abandonar").toca("click");
+  const dl = document.body.hijos.at(-1);
+  const texto = textoDe(dl);
+  dl.querySelector(".botones").hijos[1].toca("click");
+  return texto;
+};
+const con = confirmacion({ ...d, rutas: d.rutas.map((x) => ({ ...x, avance_km: x.id === "izamal" ? 12.5 : 0 })) });
+const sin = confirmacion(d);
+console.log(JSON.stringify({ con, sin }));
+""")
+    assert "g_abandonar_no_pasa" in r["con"] and "g_abandonar_no_pasa" not in r["sin"], r
+
+
+def test_sim6_b7_the_no_pass_text_exists_in_both_languages_with_the_distance():
+    import yaml
+    for idioma in ("es", "en"):
+        textos = yaml.safe_load((SITE.parent / "i18n" / f"{idioma}.yaml").read_text(encoding="utf-8"))
+        assert "{km}" in textos["sitio.viaje.g_abandonar_no_pasa"] and "{u}" in textos["sitio.viaje.g_abandonar_no_pasa"]

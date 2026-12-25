@@ -84,13 +84,23 @@ const VIAJE = (() => {
     opcion.addEventListener("click", () => { poner(false); boton.focus(); alElegir(boton); });
     return caja;
   }
+  const kmEnEstaRuta = (d) => ((d.rutas || []).find((x) => d.ruta && x.id === d.ruta.id) || {}).avance_km || 0;
+  /** The abandon confirm. For a group with km on this route it also says plainly that they stay on it and do not pass to the next one
+   *  (Python: a route chosen after abandoning starts from zero; the old km wait on the old route). `km`: km of the group on this route. */
+  function textoAbandonar(g, km) {
+    const t = (k) => T("sitio.viaje." + k);
+    const base = t(g ? "g_abandonar_x" : "abandonar_x");
+    if (!g || !(km >= 0.1)) return base;
+    const shown = U.dist(km, 1);
+    return base + " " + T("sitio.viaje.g_abandonar_no_pasa", { km: fmt(shown, shown % 1 ? 1 : 0) });
+  }
   /** El ⋯ con «Abandonar ruta» (con una ruta en curso): pide confirmar y llama `alSi(boton)`; al cancelar, el foco vuelve
    *  al ⋯. `g`: grupo. */
-  function menuAbandonar(g, alSi) {
+  function menuAbandonar(g, alSi, km) {
     const t = (k) => T("sitio.viaje." + k);
     return menuRuta(t("menu"), t("abandonar"), (button) => {
       let confirmed = false;
-      dialogoConfirma(t("abandonar_t"), t(g ? "g_abandonar_x" : "abandonar_x"), t("abandonar_si"), t("abandonar_no"),
+      dialogoConfirma(t("abandonar_t"), textoAbandonar(g, km), t("abandonar_si"), t("abandonar_no"),
         () => { confirmed = true; alSi(button); },
         () => { if (!confirmed) button.focus(); });
     });
@@ -98,7 +108,7 @@ const VIAJE = (() => {
   /** First week of a route the group chose: a visible «Cambiar de ruta» for who may change it (same permission as the ⋯ menu action),
    *  and one line saying who can for the rest. Same confirm as the menu; the card height does not depend on who looks (the line and the
    *  button take the same slot). */
-  function cambiarVisible(puede, alSi, adminNombre) {
+  function cambiarVisible(puede, alSi, adminNombre, km) {
     const t = (k) => T("sitio.viaje." + k);
     if (!puede) {
       const linea = adminNombre ? T("sitio.viaje.g_cambiar_quien_con", { nombre: adminNombre }) : t("g_cambiar_quien");
@@ -106,7 +116,7 @@ const VIAJE = (() => {
     }
     const boton = DS.boton(t("abandonar"), { variante: "sec", id: "v-cambiar", onclick: () => {
       let confirmed = false;
-      dialogoConfirma(t("g_cambiar_t"), t("g_abandonar_x"), t("g_cambiar_si"), t("abandonar_no"),
+      dialogoConfirma(t("g_cambiar_t"), textoAbandonar(true, km), t("g_cambiar_si"), t("abandonar_no"),
         () => { confirmed = true; alSi(boton); },
         () => { if (!confirmed) boton.focus(); });
     } });
@@ -829,9 +839,9 @@ const VIAJE = (() => {
         tramos: vacio ? null : tramos, leyenda: vacio ? null : leyenda, boton: puede && (!mirando || d.cambio) ? accion : null, aviso,
         corredores, quien, kmAntes: kmAntesGrupo(quien), paso: "sitio.viaje.g_paso", sola,
         repetir: (t, x, volver) => verEscena(t, x, { quien, grupo: true, ...enEscena(x), volver }),
-        menu: puede && d.es_admin !== false ? () => menuAbandonar(true, abandonar) : null,
+        menu: puede && d.es_admin !== false ? () => menuAbandonar(true, abandonar, kmEnEstaRuta(d)) : null,
         cambiar: d.cambiar_semana
-          ? () => cambiarVisible(puede && d.es_admin !== false, abandonar, d.admin_nombre)
+          ? () => cambiarVisible(puede && d.es_admin !== false, abandonar, d.admin_nombre, kmEnEstaRuta(d))
           : null,
         llegada: llego ? llegada : null,
         titulo: T(tituloKey),
