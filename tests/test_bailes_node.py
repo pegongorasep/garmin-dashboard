@@ -4,7 +4,7 @@ import subprocess
 
 from test_sitio_arte import DOM, SITE, con_node
 
-ZONAS = ["yucatan", "holanda", "camino_primitivo"]
+ZONAS = ["yucatan", "holanda", "camino_primitivo", "baja_california"]
 # The sample draws each dance in `viewBox="-50 -100 100 116"`; the head (radius 15 + halo) must fit there too.
 CAJA = {"x0": -50, "x1": 50, "y0": -100, "y1": 16}
 
@@ -58,7 +58,7 @@ def test_los_bailes_no_tocan_el_catalogo_y_solo_la_jarana_3_lleva_charola():
     r = _node("""
 console.log(JSON.stringify({ props: %s.map((z) => BAILES[z].props), cosa: VESTUARIO.ranuraDe("baile_charola") }));
 """ % json.dumps(ZONAS))
-    assert r["props"] == [[[], [], ["baile_charola"]], [[], [], []], [[], [], []]]
+    assert r["props"] == [[[], [], ["baile_charola"]], [[], [], []], [[], [], []], [[], [], []]]
     assert r["cosa"] == "cabeza"
 
 

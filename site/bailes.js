@@ -1,4 +1,4 @@
-// The dances (docs/PLAN_BAILES.md B3): nine choreographies (3 zones x 3 levels) that pose the REAL monito of corredor.js
+// The dances (docs/PLAN_BAILES.md B3): twelve choreographies (4 zones x 3 levels) that pose the REAL monito of corredor.js
 // through its `poseH` hook. Approved sample: docs/muestras/bailes_y_companeros.html.
 // Pure motion: `BAILES[zone].f(t, level)` returns {H, x, off, k, sx, fase, air, puffs?, snap?} and `BAILES.animar` plays one dance
 // once on a runner. NO objects in any dance (clothes are already won); the only exception is the jarana 3 tray
@@ -389,10 +389,58 @@ const BAILES = (() => {
     const off = 3.2 * d - hopH * k;
     return { H: skel({ feet, arms }), x: muX(t, nivel), off, k, sx: sxMin(muFace(t, nivel)), fase: t * 7, air: hopH / 10, puffs, snap };
   }
+  // ── Baja California · calabaceado (the cowboy dance of the peninsula): thumbs on the belt.
+  //    N1: heel stomps, alternating, with a little dust. N2: forward kicks and two full turns. N3: jumps with one arm waving. ──
+  const CA_BELT = [[0.95, -0.75], [-0.95, 0.75]];
+  const CA_HZ = [1.5, 1.4, 1.5];
+  const CA_TURNS = [[1.7, 2.7], [3.6, 4.5]];   // N2: the two turns
+  const CA_LEAP = [0.9, 4.6];   // N3: the jumping goes from here to here
+  const CA_END = [3.7, 5.2, 5.6];   // from here on the dance settles into the closing stance
+  function calabaceado(t, nivel) {
+    const ph = Math.sin(t * CA_HZ[nivel - 1] * 2 * Math.PI);
+    const a = Math.max(0, ph);
+    const b = Math.max(0, -ph);
+    const r = Math.abs(ph);
+    const rest = smooth(CA_END[nivel - 1], CA_END[nivel - 1] + 0.4, t);
+    const live = 1 - rest;
+    let feet = [[4 + 6 * a * live, -3 * a * live], [-4 + 6 * b * live, -3 * b * live]];
+    let arms = CA_BELT;
+    let off = -1.5 * r * live;
+    let sx = 1;
+    let lean = 0;
+    let air = 0;
+    let puffs;
+    if (nivel === 1) {
+      puffs = [];
+      for (let n = 1; n < 6; n++) {
+        const ts = (n - 0.5) / (2 * CA_HZ[0]);   // a stomp each time a foot comes down
+        if (t - ts >= 0 && t - ts < 0.4) puffs.push({ x: n % 2 ? 4 : -4, u: (t - ts) / 0.4, s: 0.6 });
+      }
+    }
+    if (nivel === 2) {
+      feet = [[4 + 11 * a * live, -8 * a * live], [-4 - 9 * b * live, -9 * b * live]];
+      off = -3.5 * r * live;
+      const turn = CA_TURNS.reduce((sum, [from, to]) => sum + smooth(from, to, t), 0) * 2 * Math.PI;
+      sx = Math.cos(turn);
+    }
+    if (nivel === 3) {
+      const jumping = smooth(CA_LEAP[0], CA_LEAP[0] + 0.3, t) * (1 - smooth(CA_LEAP[1], CA_LEAP[1] + 0.3, t));
+      const u = (t % 0.7) / 0.7;
+      air = 4 * u * (1 - u) * jumping;
+      feet = [lerpP(feet[0], [3, -9 * air], jumping), lerpP(feet[1], [-3, -9 * air], jumping)];
+      off = -10 * air - 1.5 * r * live * (1 - jumping);
+      const wave = 2.5 + 0.35 * Math.sin(t * 11);
+      arms = [[0, 0], CA_BELT[1]];
+      arms[0] = [lerp(CA_BELT[0][0], wave, jumping), lerp(CA_BELT[0][1], wave + 0.35, jumping)];
+      lean = 1.5 * jumping * Math.sin(t * 5.5);
+    }
+    return { H: skel({ lean, feet, arms }), x: 0, off, k: 1, sx: sxMin(sx), fase: t * 8, air, puffs };
+  }
   const ZONAS = {
     yucatan: { f: jarana, dur: [2.2, 5.0, 7.0], props: [[], [], ["baile_charola"]] },
     holanda: { f: klompendans, dur: [3.8, 7.0, 7.2], props: [[], [], []] },
     camino_primitivo: { f: muineira, dur: [2.8, 5.5, 5.4], props: [[], [], []] },
+    baja_california: { f: calabaceado, dur: [3.0, 5.4, 6.0], props: [[], [], []] },
   };
   const ahora = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
   // reduced motion: one still pose, taken at this fraction of the dance, held this long
@@ -478,7 +526,7 @@ const BAILES = (() => {
   const SITIO_X = 0.3, SITIO_MAX = 5;   // `enSitio`: how much of the sideways travel is kept, and its limit (monito units)
 
   /** Plays one dance once on `mono` (a runner from CORREDOR.monito/figura; `svgPadre` = the svg it was drawn in) and restores it standing
-   ("quieto") at the end. `zona` = yucatan | holanda | camino_primitivo, `nivel` = 1..3. Options: `alTerminar()`, `quieto` (reduced motion:
+   ("quieto") at the end. `zona` = yucatan | holanda | camino_primitivo | baja_california, `nivel` = 1..3. Options: `alTerminar()`, `quieto` (reduced motion:
    one still mid-dance pose for ~900 ms, no motion), `base` {x, y, k} (where the caller placed the runner; default 0, 0, 1; its `lado` is
    not touched), `enSitio` (keep the dance on the spot: the sideways travel, up to +-16 units, is cut to +-SITIO_MAX so crowded neighbours
    (the group row) do not run into each other; the body, the jumps and the look stay as in the sample). Jarana 3 swaps in a twin of the
