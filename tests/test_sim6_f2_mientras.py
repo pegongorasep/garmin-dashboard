@@ -66,6 +66,7 @@ def test_prize_row_and_newest_first_with_a_cap_of_five(web_ctx):
         sello(web_ctx, uid, dia(n + 2), ruta)
     m = datos(cl)["ui"]["mientras"]
     assert len(m["filas"]) == 5 and m["filas"][0].startswith("Ganaste: ") and m["mas"] == "y 3 más"
+    assert "¡" not in m["filas"][0] and "Ganaste: Ganaste" not in " ".join(m["filas"])   # plain rows, never the word twice
 
 
 def test_it_goes_away_on_the_next_days_visit(web_ctx):

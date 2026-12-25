@@ -69,7 +69,9 @@ def _filas(db: Session, uid: int, desde: date, hasta: date, idioma: str) -> list
         if p.zona not in datos_viaje.PAISES or p.clave not in premios.CLAVES_TODAS or p.fecha == marca or (p.zona, p.clave) in callados:
             continue
         titulo = premios.textos(p.zona, p.clave, p.eleccion is not None, idioma)[0]
-        out.append((p.fecha, 2, i18n.t("mientras.ganaste", idioma, nombre=titulo, cuando=cuando(p.fecha, idioma))))
+        nombre = titulo.strip("¡!")   # the festejo title is an exclamation; a row is plain text
+        clave = "mientras.premio" if nombre.lower().startswith(("ganaste", "you won", "you earned")) else "mientras.ganaste"   # never «Ganaste: Ganaste…»
+        out.append((p.fecha, 2, i18n.t(clave, idioma, nombre=nombre, cuando=cuando(p.fecha, idioma))))
     return out
 
 
