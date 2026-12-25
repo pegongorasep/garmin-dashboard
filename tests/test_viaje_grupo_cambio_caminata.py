@@ -46,4 +46,4 @@ def test_the_chooser_does_not_offer_a_change_to_another_country_while_a_route_is
 def test_a_refused_choice_shows_a_visible_message_next_to_the_button():
     from pathlib import Path
     js = (Path(__file__).resolve().parent.parent / "site" / "viaje.js").read_text(encoding="utf-8")
-    assert js.count('e.status === 400 ? T("sitio.viaje.no_se_puede")') == 2 and js.count("aviso.scrollIntoView") == 2
+    assert js.count('e.status === 400 ? T("sitio.viaje.no_se_puede")') == 2 and js.count("aviso.scrollIntoView(") == 2
