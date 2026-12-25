@@ -226,6 +226,34 @@ function tarjetaMientras() {
     h("div", { class: "botones" }, pasaporte, botonOcultar("mientras")));
 }
 
+/** Minutes as «1 h 05 min» or «40 min». */
+function textoMinutos(minutos) {
+  const min = Math.round(minutos || 0);
+  if (min < 60) return T("sitio.min_n", { n: min });
+  return T("sitio.h_min", { h: Math.floor(min / 60), m: String(min % 60).padStart(2, "0") });
+}
+
+/** «Tu febrero» (`hoy.tu_mes`, Python decides): the month that ended, told like the weekly card. «Ocultar» hides it. */
+function tarjetaTuMes(d) {
+  const r = (d.hoy || {}).tu_mes;
+  if (!r || avisoOculto("mes")) return null;
+  const tiempo = textoMinutos(r.minutos);
+  const larga = r.larga;
+  const claveLarga = larga && larga.tipo === "caminata" ? "sitio.mes.larga_caminata" : "sitio.ts.larga";
+  const lineas = [
+    h("p", { class: "big" }, r.cuenta || Tn("sitio.ts.dias", r.dias_activos || 0)),
+    h("p", {}, Tn("sitio.ts.dias", r.dias_activos || 0)),
+    h("p", {}, Tm("sitio.ts.cifras", { km: fmt(U.dist(r.km)), t: tiempo })),
+    larga ? h("p", {}, Tm(claveLarga, { km: fmt(U.dist(larga.km)) })) : null,
+    r.llegadas ? h("p", {}, Tn("sitio.mes.llegadas", r.llegadas)) : null,
+    r.vs ? h("p", { class: "nota" }, Tm("sitio.mes.mas", { km: fmt(U.dist(r.vs.km)), mes: r.vs.mes })) : null,
+  ];
+  return DS.tarjeta({ clase: "tu-mes ancha" },
+    h("div", { class: "card-cab" }, h("h3", { class: "card-t" }, r.titulo)),
+    ...lineas,
+    h("div", { class: "botones" }, botonOcultar("mes")));
+}
+
 /** «Repetir semanas» (Hoy, tras dos días en rojo): abre el diálogo con las opciones; la persona elige desde qué semana (ver `abrirRepetirRetomar`). */
 function accionRepetir(t) {
   if (!t.repetir || !ui().propuesta_url || !$("app").dataset.csrf) return null;
@@ -902,6 +930,7 @@ function renderHoy(d) {
     cuentaRegresiva(d),
     ...(conViajes() ? [] : [tarjetaResultadoCarrera(d)]),   // con Viajes el resultado va arriba de Viajes
     conViajes() ? null : tarjetaMientras(),
+    conViajes() ? null : tarjetaTuMes(d),
     ...slotSemanaPasada(d),
     d.aviso_zonas ? avisoCerrable("zonas", { clase: "warn", simbolo: "!", extra: "ancha", texto: d.aviso_zonas }) : null,
     avisoSugerirFcMax(),

@@ -317,10 +317,26 @@ def caso_n(web_ctx):
     return m, cl, ["#viaje"], {"#viaje": {"invitacion": ".sn-invs .sn-inv", "botones": ".sn-invs .sn-inv .boton"}}
 
 
+def caso_r(web_ctx):
+    """Sim6 F2: «Mientras no estabas» and the month recap «Tu noviembre» (first days of December) sit on top of Viajes."""
+    from datetime import date
+    from web.modelos import Sello, UsoDiario
+    m = Mundo(web_ctx)
+    uid, cl = m.persona("Rara", con_datos=True)
+    with web_ctx.sesiones() as db:
+        db.add(UsoDiario(usuario_id=uid, dia=date(2026, 11, 20), evento="abrir", veces=1))
+        db.add(Sello(usuario_id=uid, pais="yucatan", ruta="progreso", clave="p", fecha=date(2026, 11, 25), ultima=date(2026, 11, 25), idas=1))
+        db.commit()
+    web_ctx.app.state.reloj = lambda: datetime(2026, 12, 2, 18, 0, tzinfo=timezone.utc)
+    ui = cl.get("/data.json").json()
+    assert ui["ui"]["mientras"]["filas"] and ui["hoy"]["tu_mes"]["titulo"] == "Tu noviembre"
+    return m, cl, ["#viaje"], {"#viaje": {"mientras": ".mientras li", "mes": ".tu-mes .card-t"}}
+
+
 CASOS = {"a_sin_nada": caso_a, "b_con_plan": caso_b, "c_viaje_personal": caso_c, "d_grupo_con_viaje": caso_d,
          "e_sencillo": caso_e, "f_carrera": caso_f, "g_plan_terminado": caso_g, "h_lunes_tu_semana": caso_h,
          "i_barra_viajes": caso_i, "j_barra_sin_entreno": caso_j, "k_pastillas": caso_k, "l_coach": caso_l, "m_millas": caso_m, "n_invitacion": caso_n, "o_llegada": caso_o,
-         "p_caminata": caso_p, "q_selector_de_version": caso_q}
+         "p_caminata": caso_p, "q_selector_de_version": caso_q, "r_mientras_y_mes": caso_r}
 
 
 @pytest.mark.parametrize("caso", CASOS)

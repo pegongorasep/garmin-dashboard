@@ -77,6 +77,7 @@ from dashboard.construir.semanas import (  # noqa: F401
     build_semana,
     resumen_semana_pasada,
     tu_semana,
+    tu_mes,
     SEMANAS_ANTES_PLAN,
     build_semanas,
     build_weeks,
@@ -285,6 +286,7 @@ def _build(data: dict, plan: dict, config: dict, ahora: datetime) -> dict:
     carreras_json = build_carreras(hoy, data, config)
     corridas_l = list(corridas_todas(data, config).values())
     tu_sem = tu_semana(hoy, data, config, plan, semanas_hoy, corridas_l, carreras_json)
+    tu_mes_ = tu_mes(hoy, data, config)
     salida = {
         "generado": ahora.isoformat(timespec="minutes"),
         "datos_al": datos_al,
@@ -296,6 +298,7 @@ def _build(data: dict, plan: dict, config: dict, ahora: datetime) -> dict:
                 "titular": titular_hoy(tarjeta, (semana_plan or {}).get("sessions"), manana_id, hoy),
                 "semana_pasada": sem_pasada, "retomar": retomar,
                 **({"tu_semana": tu_sem} if tu_sem else {}),
+                **({"tu_mes": tu_mes_} if tu_mes_ else {}),
                 **({"resultado_carrera": rc} if (rc := resultado_carrera(carreras_json)) else {})},
         "ultima_corrida": last_run(data, config, plan),
         "actividades_recientes": actividades_recientes(data, config, plan),
