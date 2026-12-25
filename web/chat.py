@@ -91,7 +91,7 @@ def texto_auto(dato, idioma: str, nombre: str | None = None) -> str | None:
             return None
     if tipo in ("crece", "fijo") and dato.get("vuelve"):   # someone who had left and is back: «<name> is back…»
         tipo = f"{tipo}_vuelve"
-    if tipo == "crece_vuelve":   # {km: the new length of the trip, pp: km per person}
+    if tipo in ("crece", "crece_vuelve"):   # {km: the new length of the trip, pp: km per person}
         try:
             vars["km"], vars["pp"] = f"{float(dato.get('km')):g}", f"{float(dato.get('pp')):g}"
         except (TypeError, ValueError):
