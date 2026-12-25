@@ -587,7 +587,7 @@ function traeTexto(trae, grupo) {
 }
 
 /** A real button in the auto-start notice: opens the trip page in change mode (`window.VIAJE_CAMBIAR`, read once by viaje.js). */
-function cambiarBoton(v, grupo) {
+function cambiarBoton(v, grupo, textoClave) {
   const destino = grupo ? `#juntos/${v.grupo_id}/viaje` : "#viaje/mio";
   const alTocar = (e) => {
     e.preventDefault();
@@ -595,8 +595,17 @@ function cambiarBoton(v, grupo) {
     window.VIAJE_CAMBIAR = Date.now();
     location.hash = destino;
   };
-  const texto = T(grupo ? "sitio.viaje.cambiar_grupo" : "sitio.viaje.cambiar_mio");
+  const texto = T(textoClave || (grupo ? "sitio.viaje.cambiar_grupo" : "sitio.viaje.cambiar_mio"));
   return h("button", { type: "button", class: "vr-cambiar boton sec", onclick: alTocar }, texto);
+}
+
+/** First week of a route the group chose: «Cambiar de ruta» for who may change it, the line saying who to ask for the rest (same slot as the
+ *  auto-start notice, which never shows together with it). */
+function cambioSemana(v, grupo, llego) {
+  if (!grupo || llego || !v.cambiar_semana) return [];
+  if (v.es_admin) return [cambiarBoton(v, grupo, "sitio.viaje.abandonar")];
+  const linea = v.admin_nombre ? T("sitio.viaje.g_cambiar_quien_con", { nombre: v.admin_nombre }) : T("sitio.viaje.g_cambiar_quien");
+  return [h("span", { class: "vr-aviso" }, linea)];
 }
 
 function tarjetaCamino(v) {
@@ -641,6 +650,7 @@ function tarjetaCamino(v) {
     h("span", { class: "vr-pie" }, h("span", { class: "vr-falta" }, falta), h("span", { class: "vr-km" }, km)),
     ...avisos.flatMap((texto) => [h("span", { class: "vr-aviso" }, texto), texto === autoTxt && v.cambio ? cambiarBoton(v, grupo) : null])
       .filter(Boolean),   // the change button sits right under the notice that mentions it
+    ...cambioSemana(v, grupo, llego),
     renglonPie(v));
   // sin el código (sin red) la tarjeta se queda con sus textos
   if (v.lugares) cargarViajeHoy(hayMascota(v, v.corredores)).then(() => VIAJE_HOY.pintar(el, v, (((ui().primer_inicio || {}).barras) || {}).llave)).catch(() => {});

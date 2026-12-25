@@ -98,9 +98,12 @@ const VIAJE = (() => {
   /** First week of a route the group chose: a visible «Cambiar de ruta» for who may change it (same permission as the ⋯ menu action),
    *  and one line saying who can for the rest. Same confirm as the menu; the card height does not depend on who looks (the line and the
    *  button take the same slot). */
-  function cambiarVisible(puede, alSi) {
+  function cambiarVisible(puede, alSi, adminNombre) {
     const t = (k) => T("sitio.viaje." + k);
-    if (!puede) return h("p", { class: "v-mini v-cambiar", id: "v-cambiar" }, t("g_cambiar_quien"));
+    if (!puede) {
+      const linea = adminNombre ? T("sitio.viaje.g_cambiar_quien_con", { nombre: adminNombre }) : t("g_cambiar_quien");
+      return h("p", { class: "v-mini v-cambiar", id: "v-cambiar" }, linea);
+    }
     const boton = DS.boton(t("abandonar"), { variante: "sec", id: "v-cambiar", onclick: () => {
       let confirmed = false;
       dialogoConfirma(t("g_cambiar_t"), t("g_abandonar_x"), t("g_cambiar_si"), t("abandonar_no"),
@@ -818,7 +821,7 @@ const VIAJE = (() => {
         corredores, quien, kmAntes: kmAntesGrupo(quien), paso: "sitio.viaje.g_paso", sola,
         repetir: (t, x, volver) => verEscena(t, x, { quien, grupo: true, ...enEscena(x), volver }),
         menu: puede && d.es_admin !== false ? () => menuAbandonar(true, abandonar) : null,
-        cambiar: d.cambiar_semana ? () => cambiarVisible(puede && d.es_admin !== false, abandonar) : null,
+        cambiar: d.cambiar_semana ? () => cambiarVisible(puede && d.es_admin !== false, abandonar, d.admin_nombre) : null,
         llegada: llego ? llegada : null,
         titulo: T(tituloKey),
         sub: mirando ? d.textos.mirando : T(subKey()),

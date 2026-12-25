@@ -861,7 +861,7 @@ def _tarjeta_hoy(db: Session, grupo_id: int, yo: int, hoy: date, idioma: str, pe
     return {"estado": "llego" if llego else "en_camino", **tarjeta, "corredores": _corredores_hoy(d, tramos, yo),
             **({} if antes is None else {"km_antes": antes}), **({"mi_km": mi_km} if mi_km > 0 else {}), **({"mi_incluye": incluye} if mi_km > 0 and incluye > 0 else {}), **({"mi_tarde": True} if mi_km > 0 and tarde else {}), **({"mi_tope": True} if mi_tope else {}), **({"mi_desde": mi_desde.isoformat()} if mi_desde else {}),
             **({"trae": trae} if trae else {}), **({"auto": True} if auto else {}),
-            **({"cambio": True} if any(auto_cambiable(t, hoy) for t in tramos) else {})}
+            **({"cambio": True} if any(auto_cambiable(t, hoy) for t in tramos) else {}), **_cambiar_semana_hoy(db, grupo_id, d, tramos, llego, hoy, yo)}
 
 
 def _recortado(db: Session, uid: int, tramos: list[ViajeTramo], llegada: date) -> float:
@@ -1017,7 +1017,24 @@ def armar(db: Session, request: Request, usuario, grupo: Grupo, admin: bool, pai
                               or bool(_idas_selladas(db, grupo.id))),
             **({"cambio": True} if cambio else {}), "es_admin": es_admin, "puede_elegir": admin, "n_personas": sum(1 for m, _ in d.miembros if not m.pausado),
             **({"cambiar_semana": True} if _cambio_visible(d.tramos, estado, cambio, previa, hoy) else {}),
+            **({"admin_nombre": _quien_administra(db, grupo.id, d.miembros, usuario.id)[1]} if not es_admin and d.miembros else {}),
             **({"mi_tarde": True} if _joined_late(tramos_ruta, usuario.id) else {}), "personas": personas, "otros": otros, "pasaporte": _pasaporte_de(db, request, usuario, hoy)}
+
+
+def _cambiar_semana_hoy(db: Session, grupo_id: int, d: "_Datos", tramos: list, llego: bool, hoy: date, yo: int) -> dict:
+    """The Hoy card of a route the group CHOSE, in its first week: who may change it gets «Cambiar de ruta» and the rest the line saying who
+    to ask (same rule as the trip page, `_cambio_visible`)."""
+    if llego or not _cambio_visible(tramos, "en_camino", False, False, hoy) or any(auto_cambiable(t, hoy) for t in tramos):
+        return {}
+    es_admin, nombre = _quien_administra(db, grupo_id, d.miembros, yo)
+    return {"cambiar_semana": True, **({"es_admin": True} if es_admin else {}), **({"admin_nombre": nombre} if nombre and not es_admin else {})}
+
+
+def _quien_administra(db: Session, grupo_id: int, miembros: list, yo: int) -> tuple[bool, str | None]:
+    """(does the viewer administer the group, the name of an admin who is not the viewer). The name is for «Pídeselo a {nombre}»."""
+    grupo = db.get(Grupo, grupo_id)
+    admins = [u for m, u in miembros if grupo is not None and grupos.admin_de(grupo, m)]
+    return any(u.id == yo for u in admins), next((grupos.nombre_de(u) for u in admins if u.id != yo), None)
 
 
 def _cambio_visible(tramos: list, estado: str, cambio: bool, previa: bool, hoy: date) -> bool:

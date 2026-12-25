@@ -1276,6 +1276,7 @@
 "sitio.viaje.g_abandonar_x": "Lo que lleva avanzado el grupo se guarda: si vuelven a esta ruta, siguen donde iban. El grupo se queda sin ruta hasta que escojas una, y lo que corran o caminen mientras tanto no cuenta.",
 "sitio.viaje.g_abrir": "Abrir el viaje del grupo",
 "sitio.viaje.g_cambiar_quien": "Solo quien administra el grupo puede cambiar de ruta, durante la primera semana.",
+"sitio.viaje.g_cambiar_quien_con": "Solo quien administra el grupo puede cambiar de ruta, durante la primera semana. Pídeselo a {nombre}.",
 "sitio.viaje.g_cambiar_si": "Sí, cambiar",
 "sitio.viaje.g_cambiar_t": "¿Cambiar de ruta?",
 "sitio.viaje.g_elegir": "Elegir ruta",

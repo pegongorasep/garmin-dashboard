@@ -1276,6 +1276,7 @@
 "sitio.viaje.g_abandonar_x": "The group's progress is saved: if you come back to this route, you pick up where you left off. The group will have no route until you pick one, and what you all run or walk in the meantime does not count.",
 "sitio.viaje.g_abrir": "Open the group trip",
 "sitio.viaje.g_cambiar_quien": "Only the group admin can change the route, during the first week.",
+"sitio.viaje.g_cambiar_quien_con": "Only the group admin can change the route, during the first week. Ask {nombre}.",
 "sitio.viaje.g_cambiar_si": "Yes, change it",
 "sitio.viaje.g_cambiar_t": "Change the route?",
 "sitio.viaje.g_elegir": "Choose route",

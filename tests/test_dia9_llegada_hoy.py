@@ -137,3 +137,15 @@ def test_group_change_preview_writes_nothing(m):  # noqa: F811
     with m.ctx.sesiones() as db:
         promesa, escrituras = _writes_during(db, lambda: vg.previa_cambio(db, m.gid, "yucatan", "izamal", hoy))
         assert escrituras == [] and promesa is not None
+
+
+def test_hoy_group_card_first_week_of_a_chosen_route_says_who_can_change_it(m):  # noqa: F811
+    assert m.elegir("progreso").status_code in (200, 303)   # chosen by the admin (Ana)
+    admin = m.cl["Ana"].get("/data.json").json()["ui"]["viajes_grupo"][0]
+    otro = m.cl["Beto"].get("/data.json").json()["ui"]["viajes_grupo"][0]
+    assert admin["cambiar_semana"] and admin["es_admin"] and "admin_nombre" not in admin
+    assert otro["cambiar_semana"] and "es_admin" not in otro and otro["admin_nombre"].startswith("Ana")
+    api = m.ver("Beto").json()
+    assert api["admin_nombre"].startswith("Ana")
+    m.dia(35)   # past the first week: neither
+    assert "cambiar_semana" not in m.cl["Beto"].get("/data.json").json()["ui"]["viajes_grupo"][0]
