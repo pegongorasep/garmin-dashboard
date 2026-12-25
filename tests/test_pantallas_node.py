@@ -506,13 +506,13 @@ def test_sleep_card_is_first_in_semana(web_ctx, cuenta, variante):
     assert any(v.startswith("HRV") for v in out["valores"]) == hrv
     if variante == "faltan_noches":
         assert out["puntos"] == [""] * len(nombres) and out["barras"] == 0
-        assert all("Faltan 4 noches" in t for t in out["normales"])
+        assert len(out["normales"]) == 1 and "Faltan 4 noches" in out["normales"][0]   # the same sentence is said once (Python: show_missing)
     else:
         assert all(p in ("ok", "warn", "good") for p in out["puntos"]) and out["barras"] == len(nombres)
         assert all(t.startswith("Tu normal: ") and " a " in t for t in out["normales"])
     assert (out["cerrada"], out["abierta"], out["sigueAbierta"]) == (True, False, False)
     # the short names keep a «?» whose bubble says what they are; the other rows have none
-    assert [f.split("?")[0] for f in out["filas"]] == nombres and len(out["normales"]) == len(nombres)
+    assert [f.split("?")[0] for f in out["filas"]] == nombres and (variante == "faltan_noches" or len(out["normales"]) == len(nombres))
     assert [("?" in f) for f in out["filas"]] == [n in ("HRV", "FC en reposo") for n in nombres]
     assert out["liga"] == "#sueno" and "Ver detalle e historial" in out["textoLiga"]
     metricas = ["Sueño", "Profundo", "REM", "Despierto", "FC en reposo", *(["HRV"] if hrv else [])]
