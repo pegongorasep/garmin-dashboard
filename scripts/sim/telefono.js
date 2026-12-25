@@ -1,7 +1,7 @@
 // One simulated phone per persona: a headless Chrome (390x844, scale 2, mobile, touch, es-MX, light) driven over the DevTools protocol.
 // Every command is a short CLI call that prints JSON:  node scripts/sim/telefono.js <command> <persona> [args]
 // The first call for a persona starts a small daemon (and its Chrome); later calls reuse it, so cookies and the page survive.
-// Commands: abrir ver tocar escribir tecla desplazar atras subir-foto esperar consola portapapeles pegar dialogo cerrar cerrar-todos
+// Commands: abrir ver tocar escribir tecla desplazar atras subir-foto esperar rafaga consola portapapeles pegar dialogo cerrar cerrar-todos
 const fs = require("fs");
 const path = require("path");
 const http = require("http");
@@ -11,7 +11,7 @@ const CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const BASE_DEFAULT = "/private/tmp/claude-501/s/483009868295/scratchpad/sim";
 const USER_AGENT =
   "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36";
-const VIEWPORT = { width: 390, height: 844 };
+const VIEWPORT = { width: Number(process.env.SIM_ANCHO) || 390, height: 844 };   // SIM_ANCHO=360 opens the phone narrower
 const COMMAND_TIMEOUT_MS = 60000;
 const CDP_TIMEOUT_MS = 20000;
 const IDLE_QUIET_MS = 500;
@@ -64,7 +64,7 @@ const NODE_FLAGS = ["--experimental-websocket", "--no-warnings"];
 const HELP = "Uso: node --experimental-websocket scripts/sim/telefono.js <comando> <persona> [argumentos]\n" +
   "  abrir <persona> <url-o-ruta>      ver <persona> [--todo]      tocar <persona> <id|texto>\n" +
   "  escribir <persona> <id|etiqueta> <texto>      tecla <persona> Enter      desplazar <persona> arriba|abajo|<px>\n" +
-  "  atras <persona>      subir-foto <persona> <id> <archivo>      esperar <persona> <ms>\n" +
+  "  rafaga <persona> <ms> <n> [id|texto]   (n capturas sin esperar quietud: pasos de un baile)\n  atras <persona>      subir-foto <persona> <id> <archivo>      esperar <persona> <ms>\n" +
   "  consola <persona>      portapapeles <persona>      pegar <persona> <id|etiqueta>\n" +
   "  dialogo <persona> aceptar|cancelar   (cómo contestar el PRÓXIMO «¿Seguro?» del navegador; por defecto se acepta)\n" +
   "  cerrar <persona>      cerrar-todos";
@@ -704,6 +704,26 @@ class Phone {
     return { ...screen, subido: path.basename(file) };
   }
 
+  /** `rafaga <persona> <ms> <n> [texto|id]`: touches the target (if given), then takes n screenshots ms apart WITHOUT waiting for the
+   *  page to be idle (the other commands wait, so a dance or a scene would already be over): the frames of an animation. */
+  async cmdRafaga([ms, count, ...query]) {
+    await this.syncClock();
+    const target = query.join(" ");
+    if (target) {
+      const found = await this.find(/^t\d+$/.test(target) ? { id: target } : { texto: target });
+      if (!found.ok) {
+        return found;
+      }
+      await this.touch(found.x, found.y);
+    }
+    const frames = [];
+    for (let i = 0; i < Math.min(Number(count) || 4, 12); i += 1) {
+      frames.push(await this.screenshot("rafaga"));
+      await sleep(Math.min(Number(ms) || 500, 5000));
+    }
+    return { ok: true, frames };
+  }
+
   async cmdEsperar([ms]) {
     await sleep(Math.min(Number(ms) || 1000, 30000));
     return this.view("esperar");
@@ -747,7 +767,7 @@ async function daemon(run, persona) {
 
 const COMMANDS = {
   abrir: "cmdAbrir", ver: "cmdVer", tocar: "cmdTocar", escribir: "cmdEscribir", tecla: "cmdTecla", desplazar: "cmdDesplazar",
-  atras: "cmdAtras", "subir-foto": "cmdSubirFoto", esperar: "cmdEsperar", consola: "cmdConsola",
+  atras: "cmdAtras", "subir-foto": "cmdSubirFoto", esperar: "cmdEsperar", rafaga: "cmdRafaga", consola: "cmdConsola",
   portapapeles: "cmdPortapapeles", pegar: "cmdPegar", dialogo: "cmdDialogo", cerrar: "cmdCerrar",
 };
 

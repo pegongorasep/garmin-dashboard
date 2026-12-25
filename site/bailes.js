@@ -428,8 +428,8 @@ const BAILES = (() => {
       const u = (t % 0.7) / 0.7;
       air = 4 * u * (1 - u) * jumping;
       feet = [lerpP(feet[0], [3, -9 * air], jumping), lerpP(feet[1], [-3, -9 * air], jumping)];
-      off = -10 * air - 1.5 * r * live * (1 - jumping);
-      const wave = 2.5 + 0.35 * Math.sin(t * 11);
+      off = -3.5 * air - 1.5 * r * live * (1 - jumping);   // 3.5: the head and the raised hand stay inside the frame of Mi monito
+      const wave = 1.8 + 0.3 * Math.sin(t * 11);   // the hand waves beside the head, not straight up (it would leave the frame)
       arms = [[0, 0], CA_BELT[1]];
       arms[0] = [lerp(CA_BELT[0][0], wave, jumping), lerp(CA_BELT[0][1], wave + 0.35, jumping)];
       lean = 1.5 * jumping * Math.sin(t * 5.5);
