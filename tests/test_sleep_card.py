@@ -45,12 +45,12 @@ def test_night_of_today_with_everything():
     assert [r["id"] for r in card["rows"]] == ["sleep", "deep", "rem", "awake", "resting_hr", "hrv"]
     rows = rows_of(card)
     assert rows["sleep"] == {"id": "sleep", "value": 440, "state": "normal", "warn": False, "good": False, "pos": 0.574,
-                             "low": 375, "high": 465, "missing_nights": None}
+                             "low": 375, "high": 465, "missing_nights": None, "show_missing": True}
     assert (rows["deep"]["low"], rows["deep"]["high"]) == (50, 70)            # the floor when the nights are all alike
     assert (rows["awake"]["low"], rows["awake"]["high"]) == (25, 35)
     assert (rows["resting_hr"]["low"], rows["resting_hr"]["high"]) == (53, 57)
     assert rows["hrv"] == {"id": "hrv", "value": 48, "state": "normal", "warn": False, "good": False, "pos": 0.505,
-                           "low": 41, "high": 55, "missing_nights": None}
+                           "low": 41, "high": 55, "missing_nights": None, "show_missing": True}
 
 
 def test_spread_above_the_floor_is_the_standard_deviation():
@@ -80,8 +80,18 @@ def test_fewer_than_seven_previous_nights():
     data = {"sleep": nights(5) + [sleep_row(0, 3600)], "daily_summaries": [resting(0, 70)]}
     rows = rows_of(sleep_card(data, TODAY))
     assert rows["sleep"] == {"id": "sleep", "value": 60, "state": None, "warn": False, "good": False, "pos": None,
-                             "low": None, "high": None, "missing_nights": 2}
+                             "low": None, "high": None, "missing_nights": 2, "show_missing": True}
     assert rows["resting_hr"]["missing_nights"] == 7
+
+
+def test_missing_nights_sentence_shows_once_per_count():
+    # latest night + 4 previous ones: 3 still missing for the sleep range (7 previous nights are needed, so the count is right)
+    data = {"sleep": nights(4) + [sleep_row(0, 3600)], "daily_summaries": [resting(i, 55) for i in range(5)]}
+    rows = rows_of(sleep_card(data, TODAY))
+    assert rows["sleep"]["missing_nights"] == 3 and rows["resting_hr"]["missing_nights"] == 3
+    assert rows["sleep"]["show_missing"] is True and rows["resting_hr"]["show_missing"] is False
+    other = rows_of(sleep_card({"sleep": nights(4) + [sleep_row(0, 3600)], "daily_summaries": [resting(0, 55)]}, TODAY))
+    assert other["sleep"]["show_missing"] is True and other["resting_hr"]["show_missing"] is True
 
 
 @pytest.mark.parametrize("seconds,state,warn,good", [(7 * 3600 - 46 * 60, "low", True, False),
@@ -109,7 +119,7 @@ BASE = {"balancedLow": 41, "balancedUpper": 55}
 def test_hrv_state_and_position(value, state, pos, warn, good):
     card = sleep_card({"hrv": [{"calendarDate": day(0), "lastNightAvg": value, "baseline": BASE}]}, TODAY)
     assert card["rows"] == [{"id": "hrv", "value": value, "state": state, "warn": warn, "good": good, "pos": pos,
-                             "low": 41, "high": 55, "missing_nights": None}]
+                             "low": 41, "high": 55, "missing_nights": None, "show_missing": True}]
     assert card["stages"] is None
 
 

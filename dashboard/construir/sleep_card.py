@@ -83,9 +83,20 @@ def _row(metric: str, value: float, low: float | None, high: float | None, missi
     outside = state in ("low", "high")
     return {"id": metric, "value": round(value), "state": state, "warn": state == worse, "good": outside and state != worse,
             "pos": pos, "low": None if low is None else round(low), "high": None if high is None else round(high),
-            "missing_nights": missing}
+            "missing_nights": missing, "show_missing": True}
 
 
+def _show_missing_once(rows: list) -> None:
+    """The card's measures with the same «N nights missing» sentence say it once: the later ones get `show_missing` False."""
+    said = set()
+    for row in rows:
+        if row["id"] not in SUMMARY_ROWS or row["missing_nights"] is None:
+            continue
+        row["show_missing"] = row["missing_nights"] not in said
+        said.add(row["missing_nights"])
+
+
+SUMMARY_ROWS = ("sleep", "resting_hr", "hrv")   # the values the one-line card shows
 VERDICT_ROWS = ("sleep", "resting_hr", "hrv")   # the three measures the one-sentence verdict reads
 
 
@@ -125,6 +136,7 @@ def sleep_card(data: dict, today: date) -> dict | None:
         if key in series[metric]:
             found = _hrv_range(data.get("hrv") or [], day) if metric == "hrv" else _own_range(metric, series[metric], day)
             rows.append(_row(metric, series[metric][key], *found))
+    _show_missing_once(rows)
     stages = {k: round(series[k][key]) for k in STAGE_FIELDS} if key in series["deep"] else None
     return {"missing": None, "date": key, "back": (today - day).days, "verdict": verdict(rows), "stages": stages, "rows": rows,
             "history": {"end": today.isoformat(), "days": _days(series, today)}}

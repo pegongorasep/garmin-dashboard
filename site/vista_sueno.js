@@ -43,7 +43,7 @@ function sleepNormal(row) {
   if (row.low != null && row.high != null) {
     return conNegritas(T("sitio.sueno.normal", { a: sleepValue(row.id, row.low), b: sleepValue(row.id, row.high) }));
   }
-  const missing = row.missing_nights;
+  const missing = row.show_missing === false ? 0 : row.missing_nights;   // Python: the same sentence is said once
   return missing ? T(missing === 1 ? "sitio.sueno.falta_1" : "sitio.sueno.faltan", { n: missing }) : null;
 }
 
