@@ -443,6 +443,9 @@ def calcular(db: Session, usuario: Usuario, *, ahora_utc: datetime | None = None
     pausa = _ui_pausa(plan_vivo.con_pausas(cfg, hoy_local), hoy_local, pref, editable, cfg["idioma"])
     if pausa is not None:   # absent (not None) without an open pause: the data.json of a person with no pause stays as before
         salida["ui"]["pausa"] = pausa
+    regreso = _ui_regreso(plan_vivo.con_pausas(cfg, hoy_local), hoy_local, cfg["idioma"])
+    if regreso is not None:   # absent too when there is nothing to say
+        salida["ui"]["regreso"] = regreso
     # También fuera de la caché: se van al marcarlos vistos. El coach no los ve: son del atleta y siguen pendientes.
     avisos = [] if pref else cambios.avisos_de(db, uid, base.get("idioma") or "es")
     if avisos:
@@ -547,6 +550,21 @@ def _ui_saltos(cfg: dict, ui: dict, ahora_naive: datetime, editable: bool) -> di
             "repetir_esta": {"semana": n, "sigue": min(despues) if despues else None}}
 
 
+DIAS_REGRESO = 7   # an injury pause of at least this many days, and the days the «ease back in» note stays after closing it
+
+
+def _ui_regreso(cfg: dict, hoy: date, idioma: str) -> str | None:
+    """The note «you come back from an injury: take this week easy…» for the first `DIAS_REGRESO` days after closing an injury pause that
+    lasted `DIAS_REGRESO` days or more. The engine has no reduced return week, so this is only advice (None otherwise)."""
+    for e in cfg["eventos"]:
+        if e["tipo"] != "lesion" or not e["hasta"]:
+            continue
+        desde, hasta = date.fromisoformat(e["desde"]), date.fromisoformat(e["hasta"])
+        if (hasta - desde).days >= DIAS_REGRESO and 0 <= (hoy - hasta).days < DIAS_REGRESO:
+            return i18n.t("motor.regreso_lesion", idioma)
+    return None
+
+
 def _ui_pausa(cfg: dict, hoy: date, pref: str, editable: bool, idioma: str) -> dict | None:
     """Banner «Plan en pausa desde el lunes 4 · Ya estoy bien» for an open injury or illness (Plan and Hoy paint it; Python writes every
     text). `url` closes the pause (None for whoever cannot edit: the banner still says it). Outside the cache: it depends on who looks."""
@@ -557,6 +575,8 @@ def _ui_pausa(cfg: dict, hoy: date, pref: str, editable: bool, idioma: str) -> d
     dias, meses = (i18n.t(f"motor.{k}", idioma).split(",") for k in ("dias_largos", "meses_largos"))
     desde = date.fromisoformat(ev["desde"])
     partes = [t("confirma")]
+    if ev["tipo"] == "lesion" and (hoy - desde).days >= DIAS_REGRESO:
+        partes.append(i18n.t("motor.regreso_lesion", idioma))   # the plan resumes at full volume: say to ease back in
     carrera = next((m["fecha"] for m in cfg.get("metas") or [] if m.get("en_plan") and m.get("fecha")), None) if cfg.get("pausas_ancladas") else None
     if carrera:
         f = date.fromisoformat(carrera)

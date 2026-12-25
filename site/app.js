@@ -827,6 +827,7 @@ function renderHoy(d) {
   const invita = conViajes() ? {} : invitaciones();   // con Viajes las invitaciones viven allá; el coach y el build local las ven en Hoy
   $("vista-hoy").replaceChildren(...[
     bannerPausa(),
+    bannerRegreso(),
     saludoHoy(d),
     lineaPendiente(),
     avisoKeyRechazada(),

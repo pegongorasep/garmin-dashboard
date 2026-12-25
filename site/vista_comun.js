@@ -26,6 +26,13 @@ function bannerPausa() {
   return DS.aviso({ clase: "warn", simbolo: "!", extra: "ancha", texto: pausa.titulo, accion: botonPausa });
 }
 
+/** The week after closing an injury pause of a week or more: «take it easy, use the easy version of each session». Python writes the
+ *  text (`ui.regreso`, only for those 7 days); the plan itself resumes at full volume, so this is the only warning. */
+function bannerRegreso() {
+  const note = ui().regreso;
+  return note ? DS.aviso({ clase: "warn", simbolo: "!", extra: "ancha", texto: note }) : null;
+}
+
 /** "coach_" cuando un coach ve a su atleta: los estados vacíos hablan del atleta, no de «tú». */
 const deCoach = () => (ui().coach ? "coach_" : "");
 
