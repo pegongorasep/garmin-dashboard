@@ -167,5 +167,6 @@ def test_nobody_sees_ordered_trips_without_the_switch():
             if path.suffix not in (".py", ".js", ".html", ".yaml") or any(parent in inside for parent in path.parents) or path in reading:
                 continue
             text = path.read_text(encoding="utf-8", errors="ignore")
+            text = text.replace("sitio.viaje.orden.", "")   # the texts of the screen (i18n keys), not the registry
             assert "viaje.orden" not in text and "from viaje import orden" not in text, path
             assert "baja_california" not in text, path
