@@ -39,6 +39,9 @@ def camina(m, quien, km, dia="hoy"):
     r = cl.get("/caminata/nueva")
     datos = {"csrf": csrf_de(r.text), "dia": dia, "km": str(km), "h": str(int(km * 12) // 60), "min": str(int(km * 12) % 60 or 40)}   # a believable pace: no «¿Seguro?»
     r = cl.post("/caminata/nueva", data=datos)
+    if r.status_code == 200 and 'name="confirmar"' in r.text:   # far more than usual: «¿Seguro?», confirmed
+        datos["confirmar"] = re.search(r'name="confirmar" value="([^"]+)"', r.text).group(1)
+        r = cl.post("/caminata/nueva", data=datos)
     if r.status_code == 200 and 'name="confirmar_igual"' in r.text:   # the same walk again: «¿Guardar otra?», confirmed
         r = cl.post("/caminata/nueva", data={**datos, "confirmar_igual": re.search(r'name="confirmar_igual" value="([^"]+)"', r.text).group(1)})
     assert r.status_code == 303

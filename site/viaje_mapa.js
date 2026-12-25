@@ -453,7 +453,9 @@ const VIAJE_MAPA = (() => {
       if (seen.has(nombre)) return "";
       seen.add(nombre);
       const visible = !names || names.has(idx);   // no name in sight: dot and drawing; the name shows on tap (`v-tap`)
-      const dist = typeof U === "undefined" ? `${k} km` : `${U.dist(k, 1)} ${U.label()}`;   // the reader's unit, never a bare km number
+      // a km reader sees the bare number (short names fit the map); another unit is always named
+      const metric = typeof U === "undefined" || U.label() === "km";   // unidades: ok
+      const dist = metric ? String(k) : `${U.dist(k, 1)} ${U.label()}`;
       const text = nombre + (todo || !k ? "" : ` · ${dist}`);
       const width = text.length * 6.4 * u;
       const scale = drawingScale(big);
