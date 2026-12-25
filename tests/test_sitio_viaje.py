@@ -1789,3 +1789,9 @@ def test_version_selector_has_a_fixed_note_under_it():
     site = Path(__file__).resolve().parent.parent / "site"
     assert 'T("sitio.viaje.version_nota")' in (site / "viaje.js").read_text(encoding="utf-8")
     assert ".v-version-nota" in (site / "viaje.css").read_text(encoding="utf-8")
+
+
+def test_map_hides_a_name_that_would_overlap_another_instead_of_drawing_it_on_top():
+    from pathlib import Path
+    mapa = (Path(__file__).resolve().parent.parent / "site" / "viaje_mapa.js").read_text(encoding="utf-8")
+    assert "if (spot && !big && idx !== 0 && clashes(" in mapa
