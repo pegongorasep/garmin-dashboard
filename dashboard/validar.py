@@ -49,7 +49,12 @@ def _orden_vale(x, viaje: dict) -> bool:
     number: only numbers and the name of a place; `base` = km of the earlier pieces."""
     meta = x.get("meta") if isinstance(x, dict) else None
     numero = lambda n, tope: type(n) is int and 1 <= n <= tope   # noqa: E731
-    return (isinstance(x, dict) and set(x) == {"pieza", "piezas", "meta", "etapa"} and numero(x["piezas"], 99) and numero(x["pieza"], x["piezas"])
+    esfuerzo = x.get("repite") if isinstance(x, dict) else None   # the stage being repeated: its name and km only
+    repite_vale = esfuerzo is None or (isinstance(esfuerzo, dict) and set(esfuerzo) == {"id", "nombre", "km_hechos", "km"}
+                                       and isinstance(esfuerzo["nombre"], str) and len(esfuerzo["nombre"]) <= 80
+                                       and all(isinstance(esfuerzo[k], (int, float)) and not isinstance(esfuerzo[k], bool) for k in ("km_hechos", "km")))
+    return (isinstance(x, dict) and set(x) - {"repite"} == {"pieza", "piezas", "meta", "etapa"} and repite_vale
+            and numero(x["piezas"], 99) and numero(x["pieza"], x["piezas"])
             and isinstance(meta, dict) and set(meta) == {"nombre", "km"} and isinstance(meta["nombre"], str) and len(meta["nombre"]) <= 80
             and not isinstance(meta["km"], bool) and isinstance(meta["km"], (int, float)) and meta["km"] == viaje.get("total")
             and isinstance(x["etapa"], dict) and set(x["etapa"]) == {"n", "de"} and numero(x["etapa"]["de"], 99) and numero(x["etapa"]["n"], x["etapa"]["de"])

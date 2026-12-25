@@ -96,3 +96,62 @@ def test_bj10_the_towns_follow_the_same_rule_for_the_leftover(m):
         lugares = {(db.get(Usuario, p.usuario_id).nombre, p.lugar) for p in db.scalars(
             sa.select(PasoLugar).where(PasoLugar.ruta == "bc_san_quintin", PasoLugar.clave == f"g{m.gid}"))}
     assert ("Ana", "san_vicente") in lugares and ("Beto", "san_vicente") in lugares
+
+
+def test_bj8_with_the_switch_on_every_trip_is_listed_on_every_screen(m, web_ctx):
+    with web_ctx.sesiones() as db:
+        viajes_en_orden.poner(db, "persona", m.ids["Ana"], True)
+    cl = m.cl["Ana"]
+    personal = cl.get("/api/viaje").json()
+    de_grupo = m.ver("Ana").json()
+    ids = [p["id"] for p in personal["paises"]]
+    assert ids == ["yucatan", "holanda", "camino_primitivo"]
+    assert [p["id"] for p in de_grupo["paises"]] == ids
+    assert [x["pais"] for x in personal["orden"]["viajes"]] == [x["pais"] for x in de_grupo["orden"]["viajes"]]
+
+
+def test_bj6_repeating_keeps_the_goal_progress_and_says_what_is_repeated(web_ctx):
+    from test_viaje_etapas import ORDEN, correr, elegir, persona, sembrar_sello, empezar
+    uid, cl = persona(web_ctx, "bj6@x.com")
+    sembrar_sello(web_ctx, uid, ORDEN[0])
+    empezar(web_ctx, uid)
+    with web_ctx.sesiones() as db:
+        correr(db, uid, "2026-11-26", 38)
+    r = elegir(cl, ORDEN[0])   # repeat the first stage; the 38 km stay saved in the second
+    trip = r.json()["orden"]["viajes"][0]
+    assert trip["ruta_actual"] == ORDEN[0]
+    assert trip["repite"]["id"] == ORDEN[0] and trip["repite"]["km_hechos"] == 0.0
+    assert trip["siguiente_sello"]["id"] == ORDEN[1] and trip["siguiente_meta"]["nombre"] == "Cataviña"
+    assert trip["hoy"]["km"] == pytest.approx(trip["etapas"][0]["km"] + 38, abs=0.2)   # the km done towards the goal: stage 1 whole + 38
+    assert trip["hoy"]["orden"]["repite"]["nombre"] == trip["repite"]["nombre"]
+    assert trip["hoy"]["orden"]["etapa"]["n"] == 2   # the card is of the stage on the way to the goal
+    datos = cl.get("/data.json").json()   # the privacy list lets the repeat through
+    assert datos["ui"]["viaje"]["orden"]["repite"]["nombre"] == trip["repite"]["nombre"]
+
+
+def test_bj6_a_normal_stage_has_no_repeat_and_a_new_lap_is_not_one(web_ctx):
+    from test_viaje_etapas import ORDEN, persona, sembrar_sello, empezar
+    uid, cl = persona(web_ctx, "bj6b@x.com")
+    empezar(web_ctx, uid)
+    assert cl.get("/api/viaje").json()["orden"]["viajes"][0]["repite"] is None
+
+
+def test_bj7_coming_back_says_where_the_trip_was(web_ctx):
+    from test_viaje_etapas import ORDEN, correr, elegir, persona, sembrar_sello, empezar
+    uid, cl = persona(web_ctx, "bj7@x.com")
+    for s in ORDEN[:2]:
+        sembrar_sello(web_ctx, uid, s)
+    empezar(web_ctx, uid)
+    with web_ctx.sesiones() as db:
+        correr(db, uid, "2026-11-26", 5)
+    assert elegir(cl, "progreso", pais="yucatan").status_code == 200   # another trip: Baja stays where it was
+    trip = cl.get("/api/viaje").json()["orden"]["viajes"][0]
+    assert trip["activo"] is False
+    assert trip["retoma"]["id"] == ORDEN[2] and trip["retoma"]["km_hechos"] == pytest.approx(5, abs=0.1)
+    assert trip["retoma"]["km"] == next(e for e in trip["etapas"] if e["id"] == ORDEN[2])["km"] and trip["retoma"]["n"] == 3
+
+
+def test_bj7_a_trip_never_started_has_no_resume_line(web_ctx):
+    from test_viaje_etapas import persona
+    uid, cl = persona(web_ctx, "bj7b@x.com")
+    assert cl.get("/api/viaje").json()["orden"]["viajes"][0]["retoma"] is None

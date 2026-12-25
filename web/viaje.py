@@ -715,7 +715,8 @@ def armar(db: Session, request: Request, usuario: Usuario, pais_id: str | None =
     viste, completas = vestuario.de_zonas_completo(db, usuario.id, zonas_del_pasaporte(usuario))   # lo que lleva en cada zona: una sola consulta, también para el pasaporte
     respuesta = {**respuesta_viaje(pais_id=pais_id, pais=pais, idioma=idioma, estado=estado, previa=previa, ruta=ruta, rv=rv, av=av, sentido=sentido,
                                    textos=textos, filas=filas, hoy=hoy, version=version,
-                                   ya_llego=db.scalar(select(Sello.id).where(Sello.usuario_id == usuario.id, Sello.pais.in_(datos_viaje.PAISES)).limit(1)) is not None),
+                                   ya_llego=viaje_etapas.tiene(usuario)   # with the switch on every trip is offered, the same list on every screen
+                                   or db.scalar(select(Sello.id).where(Sello.usuario_id == usuario.id, Sello.pais.in_(datos_viaje.PAISES)).limit(1)) is not None),
                  "sobrante": sobrante, "parada": parada, "siguiente": siguiente, "recomendada": recomendada,
                  "pasaporte": pasaporte(db, request, usuario, hoy=hoy, inscritas=inscritas, de_regreso=de_regreso, viste=viste, completas=completas), "foto": perfil.urls_foto(db, [usuario.id]).get(usuario.id),
                  "reloj": usuario.id in tubo.con_reloj(db, [usuario.id])}

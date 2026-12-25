@@ -317,6 +317,11 @@ def construir(zona: str, idioma: str, *, activo: bool, propios: list[ViajeTramo]
             "escena": f"llegada-{ruta['paradas'][-1]['id']}" if sid in done else None,   # the scene of the place it reaches, only once the stage is done
             "pueblos": _pueblos(ruta, hecho_km)})
     actual = base_de(abierto.ruta) if abierto is not None else None
+    # A repeat (a stage already done, by hand) is not on the way to the goal: the goal keeps what was done towards it (the half-done stage,
+    # else the first one not done) and the card says what is being repeated. A new lap after the whole trip is done stays as it was.
+    repite = actual is not None and actual in done and len(done) < len(secuencia)
+    if repite:
+        proxima = base_de(aside) if aside else next(s for s in secuencia if s not in done)
     piezas_ids = orden.pieces(zona)
     pieza_de = {sid: i for i, ids in enumerate(piezas_ids) for sid in ids}
     for e in etapas_json:
@@ -328,13 +333,22 @@ def construir(zona: str, idioma: str, *, activo: bool, propios: list[ViajeTramo]
     llego = abierto is not None and bool(abierto.auto_inicio) and anterior is not None and base_de(anterior) in done
     ultima = {"id": base_de(anterior), "nombre": nombre_de[base_de(anterior)], "meta": base_de(anterior) in metas} if llego else None
     inicio = orden.load(zona)["start"]
+    por_id = {e["id"]: e for e in etapas_json}
+    repite_de = ({"id": actual, "nombre": por_id[actual]["nombre"], "km_hechos": por_id[actual]["km_hechos"], "km": por_id[actual]["km"]}
+                 if repite else None)
+    primera_sin_hacer = por_id[proxima]
+    empezado = bool(done) or any(e["km_hechos"] > 0 for e in etapas_json)
+    retoma = ({"id": proxima, "nombre": primera_sin_hacer["nombre"], "km_hechos": primera_sin_hacer["km_hechos"], "km": primera_sin_hacer["km"],
+               "n": secuencia.index(proxima) + 1} if empezado and not activo else None)
     return {
         "pais": zona, "nombre": orden.load(zona)["name"][idioma if idioma == "en" else "es"], "activo": activo, "version": "caminar" if caminar else "correr",
         "ruta_actual": actual, "etapas": etapas_json, "completo": len(done) >= len(secuencia),
         "piezas": [{"etapas": ids, "meta": {"id": ids[-1], "nombre": nombre_meta[ids[-1]]}, "km": round(sum(largos[i] for i in ids), 1)}
                    for ids in piezas_ids],
         "pieza_actual": pieza_de[proxima],
-        "hoy": _hoy(zona, etapas_json, piezas_ids, pieza_de[proxima], proxima) if abierto is not None else None,
+        "hoy": _hoy(zona, etapas_json, piezas_ids, pieza_de[proxima], proxima, repite_de if repite else None) if abierto is not None else None,
+        "repite": repite_de if repite else None,
+        "retoma": retoma if not activo else None,
         "mapa": {"costa": orden.load(zona)["coast"], "inicio": {"nombre": inicio["name_en"] if idioma == "en" else inicio["name"],
                                                                 "lon": inicio["lon"], "lat": inicio["lat"], "dibujo": inicio["drawing"]}},
         "largos": {"correr": round(largo_nuevo_de(proxima), 1), "caminar": round(largo_nuevo_de(proxima + datos_viaje.SUFIJO_CAMINATA), 1)},
@@ -344,7 +358,7 @@ def construir(zona: str, idioma: str, *, activo: bool, propios: list[ViajeTramo]
         "ultima_llegada": ultima, "llego_meta": bool(ultima and ultima["meta"])}
 
 
-def _hoy(zona: str, etapas_json: list, piezas_ids: list, indice: int, actual: str) -> dict:
+def _hoy(zona: str, etapas_json: list, piezas_ids: list, indice: int, actual: str, repite: dict | None = None) -> dict:
     """The Hoy card of the piece the trip is in (the shape of `ui.viaje`, so `VIAJE_HOY` draws it as it is): the line runs from where the piece
     starts to its goal, with its towns; `km` is where the person is in it (the stages before the current one count whole, the current one by what
     it has done) and `base` the km of the earlier pieces, so the phone can remember a run that crossed a goal. Pure data; no queries."""
@@ -372,7 +386,8 @@ def _hoy(zona: str, etapas_json: list, piezas_ids: list, indice: int, actual: st
             "km": visto, "pct": round(visto / total * 100, 1), "base": round(antes, 1),
             "falta": {"lugar": sigue["nombre"], "km": round(sigue["km"] - visto, 1), "dibujo": sigue["dibujo"]},
             "orden": {"pieza": indice + 1, "piezas": len(piezas_ids), "meta": {"nombre": meta["nombre"], "km": total},
-                      "etapa": {"n": [e["id"] for e in etapas_json].index(actual) + 1, "de": len(etapas_json)}}}
+                      "etapa": {"n": [e["id"] for e in etapas_json].index(actual) + 1, "de": len(etapas_json)},
+                      **({"repite": repite} if repite else {})}}
 
 
 def estado(db: Session, usuario: Usuario, viaje: Viaje | None, hoy: date, idioma: str = "es", zonas: tuple = orden.TRIPS) -> dict:
