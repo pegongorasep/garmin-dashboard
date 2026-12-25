@@ -38,8 +38,8 @@ def viajes_redondos(monkeypatch):
 class Mundo:
     """Un grupo (el primero es admin) con personas que tienen sesión; `dia(n)` mueve el reloj al día n de noviembre de 2026."""
 
-    def __init__(self, ctx, nombres=("Ana", "Beto", "Carla"), dia_ini=20):
-        self.ctx, self.ids, self.cl, self.ck = ctx, {}, {}, {}
+    def __init__(self, ctx, nombres=("Ana", "Beto", "Carla"), dia_ini=20, unido=datetime(2026, 11, 20, 12, 0)):
+        self.ctx, self.ids, self.cl, self.ck, self.unido = ctx, {}, {}, {}, unido
         self.dia(dia_ini)
         with ctx.sesiones() as db:
             g = Grupo(nombre="Los Fieras")
@@ -58,7 +58,7 @@ class Mundo:
         db.add(u)
         db.flush()
         if unir:
-            db.add(MiembroGrupo(grupo_id=self.gid, usuario_id=u.id, rol="admin" if admin else "miembro"))
+            db.add(MiembroGrupo(grupo_id=self.gid, usuario_id=u.id, rol="admin" if admin else "miembro", unido=self.unido))
         db.flush()
         self.ids[nombre] = u.id
         cl = self.ctx.cliente()
@@ -345,7 +345,44 @@ def test_salir_fija_los_km_en_gris_y_sin_nombre_pero_conserva_el_sello(m):
     m.corre("Carla", 22, 25.0)  # 17 + 25 = 42: llegan
     r = m.ver().json()
     assert r["estado"] == "llego" and r["otros"]["km"] == 12.0
-    assert (m.ids["Beto"], "progreso", f"g{m.gid}", "Los Fieras", D(2026, 11, 22)) in m.sellos()   # quien ya salió también lo tiene
+    assert m.ids["Beto"] not in {s[0] for s in m.sellos()}   # whoever already left does not get what the group wins afterwards
+    assert {s[0] for s in m.sellos()} == {m.ids["Ana"], m.ids["Carla"]}
+
+
+def test_lo_ganado_antes_de_salir_se_queda_aunque_nadie_lo_hubiera_abierto(m):
+    """Arrival and place reached while Beto was still in, but nobody opened the trip: leaving runs the check first, so he gets both."""
+    m.elegir("campeche")   # Uxmal 80, Campeche 250
+    m.corre("Ana", 21, 90.0)
+    m.corre("Carla", 22, 170.0)   # 260 km: arrived
+    assert m.post("Beto", f"/grupos/{m.gid}/salir").status_code == 303
+    assert (m.ids["Beto"], "campeche", f"g{m.gid}", "Los Fieras", D(2026, 11, 22)) in m.sellos()
+    with m.ctx.sesiones() as db:
+        lugares = {p.lugar for p in db.scalars(sa.select(PasoLugar).where(PasoLugar.usuario_id == m.ids["Beto"]))}
+    assert {"uxmal", "campeche"} <= lugares
+
+
+def test_quien_pausa_sigue_ganando_pero_quien_sale_y_vuelve_no_recibe_lo_que_paso_afuera(m):
+    m.elegir("campeche")   # Uxmal 80, Hopelchén 165, Campeche 250
+    m.corre("Beto", 21, 1.0)
+    m.corre("Carla", 21, 0.5)
+    m.post("Carla", f"/grupos/{m.gid}/pausar", pausado="1")   # still a member: closes the tramo, keeps earning
+    m.post("Beto", f"/grupos/{m.gid}/salir")
+    m.corre("Ana", 22, 90.0)   # passes Uxmal while Beto is out
+    m.ver()
+    with m.ctx.sesiones() as db:
+        db.add(MiembroGrupo(grupo_id=m.gid, usuario_id=m.ids["Beto"], unido=datetime(2026, 11, 25)))
+        db.flush()
+        viaje_grupo.entra(db, m.gid, m.ids["Beto"], D(2026, 11, 25), nuevo=False)
+        db.commit()
+    m.corre("Ana", 26, 100.0)   # 190 km: passes Hopelchén with Beto back
+    m.ver()
+    with m.ctx.sesiones() as db:
+        por = {(p.usuario_id, p.lugar) for p in db.scalars(sa.select(PasoLugar))}
+    a, b, c = (m.ids[n] for n in ("Ana", "Beto", "Carla"))
+    assert (c, "uxmal") in por and (c, "hopelchen") in por   # paused, still a member
+    assert (b, "uxmal") not in por and (b, "hopelchen") in por
+    assert c in {s[0] for s in m.sellos()}   # the paused member also gets the arrival stamp
+    assert (a, "uxmal") in por
 
 
 def _foto(m, *quienes):
@@ -879,7 +916,7 @@ def test_pasaporte_la_ruta_ganada_con_el_grupo_no_repite_su_candado(m):
 
 def test_cada_miembro_abre_su_tramo_con_su_propio_hoy(web_ctx):
     """Ana (Mérida) elige el lunes 23:00 de su hora (= martes 06:00 en Madrid): el tramo de Beto (Madrid) es del martes y su previo_km cuenta lo suyo del martes."""
-    m = Mundo(web_ctx, ("Ana", "Beto"))
+    m = Mundo(web_ctx, ("Ana", "Beto"), unido=datetime(2026, 12, 30))   # joined «after» the clock: the week starts today
     with m.ctx.sesiones() as db:
         for n, zona in (("Ana", "America/Merida"), ("Beto", "Europe/Madrid")):
             db.add(Ajustes(usuario_id=m.ids[n], config={"perfil": {"zona_horaria": zona}}))

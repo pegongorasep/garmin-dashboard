@@ -184,6 +184,13 @@ def _cruce(viaje: Viaje, d: _Datos) -> dict | None:
     return {**cr, "ruta": ruta} if cr is not None else None
 
 
+def _miembros_desde(db: Session, grupo_id: int) -> dict[int, date]:
+    """Who is in the group right now -> the day they joined, minus one (dates are local, `unido` is UTC). What the group wins goes only to
+    them: membership decides, not an open tramo, so someone who paused sharing is still a member."""
+    filas = db.execute(select(MiembroGrupo.usuario_id, MiembroGrupo.unido).where(MiembroGrupo.grupo_id == grupo_id))
+    return {u: f.date() - timedelta(days=1) for u, f in filas}
+
+
 def _revisar(db: Session, viaje: Viaje, d: _Datos, hoy: date | None) -> dict | None:
     """Si ya se cruzó la meta: fija los km de todos (la actividad que cruza se recorta), marca la vuelta como terminada, deja el viaje sin
     ruta y da el sello (fecha de esa actividad) a quien seguía en el grupo o aportó km (sin mínimo); si ya lo tenía, le suma una ida o un regreso. Con dos aperturas a
@@ -201,7 +208,8 @@ def _revisar(db: Session, viaje: Viaje, d: _Datos, hoy: date | None) -> dict | N
     ruta, sentido = bloq.ruta, sentido_de(bloq)
     if sentido == "ida":   # annotate the places while everybody present still has an open tramo (0-km members get them too)
         km_vivo = sum(d.km_vivo(t) for t in _de_la_ruta(d.tramos, ruta, "ida"))
-        viaje_lugares.revisar(db, d.tramos, f"g{bloq.grupo_id}", cr["ruta"], km_vivo)
+        viaje_lugares.revisar(db, d.tramos, f"g{bloq.grupo_id}", cr["ruta"], km_vivo,
+                              miembros=lambda: _miembros_desde(db, bloq.grupo_id))
     presentes = {t.usuario_id for t in _de_la_ruta(d.tramos, ruta, sentido) if not t.cerrado and t.usuario_id is not None}
     km_de: dict[int, float] = {}
     for t in _de_la_ruta(d.tramos, ruta, sentido):
@@ -215,7 +223,9 @@ def _revisar(db: Session, viaje: Viaje, d: _Datos, hoy: date | None) -> dict | N
     fecha = cr["fecha"] or hoy or bloq.desde
     bloq.llegada = fecha   # la de esta vuelta (el sello guarda la primera)
     clave = f"g{bloq.grupo_id}"
-    uids = [u for u, km in km_de.items() if km > 0 or u in presentes]   # no minimum km: whoever was in the group at arrival, or ran for it
+    miembros = _miembros_desde(db, bloq.grupo_id)
+    # no minimum km: whoever is in the group at arrival (even paused). Someone who already left gets nothing new; what they won before stays
+    uids = [u for u, km in km_de.items() if (km > 0 or u in presentes) and u in miembros]
     nombre = db.get(Grupo, bloq.grupo_id).nombre
     for u in uids:   # sin idas si entró después de la ida (el regreso crea el sello solo con regresos)
         viaje_lugares.sumar_sello(db, u, bloq.pais, ruta, clave, fecha, sentido, nombre=nombre)
@@ -227,7 +237,7 @@ def _lugares(db: Session, viaje: Viaje, d: _Datos) -> None:
     """Anota por qué lugares ha pasado cada quien (ver `viaje_lugares`; solo cuenta la ida). Sin nada nuevo no consulta ni escribe."""
     ruta = _ruta_actual(viaje, d.tramos) if sentido_de(viaje) != "regreso" else None
     km = sum(d.km_vivo(t) for t in _de_la_ruta(d.tramos, viaje.ruta, "ida")) if ruta else 0.0
-    viaje_lugares.revisar(db, d.tramos, f"g{viaje.grupo_id}", ruta, km)
+    viaje_lugares.revisar(db, d.tramos, f"g{viaje.grupo_id}", ruta, km, miembros=lambda: _miembros_desde(db, viaje.grupo_id))
 
 
 def revisar(db: Session, grupo_id: int, hoy: date | None = None, commit: bool = True) -> dict | None:

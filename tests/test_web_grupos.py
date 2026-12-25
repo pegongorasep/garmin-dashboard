@@ -674,4 +674,4 @@ def test_leave_group_warning_shows_only_after_tapping_the_button(web_ctx):
     m = Mundo(web_ctx)
     html = m.cl["Beto"].get(f"/grupos/{m.gid}").text
     assert 'class="confirmacion"' not in html
-    assert "Conservas tus sellos" in html and 'data-confirmar="¿Salir de' in html
+    assert "Conservas lo que ya ganaste" in html and 'data-confirmar="¿Salir de' in html

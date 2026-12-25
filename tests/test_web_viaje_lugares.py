@@ -382,7 +382,7 @@ def test_la_salida_se_queda_aunque_nadie_compartiera_al_elegirla(m):
     assert mios(m.ctx, m.ids["Ana"]) == {"hoctun": N(21)}
 
 
-def test_lugares_del_grupo_a_quien_aporto_un_km_tambien_a_quien_salio(m):
+def test_lugares_del_grupo_solo_para_quien_sigue_dentro_aunque_quien_salio_haya_aportado_km(m):
     with m.ctx.sesiones() as db:
         m.nuevo(db, "Dora")
         db.commit()
@@ -395,17 +395,17 @@ def test_lugares_del_grupo_a_quien_aporto_un_km_tambien_a_quien_salio(m):
     a, b = m.ids["Ana"], m.ids["Beto"]
     g = f"g{m.gid}"
     c = m.ids["Carla"]
-    assert pasos(m.ctx) == sorted([(u, "campeche", g, "uxmal", N(22)) for u in (a, b, c, m.ids["Dora"])])   # Carla ran 0.5 km and Dora 0: no minimum
+    assert pasos(m.ctx) == sorted([(u, "campeche", g, "uxmal", N(22)) for u in (a, c, m.ids["Dora"])])   # Beto left before it: nothing new; Carla 0.5 km, Dora 0
     m.corre("Dora", 23, 80.0)   # 170.5: pasa Hopelchén
     m.ver()
     d = m.ids["Dora"]
-    assert {x[0] for x in pasos(m.ctx) if x[3] == "hopelchen"} == {a, b, c, d}
-    assert {x[0] for x in pasos(m.ctx) if x[3] == "uxmal"} == {a, b, c, d}   # Dora was already in the group (tramo open) when it passed Uxmal
+    assert {x[0] for x in pasos(m.ctx) if x[3] == "hopelchen"} == {a, c, d}
+    assert {x[0] for x in pasos(m.ctx) if x[3] == "uxmal"} == {a, c, d}   # Dora was already in the group (tramo open) when it passed Uxmal
     m.corre("Ana", 24, 100.0)   # llega
     r = m.ver()
     assert r.json()["estado"] == "llego" and "2026-11" not in r.text
     destino = {x[0]: x[4] for x in pasos(m.ctx) if x[3] == "campeche"}
-    assert destino == {a: N(24), b: N(24), c: N(24), d: N(24)}
+    assert destino == {a: N(24), c: N(24), d: N(24)}   # Beto's km count for the trip, but he is out: no arrival
     assert sorted(destino) == sorted(s[0] for s in m.sellos())   # los mismos que ganan el sello
     antes = pasos(m.ctx)
 
