@@ -49,16 +49,16 @@ caminando, un sexto). Nada se multiplica por integrantes ni cambia si alguien en
 
 | Viaje | Equipo corriendo | Solo corriendo | Equipo caminando | Solo caminando |
 |---|---|---|---|---|
-| Yucatán | 1,380 | 460 | 690 | 230 |
-| Holanda | 1,380 | 460 | 690 | 230 |
-| Camino | 1,200 | 400 | 600 | 200 |
+| Yucatán | 1,200 | 400 | 600 | 200 |
+| Holanda | 1,200 | 400 | 600 | 200 |
+| Camino (su distancia real) | 400 | 133 | 200 | 67 |
 | Baja | 1,640 | 547 | 820 | 273 |
 
 Km de equipo corriendo por etapa (las otras tres columnas salen de aquí; se muestran sin decimales):
 
-- **Yucatán** (circuito desde Mérida): Progreso 90, Izamal 120, Chichén Itzá 150, Cancún 210, Bacalar 240, Campeche 270, Mérida 300.
-- **Holanda** (circuito desde La Haya): Kinderdijk 90, Maastricht 120, Giethoorn 150, Groninga 210, Ámsterdam 240, Keukenhof 270, La Haya 300.
-- **Camino** (desde Oviedo): Salas 141, Pola de Allande 141, Grandas 111, Lugo 243, Santiago 303, Fisterra 261.
+- **Yucatán** (circuito desde Mérida): Progreso 90, Izamal 130, **Chichén Itzá** 180 · Cancún 190, **Bacalar** 210 · Campeche 200, **Mérida** 200.
+- **Holanda** (circuito desde La Haya): Kinderdijk 90, Maastricht 130, **Giethoorn** 180 · Groninga 190, **Ámsterdam** 210 · Keukenhof 200, **La Haya** 200.
+- **Camino** (desde Oviedo): Salas 47, Pola de Allande 47, Grandas 37, Lugo 81, Santiago 101, **Fisterra** 87.
 - **Baja California** (1,640):
 
 | # | Etapa | Km | Pueblos | Premio al juntar ese número de sellos |
@@ -76,6 +76,29 @@ Km de equipo corriendo por etapa (las otras tres columnas salen de aquí; se mue
 Km de la tabla de carretera del Automobile Club of Southern California (https://math.ucr.edu/~ftm/bajaPages/BajaRoadPages/Route1/DistanceMiles_PrinterFriendly.html),
 pasados a km y redondeados a 5. Falta verificar en B1 las posiciones de los pueblos y los datos curiosos.
 
+## Metas: el viaje en pedazos de unos 400 km
+
+Idea de Pedro (2026-12-25): nadie ve «1,200 km»; ve lo que falta para su meta. Una meta es una etapa marcada (en negritas arriba), no una cosa aparte.
+
+| Viaje | Metas (km de equipo de cada pedazo) |
+|---|---|
+| Yucatán | Chichén Itzá 400, Bacalar 400, Mérida 400 |
+| Holanda | Giethoorn 400, Ámsterdam 400, La Haya 400 |
+| Camino | Fisterra 400 |
+| Baja | Cataviña 480, Santa Rosalía 450, Ciudad Constitución 340, Los Cabos 370 |
+
+- **Hoy** enseña dos números: el próximo sello («Izamal: faltan 60 km») y la meta («Meta: Chichén Itzá, faltan 240»). El total del viaje solo sale en el mapa grande.
+- **Al llegar a la meta**, festejo grande y dos opciones: «Seguir a {siguiente meta}» u «Otro viaje» (desde la 1 o donde se quedó). Si nadie elige, sigue solo en el mismo viaje.
+  Lo que se corra antes de elegir ya cuenta en el viaje que sigue; si después eligen otro, esos km se pasan (hasta 7 días, como hoy).
+- La meta no trae premios nuevos; los premios van por sellos.
+- Meses para llegar a cada meta, con 10 km por semana cada quien:
+
+| Grupo | Yucatán u Holanda | Camino | Baja |
+|---|---|---|---|
+| 3 personas | 3, 6 y 9 | 3 | 4, 7, 10 y 13 |
+| 4 personas | 2, 5 y 7 | 2 | 3, 5½, 7½ y 9½ |
+| 6 personas | 1½, 3 y 5 | 1½ | 2, 4, 5 y 6½ |
+
 ## Caminar
 
 - **Todo viaje tiene su versión caminando**, con los mismos lugares y premios y la mitad de los km (hoy es ¼; los viajes en curso no cambian).
@@ -91,22 +114,6 @@ pasados a km y redondeados a 5. Falta verificar en B1 las posiciones de los pueb
 - Se anima a ser 3 o más: «Son 2. Con una persona más a su ritmo llegarían unas 5 semanas antes», con el ritmo real y solo si hay datos.
 - Una etapa hecha solo o en equipo es la misma etapa: cuenta como hecha en las dos.
 - No va: elegir Normal, Doble o Triple. El único «×2» es la marca del sello al repetir.
-
-### Cuánto se tardarían (simulación, meses; semanas flojas y 1 de cada 6 sin salir)
-
-| Quiénes | Km por semana | Yucatán u Holanda | Camino | Baja |
-|---|---|---|---|---|
-| Solo | 10 | 10.6 | 9.2 | 12.7 |
-| Solo | 20 | 5.3 | 4.6 | 6.4 |
-| Solo | 40 | 2.8 | 2.3 | 3.2 |
-| Equipo de 2 | 20 cada quien | 8.1 | 6.9 | 9.4 |
-| Equipo de 3 | 20 cada quien | 5.4 | 4.6 | 6.4 |
-| Equipo de 4 | 20 cada quien | 4.1 | 3.5 | 4.8 |
-| Equipo de 6 | 20 cada quien | 2.8 | 2.3 | 3.2 |
-| Equipo de 6 | 40 cada quien | 1.4 | 1.2 | 1.6 |
-| Familia de 6 | 30, 20, 10, 10, 5 y 0 | 4.4 | 3.7 | 5.1 |
-| Solo caminando | 10 | 5.3 | 4.8 | 6.4 |
-| Equipo de 3 caminando | 10 cada quien | 5.4 | 4.6 | 6.4 |
 
 ## Lo que ya existe no se pierde
 
