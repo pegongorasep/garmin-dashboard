@@ -164,6 +164,7 @@ def carrera(request: Request, atleta_id: int | None = None, form=Depends(formula
     crudo.setdefault("corrida", {}).setdefault("marcas_carrera", {})[mt_carreras.inicio_de(corrida)] = si
     cambios.aplicar_cambio(db, atleta, usuario, cambios.via_de(usuario, atleta),
                            "Marcó una corrida como carrera" if si else "Quitó una corrida como carrera", {"ajustes": crudo})
+    avisos.carrera_en_el_chat(db, atleta, float(corrida.get("distance") or 0) / 1000, float(corrida.get("duration") or 0), si)
     return Response(status_code=204)
 
 

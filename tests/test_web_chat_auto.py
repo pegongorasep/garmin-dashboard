@@ -164,3 +164,21 @@ def test_race_day_replaces_the_plain_run_line_of_that_run(m, monkeypatch):
         avisos.chat_celebraciones(db, SimpleNamespace(app=m.ctx.app), db.get(Usuario, m.ids["Ana"]), date(2026, 11, 20))
     t = textos(m, "Carla")
     assert "Ana corrió su carrera: 10 km en 1:01:00" in t and not any("corrió 10" in x and "carrera" not in x for x in t)
+
+
+def test_marking_a_run_as_race_changes_its_chat_line_and_unmarking_brings_it_back(m):
+    """Simulation 6: after «Marcar como carrera» the chat still said «corrió 21.1 km»; the line now follows the mark."""
+    camina(m, "Ana", 3)
+    ana = m.ids["Ana"]
+    with m.ctx.sesiones() as db:
+        for g in db.scalars(sa.select(ChatMensaje).where(ChatMensaje.autor_id == ana)).all():
+            g.dato = {**g.dato, "tipo": "corrida", "km": 21.1}
+        db.commit()
+    assert any("Ana corrió 21.1" in x for x in textos(m, "Carla"))
+    with m.ctx.sesiones() as db:
+        avisos.carrera_en_el_chat(db, db.get(Usuario, ana), 21.1, 5880, True)
+    assert "Ana corrió su carrera: 21.1 km en 1:38:00" in textos(m, "Carla")
+    with m.ctx.sesiones() as db:
+        avisos.carrera_en_el_chat(db, db.get(Usuario, ana), 21.1, 5880, False)
+    t = textos(m, "Carla")
+    assert any("Ana corrió 21.1" in x for x in t) and not any("su carrera" in x for x in t)

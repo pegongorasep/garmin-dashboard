@@ -305,6 +305,36 @@ def chat_celebraciones(db, request, u: Usuario, hoy: date) -> int:
         return 0
 
 
+def carrera_en_el_chat(db, u: Usuario, km: float, tiempo_s: float, si: bool) -> int:
+    """The chat line of a run follows the by-hand «race» mark: marked, its «ran X km» line (the latest with those km, ±0.15) becomes the race
+    line with the time; unmarked, the race lines with those km go back to the plain run line. Rewritten in place (same key, same place in the
+    chat). Never raises; returns how many lines changed."""
+    try:
+        lineas = db.scalars(select(ChatMensaje).where(ChatMensaje.autor_id == u.id, ChatMensaje.clave.like(f"u{u.id}:%"))
+                            .order_by(ChatMensaje.id.desc()).limit(40)).all()
+        de, a = ("corrida", "carrera") if si else ("carrera", "corrida")
+        cambiadas = 0
+        vistos = set()
+        for m in lineas:
+            dato = m.dato or {}
+            if dato.get("tipo") != de or not isinstance(dato.get("km"), (int, float)) or abs(float(dato["km"]) - km) > 0.15:
+                continue
+            if si and m.grupo_id in vistos:
+                continue   # only the latest run with those km, per group
+            vistos.add(m.grupo_id)
+            nuevo = {k: x for k, x in dato.items() if k != "tiempo_s"} | {"tipo": a}
+            if si and tiempo_s and tiempo_s > 0:
+                nuevo["tiempo_s"] = int(tiempo_s)
+            m.dato = nuevo
+            cambiadas += 1
+        db.commit()
+        return cambiadas
+    except Exception as e:   # noqa: BLE001
+        log.warning("avisos: carrera en el chat (%s)", type(e).__name__)
+        deshacer(db, "")
+        return 0
+
+
 def _quitar_linea_de_corrida(db, usuario_id: int, km) -> None:
     """Takes off the person's plain run line («corrió 10 km») that the race line replaces: the latest one with the race's km (±0.15)."""
     if not isinstance(km, (int, float)):
