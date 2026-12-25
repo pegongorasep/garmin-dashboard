@@ -269,6 +269,8 @@ def test_group_switch_off_in_the_middle_of_a_stage_and_on_again_loses_nothing(m,
     with web_ctx.sesiones() as db:
         viajes_en_orden.poner(db, "grupo", m.gid, False)
     cuerpo = api(m)
+    propios = [s["ruta"] for h in cuerpo.pop("pasaporte")["hojas"] for s in h["sellos"] if h["pais"] == "baja_california"]
+    assert propios == ["bc_ensenada"]   # the passport keeps the stamp won with the group, and nothing else of Baja
     assert "orden" not in cuerpo and cuerpo["estado"] == "sin_ruta" and "bc_" not in str(cuerpo) and "Ensenada" not in str(cuerpo)
     assert viaje(m) == ("yucatan", None, True) and [s[1] for s in sellos(m)] == ["bc_ensenada"]
     with web_ctx.sesiones() as db:
