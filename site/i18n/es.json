@@ -1314,6 +1314,7 @@
 "sitio.viaje.g_tarjeta_sola": "Viaje del grupo",
 "sitio.viaje.g_titulo": "Viaje de {grupo}",
 "sitio.viaje.g_tu": "Tú",
+"sitio.viaje.g_van_en_esta": "Van en esta ruta",
 "sitio.viaje.guardado": "Llevas {km} {u}",
 "sitio.viaje.guardado_regreso": "Regreso: {km} {u}",
 "sitio.viaje.hacer_ida": "Hacer la ida a {ruta}",

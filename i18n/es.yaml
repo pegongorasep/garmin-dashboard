@@ -3091,6 +3091,7 @@ sitio.viaje.g_siguiente_x: "Lo que camines mientras eliges se guarda y entra a l
 sitio.viaje.g_rutas_x: "Toca una ruta para verla en el mapa. Cada ruta guarda dónde iban."
 sitio.viaje.g_rutas_miembro: "Toca una ruta para verla en el mapa. Mientras van en camino, solo quien administra el grupo puede cambiarla; al llegar, cualquiera elige la siguiente."
 sitio.viaje.g_empezar: "Empezar el viaje del grupo"
+sitio.viaje.g_van_en_esta: "Van en esta ruta"
 sitio.viaje.g_sin_permiso: "Ya no administras este grupo. Actualizamos la pantalla."
 sitio.viaje.paso: "Pasaste por {lugar}"
 sitio.viaje.cosa_ganaste: "¡Ganaste: {nombre}!"

@@ -1314,6 +1314,7 @@
 "sitio.viaje.g_tarjeta_sola": "Group trip",
 "sitio.viaje.g_titulo": "{grupo}'s trip",
 "sitio.viaje.g_tu": "You",
+"sitio.viaje.g_van_en_esta": "You are on this route",
 "sitio.viaje.guardado": "{km} {u} so far",
 "sitio.viaje.guardado_regreso": "Way back: {km} {u}",
 "sitio.viaje.hacer_ida": "Head out to {ruta}",

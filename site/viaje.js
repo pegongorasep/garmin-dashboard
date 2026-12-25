@@ -399,7 +399,7 @@ const VIAJE = (() => {
       if (accion) {
         accion.textContent = o.boton(x).texto;
         accion.hidden = !!x.puede_regreso;
-        accion.disabled = !!x.locked;   // a closed level can be looked at (its line says why), never chosen
+        accion.disabled = !!x.locked || !!o.boton(x).quieta;   // a closed level can be looked at (its line says why), never chosen
         dos.forEach((b, k) => {
           b.hidden = !x.puede_regreso;
           b.textContent = T("sitio.viaje.hacer_" + ["ida", "regreso"][k], { ruta: x.nombre });
@@ -709,9 +709,11 @@ const VIAJE = (() => {
     // `previa` (otro país tras llegar) se comporta como «llegaron»
     const elige = vacio && !previa;
     function accion(x, sentido) {
-      const texto = d.cambio ? T("sitio.viaje.cambiar_a_esta") : elige ? T("sitio.viaje.g_empezar")
+      // change mode on the route they are already on: nothing to change, so the button says so and cannot be pressed
+      const actual = !!d.cambio && !!d.ruta && x.id === d.ruta.id;
+      const texto = actual ? T("sitio.viaje.g_van_en_esta") : d.cambio ? T("sitio.viaje.cambiar_a_esta") : elige ? T("sitio.viaje.g_empezar")
         : suelto ? textoSinRuta(x) : T(x.hecha ? "sitio.viaje.otra_vez" : "sitio.viaje.elegir_esta");
-      return { texto, alTocar: (b) => confirmarElegir(x, b, sentido) };
+      return { texto, quieta: actual, alTocar: (b) => confirmarElegir(x, b, sentido) };
     }
     const tramos = (x) => [
       ...x.vista.personas.map((p) => ({ km: p.km, color: "g" + p.color })),

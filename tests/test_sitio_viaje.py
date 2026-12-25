@@ -1802,3 +1802,19 @@ def test_sim6_b4_the_personal_passport_never_plays_the_pending_departure_scene_o
     fuente = (SITE / "viaje.js").read_text(encoding="utf-8")
     personal = fuente.split("function pintar(")[1].split("function pantallaLlego")[0]
     assert "if (!pasaporte) esperarSola(raiz, sola, tarjeta);" in personal   # the scene waits for the map; the passport is what was asked for
+
+
+@con_node
+def test_group_change_mode_the_current_route_cannot_be_chosen_again():
+    r = _pantalla("""
+d.cambio = true; d.puede_elegir = true;
+VIAJE.pintarGrupo(raiz, d, { url: "/api/grupos/3/viaje/elegir", csrf: "c" });
+const out = {};
+d.rutas.forEach((x) => {
+  el("v-fila-" + x.id).toca("click");
+  out[x.id] = [el("v-accion").textContent, !!el("v-accion").disabled];
+});
+console.log(JSON.stringify({ out, actual: d.ruta.id }));
+""", estado="sin_empezar")
+    for ruta_id, (texto, quieta) in r["out"].items():
+        assert (texto, quieta) == (("g_van_en_esta", True) if ruta_id == r["actual"] else ("cambiar_a_esta", False)), ruta_id
