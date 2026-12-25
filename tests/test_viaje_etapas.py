@@ -105,10 +105,10 @@ def test_starting_without_a_stage_starts_the_first_and_the_json_has_the_state(we
     estado = r.json()["orden"]["viajes"][0]
     assert estado["pais"] == ZONA and estado["activo"] and estado["version"] == "correr" and estado["ruta_actual"] == "bc_ensenada"
     primera = estado["etapas"][0]
-    assert primera["estado"] == "en_curso" and primera["km"] == round(sola("bc_ensenada"), 1) == 36.7 and primera["km_equipo"] == 110
-    assert primera["accion"] == "do" and primera["faltan"] == 36.7 and primera["km_hechos"] == 0.0
-    assert [p["id"] for p in primera["pueblos"]] == ["rosarito", "ensenada"] and primera["pueblos"][-1]["km"] == 36.7
-    assert estado["siguiente_sello"] == {"id": "bc_ensenada", "nombre": "Tijuana a Ensenada", "faltan": 36.7}
+    assert primera["estado"] == "en_curso" and primera["km"] == round(sola("bc_ensenada"), 1) == 36.3 and primera["km_equipo"] == 109
+    assert primera["accion"] == "do" and primera["faltan"] == 36.3 and primera["km_hechos"] == 0.0
+    assert [p["id"] for p in primera["pueblos"]] == ["rosarito", "ensenada"] and primera["pueblos"][-1]["km"] == 36.3
+    assert estado["siguiente_sello"] == {"id": "bc_ensenada", "nombre": "Tijuana a Ensenada", "faltan": 36.3}
     assert estado["siguiente_meta"] == {"id": "bc_catavina", "nombre": "Cataviña", "faltan": round(sum(sola(s) for s in ORDEN[:3]), 1)}
     assert estado["ultima_llegada"] is None and estado["llego_meta"] is False and estado["completo"] is False
     cerrada = estado["etapas"][2]
@@ -122,12 +122,12 @@ def test_starting_without_a_stage_starts_the_first_and_the_json_has_the_state(we
 def test_alone_walking_and_the_english_names(web_ctx):
     uid, cl = persona(web_ctx)
     estado = elegir(cl, "bc_ensenada", "caminar").json()["orden"]["viajes"][0]
-    assert estado["version"] == "caminar" and estado["etapas"][0]["km"] == round(sola("bc_ensenada", True), 1) == 18.3
+    assert estado["version"] == "caminar" and estado["etapas"][0]["km"] == round(sola("bc_ensenada", True), 1) == 18.2
     assert estado["etapas"][1]["km"] == round(sola("bc_san_quintin", True), 1)   # the rest of the stages show the version of the trip
     with web_ctx.sesiones() as db:
         assert viaje_de(db, uid).ruta == "bc_ensenada__caminata"
         t = db.scalar(sa.select(ViajeTramo))
-        assert t.km_ruta == pytest.approx(110 / 6) and t.auto_inicio is None and t.sentido == "ida"
+        assert t.km_ruta == pytest.approx(109 / 6) and t.auto_inicio is None and t.sentido == "ida"
     web_ctx.app.state.idioma = "en"
 
 

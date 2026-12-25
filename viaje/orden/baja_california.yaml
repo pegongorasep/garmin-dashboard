@@ -29,21 +29,21 @@ stages:
   # Wikipedia, «La Bufadora»: blowhole on the Punta Banda peninsula, ejects water up to 100 ft (30 m), about 27 km south of Ensenada.
   - id: bc_ensenada
     name: {es: Tijuana a Ensenada, en: Tijuana to Ensenada}
-    km: 110
+    km: 109
     towns:
       - [rosarito, Rosarito, -117.056, 32.365, 27, playa]   # est.
-      - [ensenada, Ensenada, -116.606, 31.858, 110, blowhole]
+      - [ensenada, Ensenada, -116.606, 31.858, 109, blowhole]
     fact:
       es: La Bufadora, a unos 27 km de Ensenada, lanza el agua del mar hasta 30 metros de altura.
       en: La Bufadora, about 27 km from Ensenada, shoots seawater up to 30 meters high.
   # Wikipedia, «San Quintín, Baja California»: oyster farming, "produce over 1000 tons annually".
   - id: bc_san_quintin
     name: {es: San Quintín, en: San Quintín}
-    km: 190
+    km: 192
     towns:
-      - [san_vicente, San Vicente, -116.25, 31.326, 77, pueblo]   # est.
-      - [colonet, Colonet, -116.12, 30.99, 121, pueblo]   # table: 76 mi after Ensenada
-      - [san_quintin, San Quintín, -115.943, 30.56, 190, clam]
+      - [san_vicente, San Vicente, -116.25, 31.326, 78, pueblo]   # est.
+      - [colonet, Colonet, -116.12, 30.99, 122, pueblo]   # table: 76 mi after Ensenada
+      - [san_quintin, San Quintín, -115.943, 30.56, 192, clam]
     fact:
       es: En San Quintín se cultivan ostiones, y se cosechan más de mil toneladas al año.
       en: Oysters are farmed in San Quintín, and over a thousand tons are harvested every year.
@@ -61,10 +61,10 @@ stages:
   # Wikipedia, «Guerrero Negro»: near a lagoon frequented by gray whales; festival for the whales that calve in the lagoons of Baja California Sur.
   - id: bc_guerrero_negro
     name: {es: Guerrero Negro, en: Guerrero Negro}
-    km: 235
+    km: 233
     towns:
-      - [punta_prieta, Punta Prieta, -114.155, 28.929, 105, pueblo]   # table: LA Bay junction, 65 mi after Catavina
-      - [guerrero_negro, Guerrero Negro, -114.056, 27.959, 235, whale]
+      - [punta_prieta, Punta Prieta, -114.155, 28.929, 104, pueblo]   # table: LA Bay junction, 65 mi after Catavina
+      - [guerrero_negro, Guerrero Negro, -114.056, 27.959, 233, whale]
     fact:
       es: Cerca de Guerrero Negro, en las lagunas, llegan cada año las ballenas grises a tener a sus crías.
       en: Near Guerrero Negro, in the lagoons, gray whales arrive every year to have their calves.
@@ -72,12 +72,12 @@ stages:
   # brought to Mexico in 1897 and installed by the French company El Boleo (the article calls it «metallic»).
   - id: bc_santa_rosalia
     name: {es: Santa Rosalía, en: Santa Rosalía}
-    km: 215
+    km: 214
     goal: true
     towns:
       - [vizcaino, Vizcaíno, -113.29, 27.465, 96, pueblo, Vizcaíno]   # est.
-      - [san_ignacio, San Ignacio, -112.894, 27.282, 142, iglesia]   # table: 88 mi after Guerrero Negro
-      - [santa_rosalia, Santa Rosalía, -112.267, 27.339, 215, metal_church]
+      - [san_ignacio, San Ignacio, -112.894, 27.282, 141, iglesia]   # table: 88 mi after Guerrero Negro
+      - [santa_rosalia, Santa Rosalía, -112.267, 27.339, 214, metal_church]
     fact:
       es: La iglesia de Santa Bárbara es de metal. Se hizo para la Exposición de París de 1889, se trajo a Santa Rosalía en 1897 y se le atribuye a Gustave Eiffel.
       en: The Santa Bárbara church is made of metal. It was made for the 1889 Paris Exposition, brought to Santa Rosalía in 1897, and is credited to Gustave Eiffel.
@@ -85,31 +85,31 @@ stages:
   # peninsula, capital of the Province of the Californias until 1777.
   - id: bc_loreto
     name: {es: Loreto, en: Loreto}
-    km: 195
+    km: 196
     towns:
       - [mulege, Mulegé, -111.981, 26.892, 61, laguna]   # table: 38 mi after Santa Rosalia
-      - [loreto, Loreto, -111.343, 26.013, 195, mission]
+      - [loreto, Loreto, -111.343, 26.013, 196, mission]
     fact:
       es: Loreto se fundó en 1697 y fue el primer asentamiento español en la península. Después fue capital de las Californias hasta 1777.
       en: Loreto was founded in 1697 and was the first Spanish settlement on the peninsula. Later it was the capital of the Californias until 1777.
   # Wikipedia, «Ciudad Constitución»: farming of wheat, chickpea, cotton, asparagus, citrus and vegetables.
   - id: bc_cd_constitucion
     name: {es: Ciudad Constitución, en: Ciudad Constitución}
-    km: 145
+    km: 143
     goal: true
     towns:
-      - [ciudad_insurgentes, Ciudad Insurgentes, -111.778, 25.264, 116, pueblo]   # est.
-      - [ciudad_constitucion, Ciudad Constitución, -111.658, 25.032, 145, farm_fields]
+      - [ciudad_insurgentes, Ciudad Insurgentes, -111.778, 25.264, 114, pueblo]   # est.
+      - [ciudad_constitucion, Ciudad Constitución, -111.658, 25.032, 143, farm_fields]
     fact:
       es: Alrededor de Ciudad Constitución se siembran trigo, garbanzo, algodón, espárragos y cítricos.
       en: Around Ciudad Constitución they grow wheat, chickpeas, cotton, asparagus and citrus.
   # Wikipedia, «La Paz, Baja California Sur»: capital of the state; whale-shark snorkeling is its main tourism draw.
   - id: bc_la_paz
     name: {es: La Paz, en: La Paz}
-    km: 215
+    km: 216
     towns:
-      - [el_centenario, El Centenario, -110.42, 24.105, 198, pueblo]   # est.; replaces «El Cien» (not found)
-      - [la_paz, La Paz, -110.311, 24.142, 215, sailboat]
+      - [el_centenario, El Centenario, -110.42, 24.105, 199, pueblo]   # est.; replaces «El Cien» (not found)
+      - [la_paz, La Paz, -110.311, 24.142, 216, sailboat]
     fact:
       es: La Paz es la capital de Baja California Sur, y una de sus atracciones es nadar con tiburones ballena.
       en: La Paz is the capital of Baja California Sur, and one of its attractions is swimming with whale sharks.

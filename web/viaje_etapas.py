@@ -6,6 +6,7 @@ trip has no «leftovers never complete a route»). The order rule is `dashboard/
 Done = the person's own stamp for the stage (`clave` «p»), running or walking, won alone or by the personal trip: `hechas`.
 Never `async`; nothing here is called for a person without the switch (`viajes_en_orden`) except `apagar`, which hides the trip again."""
 import logging
+import math
 from datetime import date
 
 import sqlalchemy as sa
@@ -121,8 +122,9 @@ def revisar(db: Session, usuario: Usuario, viaje: Viaje, hoy: date, fecha_minima
         if ll is None:
             break
         fecha = max(ll["fecha"], fecha_minima) if fecha_minima is not None and not llegadas else ll["fecha"]
+        # km_fijo rounds up, never below the last town of the stage
         gano = db.execute(sa.update(ViajeTramo).where(ViajeTramo.id == t.id, ViajeTramo.cerrado.is_(False))
-                          .values(km_fijo=round(ruta["km"] - previos, 3), cerrado=True)).rowcount
+                          .values(km_fijo=math.ceil((ruta["km"] - previos) * 1000 - 1e-9) / 1000, cerrado=True)).rowcount
         if not gano:   # another request closed it first: it also stamps and opens the next one
             db.rollback()
             break
