@@ -17,3 +17,12 @@ def test_policy_is_linked_from_entry_and_rules(web_ctx):
     cl = web_ctx.cliente()
     assert 'href="/privacidad"' in cl.get("/entrar").text
     assert 'href="/privacidad"' in cl.get("/reglas").text
+
+
+def test_privacy_page_has_no_escaped_markup_and_no_stray_line(web_ctx):
+    cl = web_ctx.cliente()
+    for idioma in ("es", "en"):
+        html = cl.get("/privacidad", headers={"Accept-Language": idioma}).text
+        assert "&lt;" not in html
+        assert "<strong>pedro@example.com</strong>" in html
+        assert "Datos de Garmin.<" not in html and "Garmin data.<" not in html

@@ -15,7 +15,7 @@
 {% endcall %}
 
 <h2 class="pag-h">{{ t("priv.h1") }}</h2>
-<p>{{ t("priv.resp", correo=(("<strong>" ~ settings.admin_correo|e ~ "</strong>") if settings.admin_correo else t("priv.correo_invito")))|safe }}</p>
+<p>{{ t("priv.resp", correo=(settings.admin_correo or t("priv.correo_invito")))|safe }}</p>
 
 <h2 class="pag-h">{{ t("priv.h2") }}</h2>
 <ul>
