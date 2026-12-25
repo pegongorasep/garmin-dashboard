@@ -1051,7 +1051,7 @@ def test_change_mode_rows_say_what_each_route_would_start_with_and_that_is_what_
     assert all("llevaria" not in x for x in r["rutas"] if x["hecha"])
     for x in otras:   # what the row promises is what choosing it gives: the km, the part kept saved and the km of the preview itself
         assert x["avance_km"] == x["llevaria"]["km"] and x["vista"]["km"] == x["llevaria"]["km"]
-        assert x["llevaria"]["total"] == x["km"] and x["llevaria"]["casi"] == (x["llevaria"]["km"] > x["km"] / 2)
+        assert x["llevaria"]["total"] == x["km"] and x["llevaria"]["casi"] == (x["llevaria"]["km"] >= 0.9 * x["km"])
     chica = min(otras, key=lambda x: x["km"])
     promesa = chica["llevaria"]
     n = m.elegir(chica["id"]).json()

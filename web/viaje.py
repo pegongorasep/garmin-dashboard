@@ -29,6 +29,9 @@ SEMANAS_META = 6   # la ruta recomendada es la que tomaría cerca de 6 semanas
 _SIN_CACHE = {"Cache-Control": "no-store"}
 
 
+CASI_TERMINADA = 0.9   # «Casi terminada con lo que traes»: from 90 % of the route (it said so from 50 %: 132 of 240 km was not «almost»)
+
+
 def _t(request: Request, clave: str, **vars) -> str:
     """A catalog text for the viewer: the km in `vars` come out in the viewer's unit (`request.state.unidad`, set by `actual`)."""
     unidad = getattr(request.state, "unidad", None)
@@ -180,12 +183,14 @@ def _veces(request: Request, ruta: dict | None, pais: dict, idas: int, regresos:
 
 
 def _sello(request: Request, pais: dict, ruta: dict | None, ruta_id: str, fila: Sello | None, hoy: date, *, grupo: bool = False,
-           inscrita: bool = False, con_regreso: bool = False, viste: dict | None = None) -> dict:
+           inscrita: bool = False, con_regreso: bool = False, viste: dict | None = None, km_hecho: float | None = None) -> dict:
     """Un hueco del pasaporte. `ruta` es None si la ruta ya no está en el yaml (el sello se conserva igual, sin dibujo). Sin `fila`
     es un hueco pendiente: `candado` o, si ya se inscribió a la ruta, `en_camino`. La fecha sale formateada: solo la ve la propia persona."""
     nombre = ruta["nombre"] if ruta else ruta_id
     km = ruta["km"] if ruta else 0
     hecho = fila is not None
+    if hecho and km_hecho:
+        km = km_hecho   # a group stamp says the length of the trip the group really did (km per person x people), not the catalog route
     grupo_nombre = (fila.grupo_nombre or "") if fila is not None and grupo else ""
     fecha = _fecha(request, fila.fecha) if hecho else ""
     if not hecho:
@@ -299,6 +304,11 @@ def pasaporte(db: Session, request: Request, usuario: Usuario, *, hoy: date, ins
                           .join(Viaje, Viaje.grupo_id == Grupo.id)
                           .where(MiembroGrupo.usuario_id == usuario.id, MiembroGrupo.pausado.is_(False), Viaje.ruta.is_not(None))
                           .order_by(Grupo.nombre, Grupo.id)).all()
+    # the length of each group trip this person walked ({(«g<id>», route): km}): the stamp says that, not the catalog length of the route
+    km_de_grupo = {}
+    for gid, ruta_id, km_ruta in db.execute(select(Viaje.grupo_id, ViajeTramo.ruta, ViajeTramo.km_ruta).join(Viaje, Viaje.id == ViajeTramo.viaje_id).where(
+            ViajeTramo.usuario_id == usuario.id, Viaje.grupo_id.is_not(None), ViajeTramo.km_ruta.is_not(None)).order_by(ViajeTramo.id)):
+        km_de_grupo[(f"g{gid}", ruta_id)] = km_ruta
     for pid in datos_viaje.PAISES:
         pais = datos_viaje.cargar(pid, idioma)
         propios = {f.ruta: f for f in filas if f.pais == pid and f.clave == "p"}
@@ -307,7 +317,7 @@ def pasaporte(db: Session, request: Request, usuario: Usuario, *, hoy: date, ins
         for f in filas:
             if f.pais == pid and f.clave != "p":
                 r = datos_viaje.ruta_de(pid, f.ruta, grupo=True, idioma=idioma) or datos_viaje.ruta_de(pid, f.ruta, idioma=idioma)
-                slots.append(_sello(request, pais, r, f.ruta, f, hoy, grupo=True, viste=viste))
+                slots.append(_sello(request, pais, r, f.ruta, f, hoy, grupo=True, viste=viste, km_hecho=km_de_grupo.get((f.clave, f.ruta))))
         # the walking version has its own stamps (earned) and its holes only while the person walks it; never a locked hole
         for r in pais["rutas_caminata"]:
             if r["id"] in propios or r["id"] in inscritas:
@@ -438,7 +448,7 @@ def filas_viaje(request: Request, *, pais: dict, rutas: list, ruta: dict | None,
         llevaria = None if motivo or r["id"] in hechas else (previa_cambio or {}).get(r["id"])
         if llevaria is not None:
             gk = llevaria["km"]
-            casi = llevaria["km"] > r["km"] / 2   # it would start past half: say so, so people choose knowing (never blocked)
+            casi = llevaria["km"] >= CASI_TERMINADA * r["km"]   # it would start almost at the finish line: say so (never blocked)
             cifras = {"km": _num(llevaria["km"]), "total": _num(r["km"]), "guardados": _num(llevaria["guardados"])}
             base_txt = _t(request, c + "empezaria", **cifras)
             frase = f"{base_txt} {_t(request, c + 'empezaria_guardados', **cifras)}" if llevaria["guardados"] >= 0.1 else base_txt

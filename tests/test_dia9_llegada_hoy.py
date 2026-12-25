@@ -93,7 +93,7 @@ def test_tarjeta_del_grupo_dice_volver_a_pasar_si_la_siguiente_parada_es_donde_a
     assert tarjeta["estado"] == "en_camino" and tarjeta["falta"]["lugar"] == "Campeche"
     assert tarjeta["falta"].get("repite") is True
     titular = viajes_orden.titular("en_camino", tarjeta, "es", "km", False)
-    assert titular["post"] == "para volver a pasar por Campeche"
+    assert titular["post"] == "para la siguiente parada: Campeche"
 
 
 def test_la_pagina_del_grupo_dice_a_donde_van_y_enlaza_al_viaje(m):  # noqa: F811

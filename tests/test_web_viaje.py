@@ -542,7 +542,7 @@ def test_cada_ruta_trae_lo_que_se_ve_al_mirarla(web_ctx):
     por = {x["id"]: x["vista"] for x in d["rutas"]}
     assert d["estado"] == "llego" and por["progreso"]["km"] == 30 and por["progreso"]["linea"] == d["textos"]["ritmo"]
     # after the arrival the picker promises what choosing starts with: the 20 km saved there plus the 10 that were left over
-    assert por["chichen"]["km"] == 30 and por["chichen"]["mini"] == "Empezarías con 30 de 50 km. Casi terminada con lo que traes."
+    assert por["chichen"]["km"] == 30 and por["chichen"]["mini"] == "Empezarías con 30 de 50 km."   # 60 %: not «Casi terminada» (Sim6 B2: that is from 90 %)
     p = cl.get("/api/viaje?pais=holanda").json()
     assert p["previa"] and all(x["vista"]["km"] == 0 for x in p["rutas"])
     d = elegir(cl, "keukenhof", pais="holanda").json()
@@ -1073,3 +1073,24 @@ def test_next_place_distance_uses_the_same_rounding_as_the_headline_for_trip_and
                                      sentido="ida", ritmo=0, siguiente={"nombre": "Izamal", "faltan": 1.6}, previa=False, mirando=False, g=g,
                                      ritmo_llego="", ritmo_previa="", ritmo_empezar="")
         assert out["siguiente"] == texto
+
+
+def test_group_stamp_says_the_km_the_group_really_did_and_pending_holes_do_not_promise_km(web_ctx):
+    """Sim6 B2 #5c: «Progreso: 8 km» for a group trip of 16 km (2 people x 8) was the catalog length; pending holes say no km at all."""
+    from web.modelos import Grupo
+    uid, cl = listo(web_ctx)
+    with web_ctx.sesiones() as db:
+        g = Grupo(nombre="Las del parque", creado_por=uid)
+        db.add(g)
+        db.flush()
+        viaje = Viaje(grupo_id=g.id, pais="yucatan", ruta=None, desde=date(2026, 11, 25))
+        db.add(viaje)
+        db.flush()
+        db.add_all([ViajeTramo(viaje_id=viaje.id, ruta="progreso", usuario_id=uid, desde=date(2026, 11, 25), km_ruta=16.0, cerrado=True),
+                    Sello(usuario_id=uid, pais="yucatan", ruta="progreso", clave=f"g{g.id}", grupo_nombre="Las del parque", fecha=date(2026, 11, 26))])
+        db.commit()
+    hoja = cl.get("/api/viaje").json()["pasaporte"]["hojas"][0]
+    sello = next(x for x in hoja["sellos"] if x["grupo"] and x["ruta"] == "progreso")
+    assert sello["km"] == 16.0 and sello["detalle"].startswith("Progreso: 16 km con Las del parque")
+    pendientes = [x["detalle"] for x in hoja["sellos"] if not x["hecho"]]
+    assert pendientes and all("km" not in d and "termina la ruta" in d for d in pendientes)
