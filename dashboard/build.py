@@ -337,7 +337,8 @@ def _build(data: dict, plan: dict, config: dict, ahora: datetime) -> dict:
                      "dias": build_days(hoy, data)},
         "composicion": m_inbody.composicion(data.get("inbody")),
         "ui": {**build_ui(config, plan, categorias_presentes(config, data)), "zonas_origen": zonas_origen,
-               "tiene_fc": any(m_carga.tiene_fc(a, data["details"]) for a in data["activities"]),   # no heart rate anywhere: the site hides the HR lines "pedir_nacimiento": m_zonas.pedir_nacimiento(config, reloj, zonas_g, zonas_p),
+               "tiene_fc": any(m_carga.tiene_fc(a, data["details"]) for a in data["activities"]),   # no heart rate anywhere: the site hides the HR lines
+               "pedir_nacimiento": m_zonas.pedir_nacimiento(config, reloj, zonas_g, zonas_p),
                **({"sugerir_fc_max": {"valor": sug_fc_max}} if (sug_fc_max := m_zonas.sugerir_fc_max(config, data["activities"], data["details"], hoy, reloj, zonas_g)) else {}),
                "avisos": huellas_avisos(
             tarjeta, aviso_fc,
