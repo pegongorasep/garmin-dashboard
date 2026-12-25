@@ -64,13 +64,16 @@ const MONITO = (() => {
         pinta(raiz, nuevo, op);
       } catch (e) { /* sin red: se queda como estaba */ }
     }
-    function detener() {
-      cancelAnimationFrame(anim); clearInterval(bailando); cancelAnimationFrame(mascLoop); cancelAnimationFrame(eligeLoop);
+    // `conservaElige`: the figure restarts (drawing it, tapping it, a dance) but the pet chooser keeps playing; if it were cancelled
+    // here the two pets would stay forever as they are first drawn (head on the ground, body floating above it)
+    function detener(conservaElige) {
+      cancelAnimationFrame(anim); clearInterval(bailando); cancelAnimationFrame(mascLoop);
+      if (!conservaElige) cancelAnimationFrame(eligeLoop);
       if (cancelaBaile) { cancelaBaile(); cancelaBaile = null; if (pet) pet.paso(performance.now(), "quieto"); }
     }
 
     function figura(entra) {
-      detener();
+      detener(true);
       escena.replaceChildren(); chico.replaceChildren();
       CORREDOR.horizonte(escena);   // the neutral horizon behind the figure
       escena.setAttribute("aria-label", `${d.lleva}. ${lugar ? T("sitio.monito.mascota_tuya", { nombre: nombreMascota(mascotaId) }) + ". " : ""}${T("sitio.monito.baila")}`);
@@ -90,7 +93,7 @@ const MONITO = (() => {
     }
     function baila() {   // tocar la figura: baila un ratito
       if (quieto || !fig) return;
-      detener();
+      detener(true);
       let n = 0;
       bailando = setInterval(() => {
         if (!vive()) { detener(); return; }
@@ -131,7 +134,7 @@ const MONITO = (() => {
     // ── Baile: tres niveles de la zona (estado y textos vienen de Python). Libre o elegido: se elige (POST) y se baila una vez; por ganar: solo dice cuánto falta. ──
     function bailar(nivel) {
       if (!fig || typeof BAILES === "undefined") return;
-      detener();
+      detener(true);
       const aVista = { block: "nearest", behavior: quieto ? "auto" : "smooth" };   // the stage may be off screen
       if (typeof escena.scrollIntoView === "function") escena.scrollIntoView(aVista);
       const fin = () => { cancelaBaile = null; cancelAnimationFrame(mascLoop); if (pet) pet.paso(performance.now(), "quieto"); };
