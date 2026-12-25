@@ -378,8 +378,8 @@ function cajaInvitaciones() {
 /** What goes under the headline of Viajes, in this order: invitations to a group, the row with today's line and «+ Registrar»,
  *  the key notice, the watch notice, the first steps on top, Tu semana and the race result (docs/historial/PLAN_VIAJES.md V2).
  *  The greeting is the headline itself. */
-const arribaViajes = (d, inv) => [lineaPendiente(), cajaInvitaciones(), filaMasViajes(), avisoKeyRechazada(), avisoReloj(), inv.arriba,
-  tarjetaTuSemana(d), tarjetaResultadoCarrera(d)];
+const arribaViajes = (d, inv, enTuViaje) => [lineaPendiente(), cajaInvitaciones(), filaMasViajes(), avisoKeyRechazada(), avisoReloj(),
+  inv.arriba, tarjetaTuSemana(d, enTuViaje), tarjetaResultadoCarrera(d)];
 
 /** El selector de grupos de Viajes (barra nueva): una tarjetita por elemento de `ui.sencillo`, en el orden de Python. Id = el del grupo o «tu». */
 const SELECTOR_GUARDADO = "viajes.selector";
@@ -577,7 +577,7 @@ function renderSencillo() {
     titulo: T("sitio.sencillo.vacio_t"), texto: T("sitio.sencillo.vacio_x") }));
   raiz.replaceChildren(...[
     ...partes.map((p) => p.arriba),
-    ...arribaViajes(datos, inv),
+    ...arribaViajes(datos, inv, elegida === "tu" || !hayTu),
     ...(partes.length ? partes.map((p) => p.resto) : [vacio]),
     sinFuenteLiga(),
     inv.abajo].filter(Boolean));
