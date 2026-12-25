@@ -46,7 +46,45 @@ def t(clave: str, idioma: str = DEFECTO, **vars) -> str:
         if ESTRICTO:
             raise KeyError(f"falta la clave {clave!r} en i18n/{idioma}.yaml")
         texto = cargar(DEFECTO).get(clave, clave)
+    if "{u}" in texto:
+        vars = _con_unidad(vars)
     return texto.format_map(_Seguro(vars)) if vars or "{" in texto else texto
+
+
+DISTANCIAS = ("km", "total", "pp", "guardados")   # variables of a catalog text that are distances (km in, the person's unit out)
+_UNIDAD: ContextVar[str] = ContextVar("unidad_distancia", default="km")
+
+
+def _con_unidad(vars: dict) -> dict:
+    """A text with `{u}` carries a distance. Without `u` in `vars` the caller passes kilometers and they come out in the unit of
+    `usar_unidad` (km by default); with `u` the numbers are already in that unit and only the label is filled."""
+    from . import unidades   # late: unidades is pure and tiny, but i18n must stay importable on its own
+    if "u" in vars:
+        return vars
+    unidad = unidades.normalize(_UNIDAD.get())
+    fuera = {**vars, "u": unidades.label(unidad)}
+    for nombre in DISTANCIAS if unidad != "km" else ():
+        if nombre in fuera:
+            try:
+                fuera[nombre] = unidades.text(float(fuera[nombre]), unidad)
+            except (TypeError, ValueError):
+                pass   # not a number (a placeholder like «{km}»): left as it is
+    return fuera
+
+
+def unidad() -> str:
+    """The distance unit in course (km unless `usar_unidad` is open)."""
+    return _UNIDAD.get()
+
+
+@contextmanager
+def usar_unidad(unidad: str | None):
+    """The distance unit of whoever reads the texts built inside (a push for one person): `t` converts the km of a `{u}` text."""
+    token = _UNIDAD.set(unidad if unidad in ("km", "mi") else "km")
+    try:
+        yield
+    finally:
+        _UNIDAD.reset(token)
 
 
 class _Seguro(dict):

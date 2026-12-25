@@ -410,7 +410,7 @@ function tarjetaTuSemana(d) {
     r.faltaron ? h("p", { class: "nota" }, r.faltaron) : null,
     h("p", {}, Tm("sitio.ts.cifras", { km: fmt(U.dist(r.km)), t: tiempo })),
     logro ? h("p", {}, logro) : null,
-    v ? h("p", { class: "nota" }, T("sitio.ts.viaje", { km: fmt(v.km), lugar: v.lugar })) : null,
+    v ? h("p", { class: "nota" }, T("sitio.ts.viaje", { km: fmt(U.dist(v.km)), lugar: v.lugar })) : null,
     // without Entreno there is no week to open
     idx >= 0 && hayEntreno() ? DS.boton(T("sitio.ts.ver"), { variante: "texto", chico: true, onclick: verSemana }) : null);
   return el;
@@ -582,7 +582,7 @@ function titularNodo(t, clase) {
  *  What is kept saved for the NEXT route is not said on the card of a route in progress (only in the picker and after the arrival). */
 function traeTexto(trae, grupo) {
   if (!(trae.km > 0)) return "";
-  return T(grupo ? "sitio.viaje.trae_g" : "sitio.viaje.trae", { km: fmt(trae.km, 1) });
+  return T(grupo ? "sitio.viaje.trae_g" : "sitio.viaje.trae", { km: fmt(U.dist(trae.km, 1), 1) });
 }
 
 /** A real button in the auto-start notice: opens the trip page in change mode (`window.VIAJE_CAMBIAR`, read once by viaje.js). */
@@ -612,18 +612,20 @@ function tarjetaCamino(v) {
   // the footer keeps only the progress (and «Elige tu siguiente ruta» on arrival)
   // a group card already has «Ver mapa completo»: no cut-off «Ve el mapa…»
   const faltaBase = llego ? (grupo ? "" : T("sitio.viaje.hoy_sigue"))
-    : tit ? "" : v.falta ? T("sitio.viaje.hoy_falta", { n: num(v.falta.km), lugar: v.falta.lugar }) : "";
+    : tit ? "" : v.falta ? T("sitio.viaje.hoy_falta", { n: num(U.dist(v.falta.km, 1)), lugar: v.falta.lugar }) : "";
   const cuentaHoy = v.desde_hoy && !llego ? T("sitio.viaje.cuenta_hoy") : "";   // first card of a new trip
   const traeCard = v.trae ? traeTexto(v.trae, grupo) : "";
   const hayParte = grupo && typeof v.mi_km === "number";   // the viewer's share of the group's km
-  const tuParte = hayParte ? T(v.mi_tope ? "sitio.viaje.hoy_tu_parte_tope" : "sitio.viaje.hoy_tu_parte", { km: num(v.mi_km) }) : "";
+  const claveParte = v.mi_tope ? "sitio.viaje.hoy_tu_parte_tope" : "sitio.viaje.hoy_tu_parte";
+  const tuParte = hayParte ? T(claveParte, { km: num(U.dist(v.mi_km, 1)) }) : "";
   const autoTxt = v.auto && !llego ? T(grupo ? "sitio.viaje.auto_g" : "sitio.viaje.auto", { ruta: nombre }) : "";   // started by the system
   const falta = [faltaBase, traeCard ? "" : cuentaHoy, tuParte].filter(Boolean).join(" · ");
   // «Cuenta desde que entraste» lives on the trip page
-  const notaParte = hayParte && v.mi_incluye ? T("sitio.viaje.parte_incluye", { km: fmt(v.mi_incluye, 1) }) : "";
+  const notaParte = hayParte && v.mi_incluye ? T("sitio.viaje.parte_incluye", { km: fmt(U.dist(v.mi_incluye, 1), 1) }) : "";
   const versionTxt = v.version && !v.corto ? T("sitio.viaje.version_caminata") : "";
   const avisos = [autoTxt, traeCard, notaParte, versionTxt].filter(Boolean);   // long sentences wrap under the footer
-  const km = typeof v.km === "number" ? T("sitio.viaje.hoy_km", { km: num(v.km), total: fmt(v.total, 0) }) : "";
+  const cifrasHoy = { km: num(U.dist(v.km, 1)), total: U.total(v.total) };
+  const km = typeof v.km === "number" ? T("sitio.viaje.hoy_km", cifrasHoy) : "";
   const abrir = grupo ? "sitio.viaje.g_abrir" : "sitio.viaje.hoy_abrir";
   const grande = tit ? titularNodo(tit, "vr-titular") : null;
   const clase = tit ? "card viaje-ruta vr-con-titular ancha" : "card viaje-ruta ancha";
@@ -794,7 +796,9 @@ function renderHoySinPlan(d) {
     nada ? null : DS.tarjeta({ titulo: T("sitio.sl.titulo"), clase: "ancha" },
       sl.actividades ? DS.tiles({ etiqueta: T("sitio.sl.titulo") },
         DS.tile({ k: T("sitio.sl.minutos"), valor: fmt(sl.minutos, 0), unidad: T("sitio.sl.min"), deltas: dif(sl.minutos, sl.promedio_minutos, T("sitio.sl.min")) }),
-        DS.tile({ k: T("sitio.sl.km"), valor: fmt(U.dist(sl.km), 1), unidad: U.label(), deltas: dif(sl.km, U.dist(sl.promedio_km), U.label()) }),
+        DS.tile({
+          k: Tm("sitio.sl.km"), valor: fmt(U.dist(sl.km), 1), unidad: U.label(), deltas: dif(sl.km, U.dist(sl.promedio_km), U.label()),
+        }),
         DS.tile({ k: T("sitio.sl.racha"), valor: String(racha), unidad: T(racha === 1 ? "sitio.sl.semana_1" : "sitio.sl.semana_n") }))
         : DS.estadoVacio({ icono: null, titulo: T("sitio.sl.vacia"), texto: T("sitio.sl.vacia_x") }),
       h("div", { class: "cal-caja" }, ...dias)),

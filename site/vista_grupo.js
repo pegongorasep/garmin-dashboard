@@ -128,7 +128,7 @@ function tarjetaCorridasGrupo(g) {
 }
 
 /** «Juntos llevan N km y T esta semana». */
-const grupoTotalTexto = (g) => T("sitio.gr.juntos", { km: fmt(g.total.km, 1), tiempo: grupoTiempo(g.total.minutos) });
+const grupoTotalTexto = (g) => T("sitio.gr.juntos", { km: fmt(U.dist(g.total.km, 1), 1), tiempo: grupoTiempo(g.total.minutos) });
 
 /** Los monitos grandes del grupo (`g.monitos`: quiénes y en qué orden lo decide Python). Tocar uno lo pone a bailar.
  *  El corredor se pide aparte (corredor.js); mientras llega, cada lugar ya tiene su tamaño, así que nada brinca. */
@@ -368,7 +368,7 @@ function grupoTarjetaMiembro(g, m) {
   const partes = [];
   if (t.semana) {
     const s = t.semana;
-    if (s.km > 0 || s.minutos > 0) partes.push(`🏃 ${T("sitio.gr.corrida", { km: fmt(s.km, 1), min: fmt(s.minutos, 0) })}`);
+    if (s.km > 0 || s.minutos > 0) partes.push(`🏃 ${T("sitio.gr.corrida", { km: fmt(U.dist(s.km, 1), 1), min: fmt(s.minutos, 0) })}`);
     for (const [c, n] of Object.entries(s.otras || {})) partes.push(`${catEmoji(c)} ${n}`);
   }
   const sp = t.sem_plan;

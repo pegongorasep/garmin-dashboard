@@ -30,7 +30,8 @@ RANURA_BAILE = premios_web.RANURA_BAILE   # ranura de `VestuarioPuesto` donde se
 
 
 def _t(request: Request, clave: str, **vars) -> str:
-    return i18n.t(clave, request.state.idioma, **vars)
+    with i18n.usar_unidad(getattr(request.state, "unidad", None)):   # km texts: the viewer's unit
+        return i18n.t(clave, request.state.idioma, **vars)
 
 
 def _lleva(request: Request, nombres: list[str]) -> str:

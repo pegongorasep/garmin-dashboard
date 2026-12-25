@@ -102,7 +102,7 @@ const ESCENAS = (() => {
   }
 
   function salida(svg, o) {
-    const nombre = renglones(o.nombre), km = T("sitio.viaje.km_ruta", { km: o.km });
+    const nombre = renglones(o.nombre), km = T("sitio.viaje.km_ruta", { km: U.dist(o.km, 1) });
     const poste = el("g", {}, svg), arriba = 255 - (nombre.length + 1) * 15 - 12;
     el("rect", { x: 333, y: 250, width: 7, height: 102, fill: col("i8") }, poste);
     el("path", { d: `M278 ${arriba}H382L397 ${(arriba + 255) / 2}L382 255H278Z`, fill: col("mono-halo"), stroke: col("i7"), "stroke-width": 3, "stroke-linejoin": "round" }, poste);
@@ -197,7 +197,7 @@ const ESCENAS = (() => {
     const tipoDe = (parte) => (parte === "salida" ? "salida" : "llegada");
     // the departure that opens by itself (`auto`) is the trip starting: its title says so; a repeat by hand keeps «¡Arrancas!»
     const textoDe = (q) => (datos.auto && q.tipo === "salida" ? T(`sitio.viaje.esc_empezo${q.grupo ? "_g" : ""}`, { ruta: q.nombre })
-      : T(`sitio.viaje.esc_${q.tipo}${q.grupo ? "_g" : ""}`, { ruta: q.nombre, km: q.km }));
+      : T(`sitio.viaje.esc_${q.tipo}${q.grupo ? "_g" : ""}`, { ruta: q.nombre, km: U.dist(q.km, 1) }));
     const tituloDe = (q) => T(`sitio.viaje.esc_${q.tipo}_t`, { ruta: q.nombre });
     let datos = o, e = null, ahora = null, texto = "";   // las dos escenas de la ruta; la armada, sus datos y su letrero
     const dicho = h("span", {});
@@ -228,7 +228,7 @@ const ESCENAS = (() => {
     const sinCierre = () => { if (cierre) clearTimeout(cierre); cierre = 0; barra.classList.remove("corre"); };
     const lugar = () => datos.destino || (datos.salida && datos.salida.nombre) || "";
     const ayudaBase = () => T("sitio.viaje.esc_ayuda", { lugar: lugar() });
-    const ayudaToque = () => (datos.falta_km > 0 ? T("sitio.viaje.esc_ayuda_toque", { lugar: lugar(), km: fmt(datos.falta_km, 0) }) : T("sitio.viaje.esc_ayuda_toque_sin", { lugar: lugar() }));
+    const ayudaToque = () => (datos.falta_km > 0 ? T("sitio.viaje.esc_ayuda_toque", { lugar: lugar(), km: U.total(datos.falta_km) }) : T("sitio.viaje.esc_ayuda_toque_sin", { lugar: lugar() }));
     const hayCandado = () => !datos.llegada;
     const ponerAyuda = (t) => { if (ayuda.textContent !== t) ayuda.textContent = t; };
     function mostrarFin(si) {

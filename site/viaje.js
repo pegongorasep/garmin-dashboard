@@ -103,15 +103,17 @@ const VIAJE = (() => {
     candado.innerHTML = LOCK_SVG;
     return h("em", { class: "v-ins cerrada" }, candado, motivo);
   }
+  /** Saved km as text: whole km, tenths of a mile. */
+  const enteros = (km) => (U.mi() ? U.dist(km, 1) : Math.floor(km));
   function insignia(x) {
     if (x.locked) return insigniaCerrada(x.motivo || "");
     // un regreso a medias (abandonado): sus km siguen guardados
     if (x.puede_regreso && x.regreso_km >= 1 && x.regreso_km < x.km)
-      return h("em", { class: "v-ins suave" }, T("sitio.viaje.guardado_regreso", { km: Math.floor(x.regreso_km) }));
+      return h("em", { class: "v-ins suave" }, T("sitio.viaje.guardado_regreso", { km: enteros(x.regreso_km) }));
     // change mode: Python wrote what the route would start with (and «casi terminada» past half)
     if (x.llevaria) return h("em", { class: x.llevaria.casi ? "v-ins" : "v-ins suave" }, x.llevaria.texto);
     if (x.hecha) return h("em", { class: "v-ins ok" }, T("sitio.viaje.hecha"));
-    if (x.avance_km > 0) return h("em", { class: "v-ins suave" }, T("sitio.viaje.guardado", { km: Math.floor(x.avance_km) }));
+    if (x.avance_km > 0) return h("em", { class: "v-ins suave" }, T("sitio.viaje.guardado", { km: enteros(x.avance_km) }));
     if (x.recomendada) return h("em", { class: "v-ins" }, T("sitio.viaje.recomendada"));
     return null;
   }
@@ -192,7 +194,10 @@ const VIAJE = (() => {
     };
     const nombreDe = (x) => (x.sentido === "regreso" ? x.vista.titulo : x.nombre);   // en el regreso manda el texto de Python
     // «Nivel 3 · 50 km» in the zones with a ladder, «313 km» in the others
-    const kmTexto = (x) => (x.nivel ? T("sitio.viaje.nivel_km", { n: x.nivel, km: kmDe(x) }) : T("sitio.viaje.km_ruta", { km: kmDe(x) }));
+    const kmTexto = (x) => {
+      const km = U.dist(kmDe(x), 1);
+      return x.nivel ? T("sitio.viaje.nivel_km", { n: x.nivel, km }) : T("sitio.viaje.km_ruta", { km });
+    };
     const chicos = solo ? [] : d.rutas.map((x) => h("small", {}, kmTexto(x)));
     const botones = solo ? [] : d.rutas.map((x, j) => h("button", {
       type: "button", class: x.locked ? "v-ruta bloqueada" : "v-ruta", id: "v-fila-" + x.id, "aria-pressed": "false",
@@ -705,8 +710,8 @@ const VIAJE = (() => {
         return DS.avatar({ iniciales: f.nombre.slice(0, 1).toUpperCase(), color: f.color, foto: f.foto });
       };
       const item = (f) => {
-        const kmTexto = fmt(f.km, f.km % 1 ? 1 : 0);
-        const cifras = T("sitio.viaje.g_km_de", { km: kmTexto, total: fmt(x.km, 0), pct: fmt(f.pct, 0) });
+        const kmTexto = fmt(U.dist(f.km, 1), U.dist(f.km, 1) % 1 ? 1 : 0);
+        const cifras = T("sitio.viaje.g_km_de", { km: kmTexto, total: U.total(x.km), pct: fmt(f.pct, 0) });
         return h("li", {}, h("span", { class: "v-muestra " + f.clase, "aria-hidden": "true" }), cara(f),
           h("span", { class: "v-ln" }, f.nombre), h("span", { class: "v-lk" }, cifras));
       };

@@ -37,14 +37,14 @@ def _fecha(campos, hoy: date) -> str:
     return str(campos.get("fecha") or "").strip()
 
 
-def validar(campos, hoy: date) -> tuple[dict | None, dict]:
+def validar(campos, hoy: date, unidades="km") -> tuple[dict | None, dict]:
     """(datos de ActividadManual, errores {campo: clave i18n}). Campos: dia, fecha, km, h, min."""
     errores: dict = {}
     km = str(campos.get("km") or "").strip()
     try:
         n = manual._num(km)
-        if n is not None and n > MAX_KM:
-            errores["km"] = "web.caminata.err.km_mucho"
+        if n is not None and unidades_mod.to_meters(n, unidades) > MAX_KM * 1000:
+            errores["km"] = "web.caminata.err.mi_mucho" if unidades_mod.normalize(unidades) == "mi" else "web.caminata.err.km_mucho"
     except ValueError:
         pass   # lo dice manual.validar
     total = None
@@ -62,7 +62,7 @@ def validar(campos, hoy: date) -> tuple[dict | None, dict]:
         errores["tiempo"] = "web.manual.err.tiempo"
     entrada = {"tipo": "caminar", "fecha": _fecha(campos, hoy), "distancia": km,
                "tiempo": f"{total // 60}:{total % 60:02d}:00" if total and "tiempo" not in errores else ""}
-    datos, otros = manual.validar(entrada, hoy)
+    datos, otros = manual.validar(entrada, hoy, unidades=unidades)
     for k, v in otros.items():
         if k == "distancia":
             errores.setdefault("km", v)
@@ -73,7 +73,8 @@ def validar(campos, hoy: date) -> tuple[dict | None, dict]:
 
 def _pantalla(request, db, usuario, hoy, v, errores=None, status=200, pregunta=None, firma="", imposible=None, repetida=None):
     grupos = db.scalar(select(MiembroGrupo.id).where(MiembroGrupo.usuario_id == usuario.id, MiembroGrupo.pausado.is_(False)).limit(1))
-    return render(request, "caminata.html", status=status, atleta=usuario, pref="", v=v, errores=errores or {},
+    unidad = unidades_mod.normalize(usuario.unidades)
+    return render(request, "caminata.html", status=status, atleta=usuario, pref="", unidad_dist=unidad, ejemplo="2" if unidad == "mi" else "3.2", v=v, errores=errores or {},
                   hoy=hoy.isoformat(), con_grupo=grupos is not None, pregunta=pregunta, firma=firma, imposible=imposible, repetida=repetida)
 
 
@@ -93,7 +94,7 @@ def guardar(request: Request, form=Depends(formulario), usuario=Depends(actual),
     campos = dict(form.items())
     if campos.get("dia") not in DIAS:
         campos["dia"] = "hoy"
-    datos, errores = validar(campos, hoy)
+    datos, errores = validar(campos, hoy, unidades_mod.normalize(usuario.unidades))
     if errores:
         return _pantalla(request, db, usuario, hoy, campos, errores, status=400)
     unidades = unidades_mod.normalize(usuario.unidades)

@@ -13,7 +13,7 @@ from fastapi.responses import JSONResponse, RedirectResponse, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from dashboard import i18n
+from dashboard import i18n, unidades
 from dashboard.fechas import lunes
 from dashboard.viaje import peloton
 
@@ -337,7 +337,7 @@ def api_grupo(gid: int, request: Request, usuario=Depends(actual), db: Session =
         db.info.pop("memo_base", None)
     nombres = {u.id: nombre_de(u) for _, u in miembros}
     fotos = con_foto(db, [u.id for _, u in miembros])
-    semana = grupos_resumen.semana_monitos(miembros, res["tarjetas"], request.state.idioma, nombres)   # líneas de cada monito al abrir al grupo (docs/historial/PLAN_VIAJES.md H)
+    semana = grupos_resumen.semana_monitos(miembros, res["tarjetas"], request.state.idioma, nombres, unidades.normalize(usuario.unidades))   # líneas de cada monito al abrir al grupo (docs/historial/PLAN_VIAJES.md H)
     # Blocked (or reported) people: totals above stay (shared group data); their faces, names, cards and news do not show to this person.
     ocultos = hidden_for(db, usuario.id).people
     miembros = [(m, u) for m, u in miembros if u.id not in ocultos]

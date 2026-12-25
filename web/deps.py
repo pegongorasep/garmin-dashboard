@@ -35,6 +35,7 @@ def actual(request: Request, db=Depends(get_db)):
     """El usuario de la sesión, o None. Si es una cuenta de prueba lo anota: las páginas muestran la franja."""
     u = auth.usuario_de_sesion(db, request.cookies.get(auth.COOKIE_SESION))
     request.state.sin_sesion = u is None   # `render` lo usa: una página sin sesión borra la copia de data.json
+    request.state.unidad = u.unidades if u is not None else None   # km | mi: the texts of Python (Tu viaje...) come out in it
     if u is not None and auth.es_correo_prueba(u.correo):
         request.state.cuenta_prueba = u.correo
     if u is not None and u.letra in ("grande", "muy_grande"):

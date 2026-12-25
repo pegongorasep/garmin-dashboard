@@ -31,4 +31,5 @@ def ajustes_inicio(request: Request, usuario=Depends(actual), db: Session = Depe
         return RedirectResponse("/entrar", 303)
     con_plan = primer_inicio.tiene_plan(db, usuario)
     grupos = grupos_de(entreno=primer_inicio.entreno(db, usuario, con_plan), con_plan=con_plan)
-    return render(request, "ajustes_hub.html", grupos=grupos)
+    pista_millas = request.state.idioma == "en" and usuario.unidades is None   # English and never chose: km stay, but the units row is pointed at
+    return render(request, "ajustes_hub.html", grupos=grupos, pista_millas=pista_millas)

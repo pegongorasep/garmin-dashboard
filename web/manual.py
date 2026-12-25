@@ -137,10 +137,11 @@ def opciones_sesion(plan: dict, cfg: dict, fecha: date, minutos: float | None) -
     return [(s["id"], plan_i18n.nombre(s["name"]), s["minutes"]) for s in semana["sessions"] if minutos + tol >= s["minutes"]]
 
 
-def validar(form, hoy: date, opciones=None) -> tuple[dict | None, dict]:
+def validar(form, hoy: date, opciones=None, unidades="km") -> tuple[dict | None, dict]:
     """(datos, errores). `datos` = columnas de ActividadManual (sin usuario) o None si hay errores; `errores` = {campo: clave i18n}.
     `hoy` es la fecha de hoy en la zona de la persona (no se aceptan fechas futuras). `opciones` = función (fecha, minutos) -> [(id, nombre,
-    minutos)] de las sesiones que se pueden elegir; sin ella, cualquier `sesion` no vacía es error."""
+    minutos)] de las sesiones que se pueden elegir; sin ella, cualquier `sesion` no vacía es error.
+    `unidades` («km» o «mi»): la unidad en que se escribe la distancia de los tipos en km; se guarda en metros (la natación siempre escribe metros)."""
     g = lambda k: (form.get(k) or "") if hasattr(form, "get") else ""   # noqa: E731
     errores: dict = {}
     tipo = str(g("tipo")).strip()
@@ -165,10 +166,10 @@ def validar(form, hoy: date, opciones=None) -> tuple[dict | None, dict]:
             if d is None:
                 if info["obligatoria"]:
                     errores["distancia"] = "web.manual.err.distancia_falta"
-            elif d <= 0 or d * (1 if info["unidad"] == "m" else 1000) > MAX_DISTANCIA_M:
+            elif d <= 0 or (d if info["unidad"] == "m" else unidades_mod.to_meters(d, unidades)) > MAX_DISTANCIA_M:
                 errores["distancia"] = "web.manual.err.distancia"
             else:
-                distancia_m = round(d * (1 if info["unidad"] == "m" else 1000))
+                distancia_m = round(d if info["unidad"] == "m" else unidades_mod.to_meters(d, unidades))
         except ValueError:
             errores["distancia"] = "web.manual.err.distancia"
     duracion_s = None
@@ -244,25 +245,26 @@ def _hms(s: int) -> str:
     return f"{h}:{m:02d}:{seg:02d}" if h else f"{m}:{seg:02d}"
 
 
-def ritmo(fila: ActividadManual) -> str | None:
-    """Ritmo de la actividad: «m:ss» por km (tipos en km) o por 100 m (natación); None si no hay distancia."""
+def ritmo(fila: ActividadManual, unidades="km") -> str | None:
+    """Ritmo de la actividad: «m:ss» por km o milla (tipos en km) o por 100 m (natación); None si no hay distancia."""
     info = TIPOS.get(fila.tipo) or TIPOS["otra"]
     if not fila.distancia_m or info["unidad"] == "oculta":
         return None
-    base = 100 if info["unidad"] == "m" else 1000
-    return _hms(round(fila.duracion_s * base / fila.distancia_m))
+    if info["unidad"] == "m":
+        return _hms(round(fila.duracion_s * 100 / fila.distancia_m))
+    return _hms(round(unidades_mod.pace(fila.duracion_s * 1000 / fila.distancia_m, unidades)))
 
 
-def unidad_ritmo(tipo: str) -> str:
-    return "100 m" if (TIPOS.get(tipo) or {}).get("unidad") == "m" else "km"
+def unidad_ritmo(tipo: str, unidades="km") -> str:
+    return "100 m" if (TIPOS.get(tipo) or {}).get("unidad") == "m" else unidades_mod.label(unidades)
 
 
-def valores_de(fila: ActividadManual) -> dict:
+def valores_de(fila: ActividadManual, unidades="km") -> dict:
     """La fila como valores de formulario (para editar)."""
     info = TIPOS.get(fila.tipo) or TIPOS["otra"]
     dist = ""
     if fila.distancia_m and info["unidad"] != "oculta":
-        dist = str(fila.distancia_m) if info["unidad"] == "m" else f"{fila.distancia_m / 1000:g}"
+        dist = str(fila.distancia_m) if info["unidad"] == "m" else f"{unidades_mod.distance(fila.distancia_m / 1000, unidades, 2):g}"
     return {"tipo": fila.tipo, "fecha": fila.fecha.isoformat(), "distancia": dist, "tiempo": _hms(fila.duracion_s),
             "esfuerzo": "" if fila.esfuerzo is None else str(fila.esfuerzo),
             "fc_prom": "" if fila.fc_prom is None else str(fila.fc_prom), "nota": fila.nota or "",

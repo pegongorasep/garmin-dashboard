@@ -30,7 +30,12 @@ _SIN_CACHE = {"Cache-Control": "no-store"}
 
 
 def _t(request: Request, clave: str, **vars) -> str:
-    return i18n.t(clave, request.state.idioma, **vars)
+    """A catalog text for the viewer: the km in `vars` come out in the viewer's unit (`request.state.unidad`, set by `actual`)."""
+    unidad = getattr(request.state, "unidad", None)
+    if unidad == "mi" and clave.endswith("ruta_guardada"):
+        clave += "_mi"   # «desde el km 20» has no mile twin: «desde los 12.4 mi»
+    with i18n.usar_unidad(unidad):
+        return i18n.t(clave, request.state.idioma, **vars)
 
 
 def _num(x: float) -> str:
@@ -144,7 +149,8 @@ def _datos_lugares(request: Request, pais: dict, ruta: dict, km: float, sentido:
     lugares = [(pais["inicio"], 0.0)] + [(p, p["km"]) for p in ruta["paradas"]]
     out = []
     for lugar, k in lugares:
-        info = vestuario_motor.lugar_info(pais["pais"], lugar["id"], total - k if sentido == "regreso" else k, km, request.state.idioma, sentido)
+        with i18n.usar_unidad(getattr(request.state, "unidad", None)):
+            info = vestuario_motor.lugar_info(pais["pais"], lugar["id"], total - k if sentido == "regreso" else k, km, request.state.idioma, sentido)
         if "dato" not in info and "dato" in lugar:   # a place without a wardrobe fact (the start city) brings its own
             info["dato"] = lugar["dato"]
         out.append(info)

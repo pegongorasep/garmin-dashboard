@@ -2,6 +2,7 @@
 
 from datetime import date, datetime, timedelta
 
+from dashboard import i18n, unidades
 from dashboard.i18n import tt
 from dashboard.metricas.comun import carrera_de, classify, day_of, id_de
 from dashboard.metricas.zonas import fc_referencia, pulso_de, zonas_de, zone_minutes
@@ -268,7 +269,7 @@ def frase_ritmo(ahora, antes, fc_ref, cuando_ahora: str, cuando_antes: str):
     """"a 144 lpm: 7:48 → 7:35 /km" (promedio de cada periodo, antes → ahora). Si a un periodo le faltan corridas en Z2,
     dice cuál falta. None si no hubo en ninguno."""
     if ahora and antes:
-        return tt("motor.ritmo.a_fc", fc=fc_ref, antes=_mmss(antes), ahora=_mmss(ahora))
+        return tt("motor.ritmo.a_fc", fc=fc_ref, antes=_mmss(unidades.pace(antes, i18n.unidad())), ahora=_mmss(unidades.pace(ahora, i18n.unidad())))
     if not ahora and not antes:
         return None
     return tt("motor.ritmo.sin_z2", cuando=cuando_ahora if not ahora else cuando_antes)
