@@ -23,6 +23,12 @@ def coleccion(zona: str, lugares_cruzados) -> list:
     return [v for _, v in sorted(vistas.values(), key=lambda t: t[0])]
 
 
+def coleccion_por_numero(zona: str, premios_ganados) -> list:
+    """The same as `coleccion` for an ordered trip, where the things come by number of stamps (`dashboard.premios.POR_SELLOS`): the «places» are
+    the clothing prize keys, so `premios_ganados` = [(prize key, the day it was won)]."""
+    return coleccion(zona, premios_ganados)
+
+
 def ultima_de(coleccion: list) -> dict:
     """{ranura: id de la cosa ganada más nueva de esa ranura} (la que se pone sola). Las mejoras no cuentan (no tienen ranura propia)."""
     return {c["ranura"]: c["cosa"] for c in coleccion if c["ranura"] is not None}

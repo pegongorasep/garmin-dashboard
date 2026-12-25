@@ -17,7 +17,8 @@ def test_umbrales_tabla(zona):
 
 
 def test_mascotas_cubren_las_zonas():
-    assert set(premios.MASCOTAS) == set(PAISES) == set(TABLA)
+    assert set(premios.MASCOTAS) == {*PAISES, "baja_california"}   # the ordered trips have their pets too
+    assert set(PAISES) == set(TABLA)
 
 
 @pytest.mark.parametrize("zona", TABLA)

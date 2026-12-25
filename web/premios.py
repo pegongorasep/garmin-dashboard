@@ -23,17 +23,23 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 import viaje as datos_viaje
+from viaje import orden as viajes_orden
 from dashboard import i18n
 from dashboard import premios as motor
 from dashboard import viaje as v
 
-from . import viaje_km
+from . import viaje_km, viajes_en_orden
 from .modelos import MiembroGrupo, PasoLugar, Premio, PremioKm, Sello, Usuario, VestuarioPuesto, Viaje, ViajeTramo, ahora
 
 log = logging.getLogger(__name__)
 MARCA_ZONA, MARCA_CLAVE = "_", "inicio"   # the per-person «already revised once» row
 MARCA_RECIBOS = "recibos"   # (zona «_») the person already has their first prize-km receipts (B8)
-CLAVES_TODAS = motor.CLAVES + ("oro",)
+CLAVES_TODAS = motor.ROPA + motor.CLAVES + ("oro",)   # in the order of importance: clothes (Baja), dances, pet, gold
+
+
+def zonas() -> tuple:
+    """Every zone with prizes: the zones of `viaje.PAISES` and the ordered trips (Baja California)."""
+    return (*datos_viaje.PAISES, *viajes_orden.TRIPS)
 RANURA_BAILE = "baile"   # `VestuarioPuesto` slot where the chosen dance is stored (cosa = «baile1».."baile3")
 
 
@@ -139,7 +145,7 @@ def _fechas_y_origenes(db: Session, uid: int) -> dict[tuple[str, str], tuple[dat
             anotar(lugares, pais, r["paradas"][-1]["id"], fecha, clave, ruta)
     out: dict[tuple[str, str], tuple[date, str, str]] = {}
     orden = lambda par: (par[0], par[1] != "p", par[1], par[2])   # noqa: E731
-    for zona in datos_viaje.PAISES:
+    for zona in zonas():
         d = datos_viaje.cargar(zona)
         pares = sorted(rutas.get(zona, {}).values(), key=orden) if d["tipo"] == "region" else sorted(
             (par for lugar, par in lugares.get(zona, {}).items() if lugar in set(d["puntos"])), key=orden)
@@ -202,7 +208,7 @@ def puntos_por_zona(db: Session, uid: int) -> dict[str, int]:
     for pais, ruta in db.execute(sa.select(Sello.pais, Sello.ruta).where(Sello.usuario_id == uid, Sello.idas >= 1)):
         rutas.setdefault(pais, set()).add(datos_viaje.ruta_base(ruta))   # walked and run = one point
     out = {}
-    for z in datos_viaje.PAISES:
+    for z in zonas():
         d = datos_viaje.cargar(z)
         out[z] = len(rutas.get(z, ())) if d["tipo"] == "region" else len(set(d["puntos"]) & vistos.get(z, set()))
     return out
@@ -216,7 +222,7 @@ def puntos_de(db: Session, uid: int, zona: str) -> int:
 def calificados(db: Session, uid: int) -> dict[str, list[str]]:
     """{zone: [claves]} the person qualifies for now (point prizes and gold), without writing anything."""
     puntos, vistos = puntos_por_zona(db, uid), _alcanzados_todas(db, uid)
-    return {z: motor.debidos(z, puntos[z]) + (["oro"] if motor.sello_oro(z, vistos.get(z, ())) else []) for z in datos_viaje.PAISES}
+    return {z: motor.debidos(z, puntos[z]) + (["oro"] if motor.sello_oro(z, vistos.get(z, ())) else []) for z in zonas()}
 
 
 def ganados_de(db: Session, uid: int, zona: str) -> dict[str, Premio]:
@@ -293,9 +299,12 @@ def avisar(db: Session, uid: int) -> int:
         n = 0
         mudos = silenciados(db, uid)[0] if pendientes else set()   # won through a group trip where they put in 0 km: not announced
         origenes = origenes_de_premios(db, uid) if pendientes else {}   # «g<id>» = earned through that group's trip, «p» = personal
+        ocultas = viajes_en_orden.zonas_ocultas(db, uid) if pendientes else ()
         for p in pendientes:
+            if p.zona in ocultas:   # an ordered trip with the switch off: nothing is said, and it stays pending until the switch is on
+                continue
             dato = {"tipo": "premio", "zona": p.zona, "clave": p.clave, "url": f"/#juntos/persona/{uid}"}
-            if (p.zona, p.clave) in mudos and p.clave in ("mascota", "oro"):   # dances are hidden when rendering
+            if (p.zona, p.clave) in mudos and p.clave in ("mascota", "oro", *motor.ROPA):   # dances are hidden when rendering
                 p.avisado = True
                 continue
             origen = origenes.get((p.zona, p.clave), "p")
@@ -356,6 +365,9 @@ def textos(zona: str, clave: str, elegida: bool, idioma: str) -> tuple[str, str]
         return i18n.t("viaje.premio_oro", idioma, zona=corto), i18n.t("viaje.premio_oro_x", idioma)
     if clave == "mascota":
         return i18n.t("viaje.premio_mascota", idioma, zona=corto), i18n.t("viaje.premio_mascota_hecha" if elegida else "viaje.premio_mascota_x", idioma)
+    if clave in motor.ROPA:   # a piece of clothing won by number of stamps (an ordered trip)
+        cosa = i18n.t(f"viaje.cosa.{motor.COSA_DE_ROPA[zona][clave]}", idioma)
+        return i18n.t("viaje.premio_ropa", idioma, cosa=cosa), i18n.t("viaje.premio_ropa_x", idioma)
     return (i18n.t("viaje.premio_baile", idioma, baile=i18n.t(f"monito.baile.{zona}", idioma, n=clave[-1])), i18n.t("viaje.premio_baile_x", idioma))
 
 
@@ -377,10 +389,12 @@ def recientes(db: Session, uid: int, hoy: date, idioma: str, dias: int = DIAS_AU
     from datetime import timedelta
     if filas is None:
         filas = todos(db, uid)
+    ocultas = viajes_en_orden.zonas_ocultas(db, uid)
     filas = [p for p in filas if p.fecha >= hoy - timedelta(days=dias) or (p.zona, p.clave) == (MARCA_ZONA, MARCA_CLAVE)]
     marca = next((p.fecha for p in filas if (p.zona, p.clave) == (MARCA_ZONA, MARCA_CLAVE)), None)
     orden = {c: i for i, c in enumerate(CLAVES_TODAS)}
-    ganados = [p for p in filas if p.zona in datos_viaje.PAISES and p.clave in orden and p.fecha != marca and p.fecha >= hoy - timedelta(days=dias)]
+    ganados = [p for p in filas if p.zona in zonas() and p.zona not in ocultas and p.clave in orden and p.fecha != marca
+               and p.fecha >= hoy - timedelta(days=dias)]
     ganados.sort(key=lambda q: (q.fecha, orden[q.clave]), reverse=True)
     salida = []
     for p in ganados:
@@ -403,7 +417,8 @@ def globito(db: Session, uid: int, hoy: date, idioma: str) -> dict | None:
     filas = db.scalars(sa.select(Premio).where(Premio.usuario_id == uid, Premio.fecha >= hoy - timedelta(days=GLOBITO_DIAS - 1))).all()
     marca = next((p.fecha for p in filas if (p.zona, p.clave) == (MARCA_ZONA, MARCA_CLAVE)), None)
     orden = {c: i for i, c in enumerate(CLAVES_TODAS)}
-    ganados = [p for p in filas if p.zona in datos_viaje.PAISES and p.clave in orden and p.fecha != marca]
+    ocultas = viajes_en_orden.zonas_ocultas(db, uid)
+    ganados = [p for p in filas if p.zona in zonas() and p.zona not in ocultas and p.clave in orden and p.fecha != marca]
     if not ganados:
         return None
     p = max(ganados, key=lambda q: (q.fecha, orden[q.clave]))
@@ -413,12 +428,13 @@ def globito(db: Session, uid: int, hoy: date, idioma: str) -> dict | None:
 
 def reporte(db: Session) -> str:
     """Anonymous table for `web.cli premios-reporte`: per zone, how many people reach each prize with their current points. Writes nothing."""
-    cuentas: dict[str, dict[str, int]] = {z: dict.fromkeys(CLAVES_TODAS, 0) for z in datos_viaje.PAISES}
+    cuentas: dict[str, dict[str, int]] = {z: dict.fromkeys(CLAVES_TODAS, 0) for z in zonas()}
     personas = db.scalars(sa.select(Usuario.id).where(Usuario.borrado.is_(None), Usuario.correo.notlike("%.test"))).all()   # test and demo accounts do not count
     for uid in personas:
         for zona, claves in calificados(db, uid).items():
             for c in claves:
                 cuentas[zona][c] += 1
-    filas = [f"{'zona':<18}" + "".join(f"{c:>9}" for c in CLAVES_TODAS)]
-    filas += [f"{z:<18}" + "".join(f"{n[c]:>9}" for c in CLAVES_TODAS) for z, n in cuentas.items()]
+    columnas = motor.CLAVES + ("oro",) + motor.ROPA
+    filas = [f"{'zona':<18}" + "".join(f"{c:>9}" for c in columnas)]
+    filas += [f"{z:<18}" + "".join(f"{n[c]:>9}" for c in columnas) for z, n in cuentas.items()]
     return "\n".join([*filas, f"personas: {len(personas)}"])

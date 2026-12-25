@@ -76,14 +76,15 @@ def test_mejora_cuya_base_no_siempre_va_antes():
 
 def test_cosa_repetida_en_la_zona_y_entre_zonas():
     _truena("yucatan", lambda c: c["tulum"].update(cosa="jade"), "repetida")
-    crudo = {z: copy.deepcopy(_crudo(z)) for z in PAISES}
+    todas = (*PAISES, "baja_california")   # the ordered trips are read after the zones
+    crudo = {z: copy.deepcopy(_crudo(z)) for z in todas}
     crudo["holanda"]["leiden"]["cosa"] = "jade"
-    for z in PAISES:
+    for z in todas:
         viaje.cargar(z)   # con la caché tibia `cargar` no llama a yaml.safe_load en medio (si no, depende de qué corrió antes)
     viaje._VESTUARIO.clear()
     try:
         orig = yaml.safe_load
-        pendiente = iter(crudo[z] for z in PAISES)
+        pendiente = iter(crudo[z] for z in todas)
         yaml.safe_load = lambda *_a, **_k: next(pendiente)
         with pytest.raises(ViajeError, match="zonas"):
             viaje.vestuario("yucatan")

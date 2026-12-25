@@ -5,10 +5,12 @@ llevar (`vestuario_puesto`, V5) se lee con UNA consulta más para todas (y solo 
 import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
+from dashboard import premios as motor_premios
 from dashboard import vestuario as v
+from viaje import orden
 from viaje import vestuario as catalogo
 
-from .modelos import PasoLugar, VestuarioPuesto
+from .modelos import PasoLugar, Premio, VestuarioPuesto
 
 
 def elecciones_de(db: Session, uids, zonas) -> dict:
@@ -23,11 +25,17 @@ def elecciones_de(db: Session, uids, zonas) -> dict:
 def _puestos(db: Session, uids, zonas, elecciones: dict | None = None) -> dict:
     """{(uid, zona): ([ids de cosa], ¿tiene todas las de la zona?)} de lo que lleva cada persona en cada zona; una consulta de lo ganado y otra de
     lo elegido (solo si hay algo ganado). Solo las que llevan algo. `elecciones` {(uid, zona): {ranura: {cosa, ultima}}} reemplaza la lectura."""
+    de_lugares = [z for z in zonas if z not in orden.TRIPS]
     filas = db.execute(sa.select(PasoLugar.usuario_id, PasoLugar.pais, PasoLugar.lugar, sa.func.min(PasoLugar.fecha)).where(
-        PasoLugar.usuario_id.in_(uids), PasoLugar.pais.in_(zonas)).group_by(PasoLugar.usuario_id, PasoLugar.pais, PasoLugar.lugar)).all()
+        PasoLugar.usuario_id.in_(uids), PasoLugar.pais.in_(de_lugares)).group_by(PasoLugar.usuario_id, PasoLugar.pais, PasoLugar.lugar)).all() if de_lugares else []
     por: dict[tuple, list] = {}
     for uid, zona, lugar, fecha in filas:
         por.setdefault((uid, zona), []).append((lugar, fecha))
+    de_numero = [z for z in zonas if z in orden.TRIPS]
+    if de_numero:   # an ordered trip: the clothes are the clothing prizes won by number of stamps (never deleted), dated the day they were won
+        for uid, zona, clave, fecha in db.execute(sa.select(Premio.usuario_id, Premio.zona, Premio.clave, Premio.fecha).where(
+                Premio.usuario_id.in_(uids), Premio.zona.in_(de_numero), Premio.clave.in_(motor_premios.ROPA))):
+            por.setdefault((uid, zona), []).append((clave, fecha))
     if not por:
         return {}
     if elecciones is None:

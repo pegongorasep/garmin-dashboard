@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 import viaje as datos_viaje
 from dashboard import i18n
+from dashboard import premios as premios_motor
 
 from . import avisos, fotos_chat, grupos, hora, menciones, premios
 from .atleta import crudo_de
@@ -111,8 +112,11 @@ def texto_auto(dato, idioma: str, nombre: str | None = None) -> str | None:
         return i18n.t("chat.auto.ruta_auto_desde", idioma, **vars)
     if tipo == "premio":   # dances B7: {zona, clave}; the text names the dance, the pet or the gold stamp of the zone
         zona, clave = dato.get("zona"), dato.get("clave")
-        if zona not in datos_viaje.PAISES or clave not in ("baile1", "baile2", "baile3", "mascota", "oro"):
+        if zona not in premios.zonas() or clave not in ("baile1", "baile2", "baile3", "mascota", "oro", *premios_motor.ROPA):
             return None
+        if clave in premios_motor.ROPA:   # a piece of clothing won by number of stamps (Baja California)
+            cosa = i18n.t(f"viaje.cosa.{premios_motor.COSA_DE_ROPA[zona][clave]}", idioma)
+            return i18n.t("chat.auto.premio_ropa", idioma, nombre=nombre, cosa=cosa)
         if clave.startswith("baile"):
             return i18n.t("chat.auto.premio_baile", idioma, nombre=nombre, baile=i18n.t(f"monito.baile.{zona}", idioma, n=clave[-1]))
         return i18n.t(f"chat.auto.premio_{clave}", idioma, nombre=nombre, zona=datos_viaje.cargar(zona, idioma)["corto"])
@@ -239,7 +243,7 @@ def juntar_bailes(db: Session, gid: int, filas: list[ChatMensaje], idioma: str, 
         for m in todos:
             if m not in msgs:
                 salida[m.id] = None
-        if len(activos) < 2 or {m.autor_id for m in msgs} != activos or zona not in datos_viaje.PAISES:
+        if len(activos) < 2 or {m.autor_id for m in msgs} != activos or zona not in premios.zonas():
             continue
         baile = i18n.t(f"monito.baile.{zona}", idioma, n=clave[-1])
         for m in msgs[:-1]:

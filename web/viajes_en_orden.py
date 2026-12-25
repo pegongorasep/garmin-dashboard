@@ -4,6 +4,8 @@ Off (None or False) for everyone. Nothing else in the app reads it yet. Only the
 """
 from sqlalchemy.orm import Session
 
+from viaje import orden
+
 from .modelos import Grupo, Usuario
 
 
@@ -23,3 +25,8 @@ def poner(db: Session, tipo: str, ident: int, encendido: bool) -> Usuario | Grup
     fila.viajes_en_orden = encendido
     db.commit()
     return fila
+
+
+def zonas_ocultas(db: Session, uid: int) -> tuple:
+    """The ordered trips this person does not see: all of them when the switch is off (what they won there stays stored; it just does not show)."""
+    return () if persona_lo_tiene(db.get(Usuario, uid)) else orden.TRIPS

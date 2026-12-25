@@ -484,7 +484,11 @@ def validar_vestuario(crudo, zona: str, pais: dict) -> dict:
     donde = f"vestuario/{zona}"
     if not isinstance(crudo, dict) or not crudo:
         raise ViajeError(f"{donde}: el archivo debe ser un mapa de lugar -> cosa")
-    lugares_zona, rutas = _zona_de(pais)
+    if pais.get("orden"):   # an ordered trip: the things come by number of stamps, so the «places» are the prize keys of `dashboard.premios`
+        from dashboard.premios import COSA_DE_ROPA
+        lugares_zona, rutas = set(COSA_DE_ROPA.get(zona, {})), []
+    else:
+        lugares_zona, rutas = _zona_de(pais)
     lugares, cosas = {}, {}
     for orden, (lid, x) in enumerate(crudo.items()):
         _id_lugar(lid, donde)
@@ -529,7 +533,8 @@ def vestuario(zona: str) -> dict:
     """El vestuario validado de una zona (una vez por proceso; ver `validar_vestuario`). Las cosas son únicas en TODAS las zonas."""
     if not _VESTUARIO:
         todas = {}
-        for z in PAISES:
+        from viaje import orden as trips   # lazy: `orden` imports this module
+        for z in (*PAISES, *trips.TRIPS):
             crudo = yaml.safe_load((CARPETA / "vestuario" / f"{z}.yaml").read_text(encoding="utf-8"))
             todas[z] = validar_vestuario(crudo, z, cargar(z))
         vistas: dict = {}

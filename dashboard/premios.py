@@ -4,7 +4,16 @@ from functools import lru_cache
 from viaje import cargar
 
 CLAVES = ("baile1", "baile2", "baile3", "mascota")   # km prizes, in the order they are won
-MASCOTAS = {"yucatan": ("flamenco", "iguana"), "holanda": ("vaca", "bici"), "camino_primitivo": ("perrito", "burro")}
+MASCOTAS = {"yucatan": ("flamenco", "iguana"), "holanda": ("vaca", "bici"), "camino_primitivo": ("perrito", "burro"),
+            "baja_california": ("correcaminos", "zorrito")}
+# Ordered trips (docs/PLAN_VIAJES_EN_ORDEN.md, B4): the prizes come by NUMBER of distinct stamps, any order, alone or in a group. The thresholds live
+# here and only here (the owner may still change them): (prize key, stamps it asks for), in the order they are won. A key that is not a dance or
+# the pet is a piece of clothing (`COSA_DE_ROPA`: the wardrobe thing it gives). The gold stamp is not here: it is every destination of the trip.
+POR_SELLOS = {"baja_california": (("baile1", 1), ("paliacate", 2), ("baile2", 3), ("botas", 4), ("baile3", 5), ("cinturon", 6),
+                                  ("mascota", 7), ("chaleco", 8), ("sombrero", 9))}
+COSA_DE_ROPA = {"baja_california": {"paliacate": "paliacate_baja", "botas": "botas_vaqueras", "cinturon": "cinto_hebilla",
+                                     "chaleco": "chaleco_vaquero", "sombrero": "sombrero_vaquero"}}
+ROPA = tuple(dict.fromkeys(k for cosas in COSA_DE_ROPA.values() for k in cosas))   # every clothing prize key (the Premio column holds 10 characters)
 
 
 @lru_cache(maxsize=None)
@@ -38,7 +47,10 @@ def siguiente(zona: str, km: float) -> dict | None:
 
 def puntos_para(zona: str) -> dict:
     """{prize key: points it needs}: one rule for every zone type (docs/PLAN_RUTAS_CAMINATA.md): dances at points 1, 2, 3 and the pet at the 4th.
-    What a point is depends on the zone (camino: each of its `puntos`, which must be at least 4; region: each distinct route finished)."""
+    What a point is depends on the zone (camino: each of its `puntos`, which must be at least 4; region: each distinct route finished).
+    An ordered trip has its own table (`POR_SELLOS`): points = distinct stamps."""
+    if zona in POR_SELLOS:
+        return dict(POR_SELLOS[zona])
     return dict(zip(CLAVES, (1, 2, 3, 4)))
 
 

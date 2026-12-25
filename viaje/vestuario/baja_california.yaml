@@ -1,0 +1,28 @@
+# Vestuario de Baja California (viaje en orden, docs/PLAN_VIAJES_EN_ORDEN.md B4): se gana por NÚMERO de sellos, no por lugar. La «llave» de cada entrada es la
+# clave del premio de `dashboard/premios.py` (`COSA_DE_ROPA`); cuántos sellos pide cada una vive solo allá (`POR_SELLOS`). Mismo formato que las otras zonas:
+# `cosa` (id fijo, único en todas las zonas; su nombre está en i18n viaje.cosa.<id>), `ranura`, `dato`/`dato_en` (la frase del globito, 100 caracteres o menos).
+paliacate:
+  cosa: paliacate_baja
+  ranura: cuello
+  dato: "El paliacate es de todo vaquero de la península: contra el polvo, contra el sol y para verse bien."
+  dato_en: "The bandana belongs to every cowboy of the peninsula: against dust, against sun and to look good."
+botas:
+  cosa: botas_vaqueras
+  ranura: pies
+  dato: "Las botas vaqueras de Baja se hacen en talleres de cuero desde hace generaciones. Ya van contigo."
+  dato_en: "Baja's cowboy boots have been made in leather workshops for generations. They go with you now."
+cinturon:
+  cosa: cinto_hebilla
+  ranura: cintura
+  dato: "Un buen cinto con su hebilla grande. Aquí se luce en el baile y en el rancho."
+  dato_en: "A good belt with its big buckle. Here it shines at the dance and at the ranch."
+chaleco:
+  cosa: chaleco_vaquero
+  ranura: torso
+  dato: "El chaleco de cuero que usan los rancheros de la sierra cuando el desierto amanece frío."
+  dato_en: "The leather vest the ranchers of the sierra wear when the desert wakes up cold."
+sombrero:
+  cosa: sombrero_vaquero
+  ranura: cabeza
+  dato: "El sombrero vaquero cierra el traje. Con él terminas Baja California de punta a punta."
+  dato_en: "The cowboy hat finishes the outfit. With it you finish Baja California from end to end."
