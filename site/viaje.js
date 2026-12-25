@@ -441,8 +441,9 @@ const VIAJE = (() => {
       solo && o.menu ? o.menu() : null);
     // the action row is the card's last child (not inside the body): it sticks above the bottom bars for the whole card
     const notaVersion = selector ? h("p", { class: "v-version-nota" }, T("sitio.viaje.version_nota")) : null;
-    const acciones = accion ? h("div", { class: "v-acciones" }, selector, notaVersion, accion, dos) : null;
-    const nodo = h("section", { class: "v-card" }, mapa, tira, variante, fila, cuerpo, acciones);
+    const acciones = accion ? h("div", { class: "v-acciones" }, selector, accion, dos) : null;
+    // the note stays OUTSIDE the sticky block (28 px less pinned over the route cards), right above it
+    const nodo = h("section", { class: "v-card" }, mapa, tira, variante, fila, cuerpo, acciones ? notaVersion : null, acciones);
     return { nodo, montar, cierraSola };
   }
   /** El país (Yucatán | Holanda): solo con el viaje sin ruta (sin empezar, abandonada o recién terminada) y si hay más de uno. Mide
