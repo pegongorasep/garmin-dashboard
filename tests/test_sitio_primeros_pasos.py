@@ -251,6 +251,7 @@ const raiz = new Nodo("section"); raiz.replaceChildren = (...x) => { raiz.hijos 
 const $ = () => raiz; const ui = () => ({}); const semanasHoy = (d) => d.semanas_hoy; const PINTAR = {}; let semIdx = null; const semInicial = 0;
 const pieza = (n) => () => n;
 const bannerPausa = pieza(null);
+const bannerRegreso = pieza(null);
 const conViajes = () => false; const tarjetaActividades = pieza(null), buildSleepCard = pieza(null), saludoHoy = pieza("saludo"), lineaPendiente = pieza(null), avisoKeyRechazada = pieza("key"), avisoCopiaGithub = pieza(null), avisoReloj = pieza(null), avisoSugerirFcMax = pieza(null), avisoRetomar = pieza("retomar"), botonRegistrar = pieza("registrar"), recordatorioCorrida = pieza(null), tarjetaViajeHoy = pieza(null), tarjetasViajeGrupo = () => [],
   cuentaRegresiva = pieza("cuenta"), resumenSemanaPasada = pieza("pasada"), tarjetaTuSemana = pieza(null), tarjetaResultadoCarrera = pieza("carrera"), pintarSemana = pieza(null),
   invitaciones = () => ({ arriba: null, abajo: "invita" }), CELEBRA_HOY = { pintar: pieza(null) };
