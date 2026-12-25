@@ -199,12 +199,12 @@ def test_messages_come_ordered_by_time_even_when_a_line_was_written_later(web_ct
     """Simulation 3: «Sofía eligió la ruta» (written after the walks, but dated before them) showed last in «Hoy». Strictly by time."""
     a, b, c, gid = tres(web_ctx)
     ua = uid_de(web_ctx, "a@x.com")
-    base = ahora().replace(microsecond=0)
+    base = ahora().replace(microsecond=0)   # minutes apart, so the two lines share a day even just after midnight
     with web_ctx.sesiones() as db:
-        db.add(ChatMensaje(grupo_id=gid, autor_id=ua, tipo="auto", dato={"tipo": "corrida", "km": 5}, clave="t1", creado=base - timedelta(hours=1)))
-        db.add(ChatMensaje(grupo_id=gid, autor_id=ua, tipo="auto", dato={"tipo": "caminata", "km": 3}, clave="t2", creado=base - timedelta(minutes=30)))
+        db.add(ChatMensaje(grupo_id=gid, autor_id=ua, tipo="auto", dato={"tipo": "corrida", "km": 5}, clave="t1", creado=base - timedelta(minutes=2)))
+        db.add(ChatMensaje(grupo_id=gid, autor_id=ua, tipo="auto", dato={"tipo": "caminata", "km": 3}, clave="t2", creado=base - timedelta(minutes=1)))
         db.add(ChatMensaje(grupo_id=gid, autor_id=None, tipo="auto", dato={"tipo": "ciudad", "lugar": "Mérida"}, clave="t3",
-                           creado=base - timedelta(hours=2)))
+                           creado=base - timedelta(minutes=3)))
         db.commit()
     textos = [m["texto"] for m in leer(a, gid)["mensajes"]]
     assert "Mérida" in textos[0] and len(textos) == 2 and "3.0" in textos[1] and "8.0 km en total" in textos[1]
