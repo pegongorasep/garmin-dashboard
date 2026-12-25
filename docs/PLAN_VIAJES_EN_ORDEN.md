@@ -95,7 +95,9 @@ Idea de Pedro (2026-12-25): nadie ve el total; ve lo que falta para su meta. Hay
 - **Regla para cualquier viaje, de hoy o futuro:** pedazos de más o menos 300 a 400 km (algo más o menos está bien) y los que hagan falta: desde uno; 2,000 km con 5 pedazos
   también vale. Los datos y las pantallas no suponen un número fijo de metas ni de etapas.
 - **Un viaje puede crecer** agregando pedazos al final sin tocar lo ya hecho; quien lo tenía completo ve que hay algo nuevo y conserva sus premios y su sello de oro.
-- La meta no trae premios nuevos; los premios van por sellos.
+- **Cada pedazo termina en un lugar con algo especial** (pedido por Pedro, 2026-12-25), también los de en medio como Lugo: escena propia del lugar, sello grande con borde
+  dorado y una medalla del lugar en el pasaporte. Al final del viaje, además, el sello de oro de siempre. Los premios por sellos no cambian.
+- **Palabras en la app:** se dice «tu meta» solo para el final del pedazo en que vas; nunca «milestone» ni cuántas metas «intermedias» hay.
 - Meses para terminar el viaje completo, un grupo de 4 (lo normal según Pedro son 10 km por semana cada quien):
 
 | Km por semana cada quien | Camino 400 | Yucatán 800 | Holanda 1,200 | Baja 1,640 |
