@@ -102,3 +102,11 @@ def test_la_pagina_del_grupo_dice_a_donde_van_y_enlaza_al_viaje(m):  # noqa: F81
     html = m.cl["Ana"].get(f"/grupos/{m.gid}").text
     assert "Van rumbo a Progreso: faltan 15" in html and "para Progreso" in html
     assert f'href="/#viaje/g/{m.gid}"' in html
+
+
+def test_silent_zones_look_at_the_km_put_in_the_group_trip_not_the_zone(monkeypatch):
+    from web import premios
+    # (tramo, zone, group id, km): 12 personal km in yucatan do not make up for 0 km in the group trip of that zone
+    aportes = [(1, "yucatan", None, 12.0), (2, "yucatan", 7, 0.0), (3, "peru", None, 0.0), (4, "chile", 9, 5.0)]
+    monkeypatch.setattr(premios, "_aportes", lambda db, uid: aportes)
+    assert premios.zonas_sin_km(None, 1) == {"yucatan"}   # peru: no group trip, nothing to silence; chile: put km in
