@@ -138,8 +138,9 @@ const CELEBRA_HOY = (() => {
     else titulo = T("sitio.celebra.t_cosas", { n: filas.length });   // the number is the rows listed below
     // the arrival at a goal is the big festejo and leads to the two choices, which wait at the top of the trip page
     const alMeta = nuevas.length === 1 && nuevas[0].llegada.meta ? nuevas[0].llegada : null;
+    const lineaMeta = alMeta && T(alMeta.fin ? "sitio.celebra.fin_linea" : "sitio.celebra.meta_linea");   // the last goal has no next one
     return {
-      escena: "cosa", titulo, filas, lineas: alMeta ? [...lineas, T(alMeta.fin ? "sitio.celebra.fin_linea" : "sitio.celebra.meta_linea")] : lineas,
+      escena: "cosa", titulo, filas, lineas: alMeta ? [...lineas, lineaMeta] : lineas,
       liga: alMeta ? { texto: T("sitio.celebra.meta_liga"), href: alMeta.href_viaje } : undefined,
       marcas: Object.fromEntries([...nuevas.map((x) => x.llegada.id), ...cosas.map((c) => c.id)].map((id) => [id, 1])),
       datos: { nuevas: cosas.map((c) => c.id), nombres: cosas.map((c) => c.nombre), viste: fuente.viste || [], foto: fuente.foto || null, reloj: !!fuente.reloj },
