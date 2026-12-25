@@ -1416,6 +1416,7 @@
 "sitio.vol.trote": "Trote",
 "sitio.vol.txt": "Semana del {f} · {m}'{plan} · {k} {u}{p}{e}",
 "sitio.vol.txt_camina": " · caminata {n}'",
+"sitio.vol.txt_caminatas": "Semana del {f} · solo caminatas: {m}' · {k} {u}",
 "sitio.vol.txt_corrida": " · corrida {n}'",
 "sitio.vol.txt_trote": " · trote {n}'",
 "sitio.zb.aria": "Bajo {b} %, limbo {l} %, alto {a} %",

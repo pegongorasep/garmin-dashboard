@@ -316,7 +316,7 @@ function graficaCorridas(d, ancho, id) {
 function graficaVolumen(d, ancho) {
   const prog = d.progreso || {};
   const semanas = ventanaSemanas(prog.semanas || [], prog.periodos);
-  const hay = semanas.some((s) => (s.minutos || 0) > 0 || s.plan_min);
+  const hay = semanas.some((s) => (s.minutos || 0) > 0 || s.plan_min || (s.min_todo || 0) > 0);
   if (!hay) return DS.estadoVacio({ icono: null, titulo: T("sitio.vol.sin") });
   // minutos de corridas sin trote ni caminata (a mano, p. ej.): segmento «Corrida»; leyenda y columna solo si hay
   const sueltas = semanas.some((s) => (s.min_sin_desglose || 0) > 0);
@@ -336,7 +336,9 @@ function graficaVolumen(d, ancho) {
   return h("div", {}, h("p", { class: "nota" }, T("sitio.vol.nota")),
     barChart({ ancho, semanas: barras, clases: ["s1", "walk", "s2"], etiqueta: T("sitio.vol.et"),
       entrenos: semanas.some((s) => (s.entrenos || []).length) ? (b) => b.s.entrenos || [] : null,
-      texto: (b) => T("sitio.vol.txt", {
+      texto: (b) => b.s.minutos === 0 && b.s.min_todo > 0
+        ? T("sitio.vol.txt_caminatas", { f: fechaLarga(b.inicio), m: fmt(b.s.min_todo, 0), k: fmt(U.dist(b.s.km_todo)) })
+        : T("sitio.vol.txt", {
         f: fechaLarga(b.inicio),
         m: fmt(b.s.minutos, 0),
         plan: b.s.plan_min ? T("sitio.vol.plan", { p: b.s.plan_min }) : "",

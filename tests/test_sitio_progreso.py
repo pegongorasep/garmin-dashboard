@@ -190,3 +190,9 @@ def test_volumen_sin_corridas_sueltas_queda_como_antes(extra):
     assert r["valores"] == [[20, 10, 0]] and "sitio.vol.corrida" not in r["leyenda"]
     assert "sitio.vol.txt_corrida" not in r["texto"] and "sitio.vol.corrida" not in r["tabla"]["cols"]
     assert len(r["tabla"]["filas"][0]) == 6
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="sin node")
+def test_volumen_a_walks_only_week_says_so_instead_of_zeros():
+    r = _volumen([{"inicio": "2026-11-02", "minutos": 0, "km": 0, "min_trote": 0, "min_camina": 0, "min_todo": 95, "km_todo": 6.2}])
+    assert r["texto"] == "sitio.vol.txt_caminatas"   # not «0' · 0 km»
