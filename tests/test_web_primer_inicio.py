@@ -310,3 +310,17 @@ def test_con_fuente_es_tubo_o_telefono_y_el_menu_trae_anotar_a_mano(web_ctx):
     urls = [i["url"] for i in calculo.menu_de("es", "viajes")]
     assert "/actividad/nueva" in urls and urls.index("/actividad/nueva") < urls.index("/salir")
     assert [i["texto"] for i in calculo.menu_de("es", "viajes") if i["url"] == "/actividad/nueva"] == ["Anotar a mano"]
+
+
+def test_watch_card_goes_away_by_itself_after_the_first_week(web_ctx):
+    """Sim6 B2 #4: «¿Tienes un reloj inteligente?» (vista reloj, the big card) is only for the first week; later the compact line."""
+    from datetime import timedelta
+    from web.modelos import ahora
+    uid, cl = nuevo(web_ctx)
+    assert barras(cl)["vista"] == "reloj"   # day 0: asked
+    with web_ctx.sesiones() as db:
+        db.get(Usuario, uid).creado = ahora() - timedelta(days=8)
+        db.commit()
+    b = barras(cl)
+    assert b["vista"] != "reloj" and "reloj" not in b["lista"] and b["siguiente"] != "reloj"
+    assert next(p for p in b["pasos"] if p["id"] == "reloj")["hecho"] is True
