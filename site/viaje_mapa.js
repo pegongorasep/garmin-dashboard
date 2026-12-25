@@ -999,6 +999,7 @@ const VIAJE_MAPA = (() => {
   const INERTIA_FRICTION = 0.95;   // per 16 ms frame
   const INERTIA_MIN_SPEED = 0.02;   // px per ms: below it the glide stops
   const INERTIA_MAX_MS = 1200;
+  const REST_MS = 80;   // a finger held still this long before lifting leaves no inertia
 
   /** One vertical step of a touch drag on the zoomed map, as a pure decision. `step.dy` = how far the finger went up or down
    *  (px, down is positive), `step.overshoot` = the part of it that the map did not follow because the window was clamped,
@@ -1023,30 +1024,38 @@ const VIAJE_MAPA = (() => {
     return window.scrollY < room - 1;
   }
 
-  /** A short vibration where the browser has one (none on iOS Safari) and the haptic of the native apps; never throws. */
+  /** One short vibration: the haptic of the native apps, or the browser's own where it has one (none on iOS Safari); never throws. */
   function vibrateHandoff() {
+    if (window.AhiApp && typeof window.AhiApp.vibra === "function") {
+      vibrarApp("toque");
+      return;   // the Android WebView also has navigator.vibrate: both would be felt as two
+    }
     try {
       if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") navigator.vibrate(15);
     } catch (x) { /* no vibration */ }
-    if (typeof vibrarApp === "function") vibrarApp("toque");
   }
 
-  /** After the finger lifts from a handoff: the page keeps going a little, slowing down; `stop()` cancels it (a new touch). */
+  /** After the finger lifts from a handoff: the page keeps going a little, slowing down. Any new touch on the page stops it. */
   function glidePage(speed) {
     let frame = 0;
     let last = performance.now();
     const began = last;
     let current = speed;
+    const stop = () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("touchstart", stop, true);
+    };
     const tick = (now) => {
-      const elapsed = Math.min(now - last, 50);
+      const elapsed = Math.min(Math.max(now - last, 0), 50);
       last = now;
       window.scrollBy(0, current * elapsed);
       current *= Math.pow(INERTIA_FRICTION, elapsed / 16);
       const alive = Math.abs(current) > INERTIA_MIN_SPEED && now - began < INERTIA_MAX_MS;
-      frame = alive ? requestAnimationFrame(tick) : 0;
+      if (alive) frame = requestAnimationFrame(tick);
+      else stop();
     };
+    window.addEventListener("touchstart", stop, { capture: true, passive: true });
     frame = requestAnimationFrame(tick);
-    return () => { if (frame) cancelAnimationFrame(frame); frame = 0; };
   }
 
   /** Dragging the zoomed map with a finger (pointer events): any direction, near the route and inside the map frame (`ponerVB`). Each
@@ -1054,11 +1063,8 @@ const VIAJE_MAPA = (() => {
    *  With a touch, past the map's vertical limit and a dead margin the page takes the scroll (`handoffStep`). */
   function arrastre(svg, g) {
     let start = null;
-    let stopGlide = null;
     const forget = () => { start = null; };
     svg.addEventListener("pointerdown", (e) => {
-      if (stopGlide) stopGlide();
-      stopGlide = null;
       const handoff = { sign: 0, spent: 0, handed: false };
       if (!e.button) start = { x: e.clientX, y: e.clientY, id: e.pointerId, moving: false, handoff, speed: 0, at: e.timeStamp || 0 };
     });
@@ -1088,7 +1094,8 @@ const VIAJE_MAPA = (() => {
       const cy = g.vb.y + (g.vb.h + (g.vb.bt || 0)) / 2 - dy * perPixel;
       const before = g.vb.y;
       ponerVB(svg, g.vb, cx, cy);
-      if (e.pointerType === "touch") offerPage(e, dy, dy - (before - g.vb.y) / perPixel);
+      const upright = Math.abs(dy) > Math.abs(dx);   // a sideways drag that drifts a little is still the map's
+      if (e.pointerType === "touch" && upright) offerPage(e, dy, dy - (before - g.vb.y) / perPixel);
     });
     /** The part of this vertical step that the map did not follow goes to `handoffStep`; it only counts when it is the same way. */
     function offerPage(e, dy, notFollowed) {
@@ -1108,8 +1115,9 @@ const VIAJE_MAPA = (() => {
     svg.addEventListener("pointerup", (e) => {
       const done = start;
       forget();
-      const glides = done && done.handoff.handed && e.pointerId === done.id && !sinMovimiento();
-      if (glides && Math.abs(done.speed) > INERTIA_MIN_SPEED) stopGlide = glidePage(done.speed);
+      if (!done || !done.handoff.handed || e.pointerId !== done.id || sinMovimiento()) return;
+      const rested = (e.timeStamp || 0) - done.at > REST_MS;
+      if (!rested && Math.abs(done.speed) > INERTIA_MIN_SPEED) glidePage(done.speed);
     });
     svg.addEventListener("pointercancel", forget);
   }

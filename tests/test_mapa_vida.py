@@ -644,3 +644,49 @@ for (let n = 1; n <= 400; n++) touchTo(n * 4, 0);
 console.log(JSON.stringify([window.scrolled, globalThis.buzzed || 0]));
 """)
     assert out == [0, 0]
+
+
+@con_node
+def test_a_mostly_sideways_touch_drag_that_drifts_never_hands_off():
+    out = _drag("camino_primitivo", "santiago", "ida", PAGE + TOUCH + """
+touchDown();
+for (let n = 1; n <= 400; n++) touchTo(n * 6, n * 2);
+console.log(JSON.stringify([window.scrolled, globalThis.buzzed || 0]));
+""")
+    assert out == [0, 0]
+
+
+@con_node
+def test_the_native_app_vibrates_only_with_its_own_haptic():
+    out = _drag("camino_primitivo", "santiago", "ida", PAGE + TOUCH + """
+const kinds = [];
+window.AhiApp = { vibra: (kind) => kinds.push(kind) };
+globalThis.vibrarApp = (kind) => window.AhiApp.vibra(kind);
+touchDown();
+for (let n = 1; n <= 400; n++) touchTo(0, n * 4);
+console.log(JSON.stringify([kinds, globalThis.buzzed || 0]));
+""")
+    assert out == [["toque"], 0]
+
+
+@con_node
+def test_lifting_a_moving_finger_glides_and_a_rested_one_does_not():
+    out = _drag("camino_primitivo", "santiago", "ida", PAGE + """
+let frames = 0;
+globalThis.requestAnimationFrame = () => { frames += 1; return frames; };
+window.addEventListener = () => {};
+window.removeEventListener = () => {};
+globalThis.sinMovimiento = () => false;
+const lift = (wait) => {
+  frames = 0;
+  window.scrollY = 1000;
+  handlers.pointerdown({ button: 0, clientX: 0, clientY: 0, pointerId: 1, timeStamp: 0 });
+  for (let n = 1; n <= 400; n++) {
+    handlers.pointermove({ clientX: 0, clientY: n * 4, pointerId: 1, pointerType: "touch", timeStamp: n * 10 });
+  }
+  handlers.pointerup({ pointerId: 1, timeStamp: 4000 + wait });
+  return frames;
+};
+console.log(JSON.stringify([lift(10), lift(300)]));
+""")
+    assert out == [1, 0]
