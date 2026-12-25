@@ -87,7 +87,7 @@ def _linea_de_grupo(db: Session, uid: int, anterior: date, hoy: date, idioma: st
     Four queries at most (groups with their tramos, then the activities of the others); none when the person has no group trip in progress."""
     if (hoy - anterior).days < DIAS_LINEA:
         return None
-    tramos = db.execute(sa.select(Grupo.id, Grupo.nombre, ViajeTramo.usuario_id, ViajeTramo.desde, ViajeTramo.previo_km)
+    tramos = db.execute(sa.select(Grupo.id, Grupo.nombre, ViajeTramo.usuario_id, ViajeTramo.desde, ViajeTramo.previo_km, MiembroGrupo.unido)
                         .join(MiembroGrupo, MiembroGrupo.grupo_id == Grupo.id).join(Viaje, Viaje.grupo_id == Grupo.id)
                         .join(ViajeTramo, ViajeTramo.viaje_id == Viaje.id)
                         .where(MiembroGrupo.usuario_id == uid, Viaje.ruta.is_not(None), ViajeTramo.cerrado.is_(False),
@@ -98,9 +98,10 @@ def _linea_de_grupo(db: Session, uid: int, anterior: date, hoy: date, idioma: st
     acts = viaje_km.de_personas(db, {t[2] for t in tramos}, desde)
     km: dict[int, float] = {}
     nombres: dict[int, str] = {}
-    for gid, nombre, otra, abierto, previo in tramos:
+    for gid, nombre, otra, abierto, previo, unido in tramos:
         nombres[gid] = nombre
-        km[gid] = km.get(gid, 0.0) + sum(k for f, k in v.sin_previo(acts.get(otra, []), abierto, previo) if f >= max(desde, abierto) and f <= hoy)
+        inicio = max(desde, abierto, unido.date())   # never km from before the person joined the group
+        km[gid] = km.get(gid, 0.0) + sum(k for f, k in v.sin_previo(acts.get(otra, []), abierto, previo) if inicio <= f <= hoy)
     gid = max(km, key=lambda g: (km[g], -g))
     if km[gid] < 0.5:   # «0 km» would round to nothing
         return None

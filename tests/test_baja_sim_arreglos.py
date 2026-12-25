@@ -155,3 +155,20 @@ def test_bj7_a_trip_never_started_has_no_resume_line(web_ctx):
     from test_viaje_etapas import persona
     uid, cl = persona(web_ctx, "bj7b@x.com")
     assert cl.get("/api/viaje").json()["orden"]["viajes"][0]["retoma"] is None
+
+
+def test_bj9e_while_you_were_away_never_counts_km_from_before_joining(web_ctx):
+    from datetime import date, datetime
+    from web.modelos import MiembroGrupo
+    from test_sim6_f2_mientras import visita
+    m = Mundo(web_ctx)
+    m.elegir("campeche")
+    visita(web_ctx, m.ids["Carla"], date(2026, 11, 20))
+    with web_ctx.sesiones() as db:   # Carla joins on the 24th: the 20 km of Beto on the 22nd were before her
+        db.scalar(sa.select(MiembroGrupo).where(MiembroGrupo.usuario_id == m.ids["Carla"])).unido = datetime(2026, 11, 24, 12, 0)
+        db.commit()
+    m.corre("Beto", 22, 20.0)
+    m.dia(27)
+    assert "mientras" not in m.cl["Carla"].get("/data.json").json()["ui"]
+    m.corre("Beto", 25, 9.0)
+    assert m.cl["Carla"].get("/data.json").json()["ui"]["mientras"]["filas"] == ["Los Fieras avanzó 9 km"]
