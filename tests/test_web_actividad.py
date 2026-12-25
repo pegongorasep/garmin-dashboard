@@ -338,3 +338,20 @@ def test_same_activity_twice_asks_once_on_the_general_form_and_edits_do_not_ask(
     assert len(filas(web_ctx, uid)) == 2
     primera = filas(web_ctx, uid)[0][0]
     assert enviar(cl, f"/actividad/{primera}", datos(tipo="correr", distancia="5", tiempo="30:00")).status_code == 303   # editing never asks
+
+
+def test_far_above_usual_manual_entry_asks_before_saving(web_ctx):
+    """Sim6 B2 #6: «90 km en 12:00:00» is possible (8 min/km) but far above what the person logs: ask once. No history: over 60 km;
+    with history: over 30 km and over 3x the longest of the last 8 weeks."""
+    uid, cl = listo(web_ctx)
+    assert enviar(cl, "/actividad/nueva", datos(tipo="correr", distancia="20", tiempo="2:40:00")).status_code == 303   # no history, under 60: fine
+    r = enviar(cl, "/actividad/nueva", datos(tipo="correr", distancia="90", tiempo="12:00:00", fecha="2026-11-23"))
+    assert r.status_code == 200 and "mucho más de lo que sueles anotar" in r.text and len(filas(web_ctx, uid)) == 1   # 90 > 30 and 90 > 3 x 20
+    firma = re.search(r'name="confirmar" value="([^"]+)"', r.text).group(1)
+    assert enviar(cl, "/actividad/nueva", datos(tipo="correr", distancia="90", tiempo="12:00:00", fecha="2026-11-23", confirmar=firma)).status_code == 303
+    uid2, cl2 = listo(web_ctx, "b@x.com")
+    assert enviar(cl2, "/actividad/nueva", datos(tipo="correr", distancia="90", tiempo="12:00:00")).status_code == 200   # no history: over 60 asks
+    assert enviar(cl2, "/actividad/nueva", datos(tipo="correr", distancia="10", tiempo="1:00:00")).status_code == 303
+    r = enviar(cl2, "/actividad/nueva", datos(tipo="correr", distancia="35", tiempo="4:30:00", fecha="2026-11-23"))
+    assert r.status_code == 200 and "mucho más" in r.text   # 35 > 30 and 35 > 3 x 10
+    assert enviar(cl2, "/actividad/nueva", datos(tipo="correr", distancia="29", tiempo="3:30:00", fecha="2026-11-23")).status_code == 303   # under 30

@@ -88,7 +88,7 @@ def guardar(request, form, usuario, db, atleta_id, actividad_id=None):
     alto = manual.imposible(datos, unidades)   # hard stop: cannot be confirmed
     if alto:
         return pantalla(request, db, usuario, atleta, campos, fila=fila, status=400, imposible=alto)
-    pregunta = manual.sospechosa(datos, unidades)
+    pregunta = manual.sospechosa(datos, unidades, manual.mayor_reciente_km(db, atleta.id, hoy))
     if pregunta and campos.get("confirmar") != manual.firma_confirmacion(datos):   # «¿Seguro?»: once, tied to these exact values
         return pantalla(request, db, usuario, atleta, campos, fila=fila, pregunta=pregunta, firma=manual.firma_confirmacion(datos))
     nueva = fila is None
