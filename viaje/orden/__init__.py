@@ -121,6 +121,17 @@ def stage_ids(zone: str) -> list:
     return [s["id"] for s in load(zone)["stages"]]
 
 
+def pieces(zone: str) -> list:
+    """The trip cut in pieces: a list of stage-id lists, each one ending in a goal stage (`goal`), in order. Any number of pieces."""
+    out, current = [], []
+    for stage in load(zone)["stages"]:
+        current.append(stage["id"])
+        if stage["goal"]:
+            out.append(current)
+            current = []
+    return out
+
+
 def stage_lengths(stage: dict) -> dict:
     """The four lengths of a stage: team (as in the yaml), alone, walking and alone walking. Exact floats."""
     return {"team": stage_km(stage["km"]), "alone": stage_km(stage["km"], alone=True), "walking": stage_km(stage["km"], walking=True),

@@ -312,31 +312,75 @@ def construir(zona: str, idioma: str, *, activo: bool, propios: list[ViajeTramo]
             "terminar_primero": None if oferta.action != "locked" else {
                 "id": oferta.finish_first, "nombre": orden.route(zona, oferta.finish_first, None, idioma)["nombre"]},
             "km_hechos": round(hecho_km, 1), "faltan": round(restos[sid], 1),
-            "salida": {"id": ruta["salida"]["id"], "nombre": ruta["salida"]["nombre"], "lon": ruta["salida"]["lon"], "lat": ruta["salida"]["lat"]},
+            "salida": {k: ruta["salida"][k] for k in ("id", "nombre", "lon", "lat", "dibujo")},
             "pueblos": _pueblos(ruta, hecho_km)})
     actual = base_de(abierto.ruta) if abierto is not None else None
+    piezas_ids = orden.pieces(zona)
+    pieza_de = {sid: i for i, ids in enumerate(piezas_ids) for sid in ids}
+    for e in etapas_json:
+        e["pieza"] = pieza_de[e["id"]]
     metas = [s["id"] for s in orden.load(zona)["stages"] if s["goal"]]
     meta = next((m for m in [*secuencia[secuencia.index(proxima):], *secuencia[:secuencia.index(proxima)]] if m in metas), None)
     nombre_de = {e["id"]: e["nombre"] for e in etapas_json}
+    nombre_meta = {e["id"]: e["pueblos"][-1]["nombre"] for e in etapas_json}   # the goal is a place: the town where its stage ends
     llego = abierto is not None and bool(abierto.auto_inicio) and anterior is not None and base_de(anterior) in done
     ultima = {"id": base_de(anterior), "nombre": nombre_de[base_de(anterior)], "meta": base_de(anterior) in metas} if llego else None
+    inicio = orden.load(zona)["start"]
     return {
         "pais": zona, "nombre": orden.load(zona)["name"][idioma if idioma == "en" else "es"], "activo": activo, "version": "caminar" if caminar else "correr",
         "ruta_actual": actual, "etapas": etapas_json, "completo": len(done) >= len(secuencia),
+        "piezas": [{"etapas": ids, "meta": {"id": ids[-1], "nombre": nombre_meta[ids[-1]]}, "km": round(sum(largos[i] for i in ids), 1)}
+                   for ids in piezas_ids],
+        "pieza_actual": pieza_de[proxima],
+        "hoy": _hoy(zona, etapas_json, piezas_ids, pieza_de[proxima], proxima) if abierto is not None else None,
+        "mapa": {"costa": orden.load(zona)["coast"], "inicio": {"nombre": inicio["name_en"] if idioma == "en" else inicio["name"],
+                                                                "lon": inicio["lon"], "lat": inicio["lat"], "dibujo": inicio["drawing"]}},
+        "largos": {"correr": round(largo_nuevo_de(proxima), 1), "caminar": round(largo_nuevo_de(proxima + datos_viaje.SUFIJO_CAMINATA), 1)},
         "siguiente_sello": {"id": proxima, "nombre": nombre_de[proxima], "faltan": round(restos[proxima], 1)},
         "siguiente_meta": None if meta is None else {"id": meta, "nombre": nombre_de[meta],
                                                       "faltan": _faltan_a(secuencia, done, proxima, meta, restos[proxima], largos)},
         "ultima_llegada": ultima, "llego_meta": bool(ultima and ultima["meta"])}
 
 
-def estado(db: Session, usuario: Usuario, viaje: Viaje | None, hoy: date, idioma: str = "es") -> dict:
+def _hoy(zona: str, etapas_json: list, piezas_ids: list, indice: int, actual: str) -> dict:
+    """The Hoy card of the piece the trip is in (the shape of `ui.viaje`, so `VIAJE_HOY` draws it as it is): the line runs from where the piece
+    starts to its goal, with its towns; `km` is where the person is in it (the stages before the current one count whole, the current one by what
+    it has done) and `base` the km of the earlier pieces, so the phone can remember a run that crossed a goal. Pure data; no queries."""
+    ids = piezas_ids[indice]
+    por_id = {e["id"]: e for e in etapas_json}
+    primera = por_id[ids[0]]["salida"]
+    lugares = [{"nombre": primera["nombre"], "km": 0.0, "dibujo": primera["dibujo"], "tipo": "salida"}]
+    acumulado, aqui = 0.0, 0.0
+    for sid in ids:
+        e = por_id[sid]
+        for i, p in enumerate(e["pueblos"]):
+            fin = i == len(e["pueblos"]) - 1
+            lugares.append({"nombre": p["nombre"], "km": round(acumulado + p["km"], 1), "dibujo": p["dibujo"],
+                            "tipo": ("fin" if sid == ids[-1] else "sello") if fin else "paso"})
+        if sid == actual:
+            aqui = acumulado + e["km_hechos"]
+        acumulado += e["km"]
+    total = round(acumulado, 1)
+    lugares[-1]["km"] = total
+    visto = max(0.0, min(round(aqui, 1), round(total - 0.1, 1)))
+    sigue = next(x for x in lugares[1:] if x["km"] > visto)
+    antes = sum(por_id[s]["km"] for ids_ in piezas_ids[:indice] for s in ids_)
+    meta = lugares[-1]
+    return {"estado": "en_camino", "ruta_id": zona, "ruta": meta["nombre"], "sentido": "ida", "total": total, "lugares": lugares, "zona": zona,
+            "km": visto, "pct": round(visto / total * 100, 1), "base": round(antes, 1),
+            "falta": {"lugar": sigue["nombre"], "km": round(sigue["km"] - visto, 1), "dibujo": sigue["dibujo"]},
+            "orden": {"pieza": indice + 1, "piezas": len(piezas_ids), "meta": {"nombre": meta["nombre"], "km": total},
+                      "etapa": {"n": [e["id"] for e in etapas_json].index(actual) + 1, "de": len(etapas_json)}}}
+
+
+def estado(db: Session, usuario: Usuario, viaje: Viaje | None, hoy: date, idioma: str = "es", zonas: tuple = orden.TRIPS) -> dict:
     """`orden` of GET /api/viaje for a person with the switch on: one entry per ordered trip. Python decides everything the screen paints:
     {viajes: [{pais, nombre, activo, version, ruta_actual, etapas: [{id, nombre, dato, km, km_equipo, meta, estado, hecha, veces, accion,
     terminar_primero, km_hechos, faltan, salida, pueblos}], completo, siguiente_sello: {id, nombre, faltan}, siguiente_meta: {id, nombre, faltan},
     ultima_llegada: {id, nombre, meta}, llego_meta}]}. `estado`: en_curso (under way) | a_medias (left aside with km) | hecha | abierta | cerrada."""
     salida = []
     tramos_todos = viaje_estado._tramos(db, viaje) if viaje is not None else []
-    for zona in orden.TRIPS:
+    for zona in zonas:
         propios = [t for t in tramos_todos if orden.zone_of(t.ruta) == zona]
         activo = viaje is not None and viaje.pais == zona
         abierto = viaje_estado.tramo_abierto(db, viaje) if activo and viaje.ruta is not None else None
@@ -354,6 +398,15 @@ def estado(db: Session, usuario: Usuario, viaje: Viaje | None, hoy: date, idioma
             proxima=base_de(abierto.ruta) if abierto is not None else entrada(db, usuario, viaje, zona),
             cerrados_de=lambda rid, ps=propios: _cerrados_de(ps, rid)))
     return {"viajes": salida}
+
+
+def tarjeta_hoy(db: Session, usuario: Usuario, viaje: Viaje, hoy: date, idioma: str = "es") -> dict | None:
+    """`ui.viaje` of a person on an ordered trip (switch on): the card of the piece under way (`_hoy`); None without the switch or with nothing under way.
+    Checks the arrival first, like the screen does."""
+    if not tiene(usuario) or viaje.pais not in orden.TRIPS:
+        return None
+    revisar(db, usuario, viaje, hoy)
+    return estado(db, usuario, viaje, hoy, idioma, (viaje.pais,))["viajes"][0]["hoy"]
 
 
 def _cerrados_de(tramos: list[ViajeTramo], ruta_id: str) -> list[ViajeTramo]:

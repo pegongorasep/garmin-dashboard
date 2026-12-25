@@ -673,8 +673,10 @@ def para_hoy(db: Session, usuario: Usuario, hoy: date, saltados: set, con_activi
         viaje = viaje_de(db, usuario)
         if viaje is None:
             return {"estado": "invitar", "ocultar": "/api/viaje/ocultar"} if con_actividad and AVISO_HOY not in saltados else None
-        if viaje_etapas.es_orden(viaje):
-            return None   # the Hoy card of an ordered trip comes with its screen (B3)
+        if viaje_etapas.es_orden(viaje):   # the card of the piece the ordered trip is in (only with the switch on)
+            tarjeta = viaje_etapas.tarjeta_hoy(db, usuario, viaje, hoy, idioma)
+            return None if tarjeta is None else {**tarjeta, "foto": perfil.urls_foto(db, [usuario.id]).get(usuario.id),
+                                                 "reloj": usuario.id in tubo.con_reloj(db, [usuario.id]), **_viste(db, usuario, viaje.pais)}
         tramos = _tramos(db, viaje)
         if not tramos:
             return None
