@@ -285,17 +285,17 @@
         pennants.push({ group, x: 6 + k * 39, y: 112 + 14 * Math.sin((k / 10) * Math.PI) });
       }
       stroke("M0 110Q200 150 400 110", "oscuro", 1.3, svg);
-      const bursts = [[64, 168, 700], [336, 150, 1900], [200, 134, 3100], [120, 214, 4300], [290, 200, 5200]].map(([x, y, start]) => ({
-        x, y, start, rays: Array.from({ length: 10 }, (_, k) => el("path", { d: "", stroke: col(SPARK_COLORS[(k + start) % 5]), "stroke-width": 2.6, "stroke-linecap": "round", fill: "none" }, svg)) }));
+      const bursts = [[88, 186, 700], [318, 170, 1700], [200, 190, 2700], [100, 230, 3900], [300, 226, 4700]].map(([x, y, start]) => ({
+        x, y, start, rays: Array.from({ length: 12 }, (_, k) => el("path", { d: "", stroke: col(SPARK_COLORS[(k + start) % 5]), "stroke-width": 3.4, "stroke-linecap": "round", fill: "none" }, svg)) }));
       return (ms) => {
         move(ms);
         pennants.forEach((p, i) => pon(p.group, { transform: `translate(${p.x} ${p.y}) rotate(${Math.sin(ms / 300 + i) * 8})` }));
         bursts.forEach((b) => {
-          const t = tramo(ms, b.start, 1100);
+          const t = tramo(ms, b.start, 1500);
           b.rays.forEach((r, k) => {
             const angle = (k / b.rays.length) * Math.PI * 2;
-            const near = 6 + 30 * suave(t);
-            const far = near + 10 * (1 - t);
+            const near = 8 + 50 * suave(t);   // a goal's fireworks are big: they open over half the sky
+            const far = near + 16 * (1 - t);
             pon(r, { d: t > 0 && t < 1 ? `M${b.x + Math.cos(angle) * near} ${b.y + Math.sin(angle) * near}L${b.x + Math.cos(angle) * far} ${b.y + Math.sin(angle) * far}` : "", opacity: entre(1.4 - t) });
           });
         });
