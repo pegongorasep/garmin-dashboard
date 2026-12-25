@@ -557,6 +557,26 @@ def texto_zona_terminada(request: Request, pais_id: str, pais: dict, rutas_en, h
               ruta=viaje_estado.primera_pendiente(otra[1])["nombre"])
 
 
+def texto_algo_mas_largo(request: Request, pais_id: str, rutas_en, hechas: set, pendientes: list, recomendada: str, terminada: dict | None,
+                         ritmo_real: float, g: bool) -> str | None:
+    """After an arrival: when the recommendation of this zone is much shorter (less than half) than the route just finished and ANOTHER zone has a
+    startable pending route at least half that long that the real pace (`ritmo_real`, km a week; 0 = no data: nothing) finishes in
+    `SEMANAS_META` weeks, one short line pointing to the longest of those. None otherwise. `rutas_en(pais_id)` = the routes that can be started."""
+    elegida = next((r for r in pendientes if r["id"] == recomendada), None)
+    if terminada is None or elegida is None or ritmo_real <= 0 or elegida["km"] * 2 >= terminada["km"]:
+        return None
+    mejor = None
+    for otro in datos_viaje.PAISES:
+        for r in rutas_en(otro) if otro != pais_id else []:
+            cabe = r["id"] not in hechas and r["km"] * 2 >= terminada["km"] and r["km"] / ritmo_real <= SEMANAS_META + 1e-9
+            if cabe and (mejor is None or r["km"] > mejor[1]["km"]):
+                mejor = (otro, r)
+    if mejor is None:
+        return None
+    zona = datos_viaje.cargar(mejor[0], request.state.idioma)["corto"]
+    return _t(request, "viaje.g_algo_largo" if g else "viaje.algo_largo", ruta=mejor[1]["nombre"], km=_num(mejor[1]["km"]), zona=zona)
+
+
 def armar(db: Session, request: Request, usuario: Usuario, pais_id: str | None = None) -> dict:
     """El estado de «Tu viaje» de esta persona (revisa la llegada primero). Es lo único que sale por la API. `pais_id` (de `?pais=`, lista
     blanca; uno raro se ignora) solo se mira para ver las rutas de un país antes de empezar, sin ruta tras abandonar (`sin_ruta`) o, tras
@@ -600,12 +620,13 @@ def armar(db: Session, request: Request, usuario: Usuario, pais_id: str | None =
     cortas = viaje_niveles.motivos(lambda clave, **vars: _t(request, clave, **vars), rutas, abiertos, False, corto=True)
     para_empezar = viaje_niveles.solo_abiertas(rutas, abiertos)   # the recommendation is always a route that can be started
     pendientes = [r for r in para_empezar if r["id"] not in hechas] or para_empezar
-    recomendada = v.recomendada(pendientes, ritmo, SEMANAS_META)
 
     en_curso = viaje.ruta if viaje is not None else None
     abierto = viaje_estado.tramo_abierto(db, viaje_real) if viaje_real is not None and viaje_real.ruta is not None else None
     cambio = viaje_estado.auto_cambiable(abierto, hoy)   # the route was started by the system and may still be swapped without losing km
     estado = "sin_ruta" if suelto else "sin_empezar" if viaje is None else "en_camino" if en_curso else "llego"
+    # after an arrival with real pace data: the longest pending route that pace finishes in SEMANAS_META weeks (the same one the auto start takes)
+    recomendada = (v.mas_larga_que_cabe(pendientes, ritmo, SEMANAS_META) if estado == "llego" else None) or v.recomendada(pendientes, ritmo, SEMANAS_META)
     ult = viaje_estado._ultimo(db, viaje) if viaje is not None else None
     ruta = viaje_largo.de_tramo(pais_id, ult, False, idioma) if ult is not None else None
     rutas = viaje_estado.rutas_vigentes(db, viaje_real, pais_id, rutas, idioma)   # a route with a lap in progress keeps the length it started with
@@ -625,6 +646,10 @@ def armar(db: Session, request: Request, usuario: Usuario, pais_id: str | None =
             request, pais_id, pais, lambda p: viaje_niveles.solo_abiertas(datos_viaje.cargar(p, idioma)["rutas_caminata" if version == "caminar" else "rutas"], abiertos),
             {s for (s,) in db.execute(select(Sello.ruta).where(Sello.usuario_id == usuario.id, Sello.clave == "p"))}, False)
         con_sobrante = f"{con_sobrante} {zona}" if zona else con_sobrante
+        largo = texto_algo_mas_largo(
+            request, pais_id, lambda p: viaje_niveles.solo_abiertas(datos_viaje.cargar(p, idioma)["rutas_caminata" if version == "caminar" else "rutas"], abiertos),
+            hechas, pendientes, recomendada, ruta, ritmo, False)
+        con_sobrante = f"{con_sobrante} {largo}" if largo else con_sobrante
     textos = textos_viaje(request, pais=pais, ruta=ruta, pv=pv, rv=rv, av=av, estado=estado, sentido=sentido, ritmo=ritmo_texto, siguiente=siguiente,
                           previa=previa, mirando=mirando, g=False, ritmo_llego=con_sobrante, ritmo_previa=con_sobrante,
                           ritmo_empezar=_t(request, "viaje.empezar_x"), cambio=cambio)

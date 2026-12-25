@@ -451,7 +451,7 @@ def calcular(db: Session, usuario: Usuario, *, ahora_utc: datetime | None = None
     if avisos:
         salida["avisos"] = avisos
     if viaje and not pref:   # only the person's own data.json on the site
-        _ui_mientras(db, uid, salida, hora.hoy_de(ahora_naive, cfg), cfg["idioma"])
+        _ui_mientras(db, uid, salida, hora.hoy_de(ahora_naive, cfg), cfg["idioma"], unidades.normalize(cfg.get("unidades")))
         _ui_mes(db, uid, salida, hora.hoy_de(ahora_naive, cfg))
         farewell = tube_farewell.reminder(db, usuario, ahora_naive, base.get("idioma") or "es")
         if farewell:
@@ -463,10 +463,10 @@ def calcular(db: Session, usuario: Usuario, *, ahora_utc: datetime | None = None
     return con_prefijo(salida, pref) if pref else salida
 
 
-def _ui_mientras(db: Session, uid: int, salida: dict, hoy: date, idioma: str) -> None:
+def _ui_mientras(db: Session, uid: int, salida: dict, hoy: date, idioma: str, unidad: str = "km") -> None:
     """`ui.mientras` («Mientras no estabas», web/mientras.py) and its «Ocultar» fingerprint in `ui.avisos`; absent when there is nothing to tell.
     `ui.avisos` comes from the shared cache: copied before adding."""
-    tarjeta = mientras.de(db, uid, hoy, idioma)
+    tarjeta = mientras.de(db, uid, hoy, idioma, unidad)
     if tarjeta is None:
         return
     huella_ = tarjeta.pop("huella")

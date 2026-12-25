@@ -2,7 +2,7 @@
 from datetime import date, datetime, timedelta, timezone
 
 from ayudas import listo
-from web.modelos import Premio, Sello, UsoDiario
+from web.modelos import DatoGarmin, Premio, Sello, UsoDiario
 
 HOY = date(2026, 11, 25)   # the local day of `ayudas.HOY`
 
@@ -88,3 +88,63 @@ def test_a_group_arrival_names_the_group(web_ctx):
         db.commit()
     fila = datos(cl)["ui"]["mientras"]["filas"][0]
     assert fila.startswith("Los Pech llegó a Progreso · ")
+
+
+# --- the return line: no rows, but a group advanced while the person was away ---------------------------------------------------
+
+def _mundo_con_viaje(web_ctx, visita_dia=20, hoy_dia=25):
+    from test_web_viaje_grupo import Mundo
+    m = Mundo(web_ctx)
+    m.elegir("campeche")   # 3 people: 250 km, so nobody arrives
+    visita(web_ctx, m.ids["Ana"], date(2026, 11, visita_dia))
+    m.dia(hoy_dia)
+    return m
+
+
+def test_return_line_names_the_group_that_advanced_without_the_persons_own_km(web_ctx):
+    m = _mundo_con_viaje(web_ctx)
+    m.corre("Beto", 22, 20.0)
+    m.corre("Carla", 23, 3.4)
+    with m.ctx.sesiones() as db:   # her own km are not told to her (her data.json needs a full activity)
+        db.add(DatoGarmin(usuario_id=m.ids["Ana"], tipo="actividad", clave="suya", contenido={
+            "startTimeLocal": "2026-11-22T07:00:00", "activityType": {"typeKey": "running"}, "distance": 50000.0, "duration": 3000.0}))
+        db.commit()
+    m.corre("Beto", 19, 40.0)   # before the trip began: it does not count
+    r = m.cl["Ana"].get("/data.json").json()["ui"]
+    assert r["mientras"]["filas"] == ["Los Fieras avanzó 23 km"] and r["mientras"]["mas"] is None
+    assert r["mientras"]["href"] == f"#juntos/{m.gid}/viaje" and r["mientras"]["enlace"] == "Ver el viaje"
+    assert "huella" not in r["mientras"] and r["avisos"]["mientras"]
+
+
+def test_return_line_needs_three_days_km_from_people_who_share_and_a_group(web_ctx):
+    m = _mundo_con_viaje(web_ctx, visita_dia=23)   # only two days away
+    m.corre("Beto", 24, 20.0)
+    assert "mientras" not in m.cl["Ana"].get("/data.json").json()["ui"]
+    m.post("Beto", f"/grupos/{m.gid}/pausar", pausado="1")   # a paused member's km are not shared
+    m.post("Carla", f"/grupos/{m.gid}/salir")
+    with m.ctx.sesiones() as db:
+        db.add(UsoDiario(usuario_id=m.ids["Ana"], dia=date(2026, 11, 20), evento="abrir", veces=1))
+        db.commit()
+    assert "mientras" not in m.cl["Ana"].get("/data.json").json()["ui"]   # nobody left sharing with km: no card
+
+
+def test_return_line_with_rows_keeps_the_rows_and_the_line_does_not_come_back_hidden(web_ctx):
+    m = _mundo_con_viaje(web_ctx)
+    m.corre("Beto", 22, 20.0)
+    ui = m.cl["Ana"].get("/data.json").json()["ui"]
+    huella = ui["avisos"]["mientras"]
+    m.corre("Beto", 23, 5.0)   # more km later the same day of use: same fingerprint, a hidden card stays hidden
+    assert m.cl["Ana"].get("/data.json").json()["ui"]["avisos"]["mientras"] == huella
+    visita(web_ctx, m.ids["Ana"], date(2026, 11, 25))
+    m.dia(26)   # the next day's visit moves the previous one forward: under three days, no card
+    assert "mientras" not in m.cl["Ana"].get("/data.json").json()["ui"]
+
+
+def test_return_line_in_miles(web_ctx):
+    m = _mundo_con_viaje(web_ctx)
+    m.corre("Beto", 22, 23.0)
+    with m.ctx.sesiones() as db:
+        from web.modelos import Usuario
+        db.get(Usuario, m.ids["Ana"]).unidades = "mi"
+        db.commit()
+    assert m.cl["Ana"].get("/data.json").json()["ui"]["mientras"]["filas"] == ["Los Fieras avanzó 14.3 mi"]

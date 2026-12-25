@@ -220,7 +220,8 @@ function tarjetaMientras() {
   if (!m || !m.filas || !m.filas.length || avisoOculto("mientras")) return null;
   const filas = m.filas.map((fila) => h("li", {}, fila));
   if (m.mas) filas.push(h("li", { class: "nota" }, m.mas));
-  const pasaporte = DS.boton(T("sitio.mientras.pasaporte"), { variante: "texto", chico: true, href: m.href });
+  const textoEnlace = m.enlace || T("sitio.mientras.pasaporte");   // the group line points to the group's trip, not to the passport
+  const pasaporte = DS.boton(textoEnlace, { variante: "texto", chico: true, href: m.href });
   return DS.tarjeta({ clase: "mientras ancha" },
     h("div", { class: "card-cab" }, h("h3", { class: "card-t" }, m.titulo)),
     h("ul", { class: "mientras-filas" }, ...filas),

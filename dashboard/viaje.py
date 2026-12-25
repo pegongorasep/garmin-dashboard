@@ -191,6 +191,15 @@ def recomendada(rutas: list, km_semana: float, semanas: int = 6) -> str:
     return min(rutas, key=lambda r: (abs(r["km"] / km_semana - semanas), r["km"]))["id"]
 
 
+def mas_larga_que_cabe(rutas: list, km_semana_real: float, semanas: int = 6) -> str | None:
+    """After finishing a route: the id of the LONGEST of `rutas` that the real recent pace (km a week of the last 28 days) finishes in `semanas`
+    weeks or less; when none fits (a slow group, a walking family), the shortest. None without real pace data (<= 0): the caller keeps its rule."""
+    if not rutas or km_semana_real <= 0:
+        return None
+    caben = [r for r in rutas if r["km"] / km_semana_real <= semanas + 1e-9]
+    return max(caben, key=lambda r: r["km"])["id"] if caben else min(rutas, key=lambda r: r["km"])["id"]
+
+
 def eventos_netos(actividades: list, desde: date, descuento_km: float = 0.0) -> list:
     """Las actividades de un tramo (fecha >= `desde`, en orden) sin los primeros `descuento_km`: lo que de verdad suma el tramo.
     La que cae a medias se recorta. Su suma es `km_tramo` sin cerrar."""

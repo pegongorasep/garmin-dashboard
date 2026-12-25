@@ -7,6 +7,7 @@ sello de esa ruta (clave «p» o «g<id>»; con sello previo suma una ida: la ma
 Los tramos de antes de esta versión (`pasos_sello` nulo) se revisan una vez hacia atrás: sus filas ya guardadas solo dan los sellos que falten, con la
 fecha del paso, sin sumar idas."""
 import logging
+from collections.abc import Callable
 
 import sqlalchemy as sa
 from sqlalchemy.exc import IntegrityError
@@ -71,7 +72,8 @@ def _sellos_de_paso(db: Session, clave: str, pasos: list) -> None:
         sumar_sello(db, u, pais, destino, clave, fecha, "ida", nombre=nombre, n=n, de_paso=True)
 
 
-def _anotar(db: Session, tramos: list[ViajeTramo], clave: str, km: float) -> None:
+def _anotar(db: Session, tramos: list[ViajeTramo], clave: str, km: float, miembros: Callable | None = None) -> None:
+    unidos = miembros() if miembros is not None else None   # group: {member id: day they joined}; None = personal, no filter
     uids = sorted({t.usuario_id for t in tramos if t.usuario_id is not None})
     acts = viaje_km.de_personas(db, uids, min(t.desde for t in tramos)) if uids else {}
     filas: dict[tuple, PasoLugar] = {}
@@ -91,6 +93,8 @@ def _anotar(db: Session, tramos: list[ViajeTramo], clave: str, km: float) -> Non
             presentes = [(t.usuario_id, t.desde) for t in vuelta if not t.cerrado and t.usuario_id is not None]   # in the group now, even with 0 km
             for lugar, fecha, quienes in v.pasos_por_lugar(ruta["paradas"], aportes, presentes):
                 for u in quienes:
+                    if unidos is not None and (u not in unidos or fecha < unidos[u]):
+                        continue   # not in the group now, or the group passed this place while they were out
                     filas.setdefault((u, ruta_id, lugar), PasoLugar(usuario_id=u, pais=pais, ruta=ruta_id, clave=clave, lugar=lugar, fecha=fecha))
     atras = any(t.pasos_sello is None for t in tramos)   # de antes del sello de paso: también se revisan las filas ya guardadas
     pasos = []
@@ -112,15 +116,16 @@ def _anotar(db: Session, tramos: list[ViajeTramo], clave: str, km: float) -> Non
         t.pasos_sello = True
 
 
-def revisar(db: Session, tramos: list[ViajeTramo], clave: str, ruta: dict | None, km: float, commit: bool = False) -> None:
+def revisar(db: Session, tramos: list[ViajeTramo], clave: str, ruta: dict | None, km: float, commit: bool = False,
+            miembros: Callable | None = None) -> None:
     """Anota lo que falte de un viaje: `tramos` = todos los suyos ya leídos, `clave` = «p» o «g<id>», `ruta` y `km` = la ruta en curso (None
-    sin ella) y lo que se lleva en ella. Los tramos de regreso no anotan nada (esos lugares ya salen de la ida). Va en un punto de guardado: si falla se registra, no deja nada a medias y se reintenta otro día."""
+    sin ella) y lo que se lleva en ella. `miembros` (grupo): función que da {persona: día en que entró} de quienes están en el grupo; solo ellos ganan lugares, y solo los que se pasaron desde que entraron. Los tramos de regreso no anotan nada (esos lugares ya salen de la ida). Va en un punto de guardado: si falla se registra, no deja nada a medias y se reintenta otro día."""
     tramos = [t for t in tramos if t.sentido != "regreso"]
     if not tramos or not pendiente(tramos, ruta, km):
         return
     try:
         with db.begin_nested():
-            _anotar(db, tramos, clave, km)
+            _anotar(db, tramos, clave, km, miembros)
     except IntegrityError:   # otra pestaña las anotó al mismo tiempo
         log.info("lugares del viaje (%s): ya se estaban anotando", clave)
         return

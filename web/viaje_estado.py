@@ -302,30 +302,38 @@ def elegir(db: Session, usuario: Usuario, ruta: str, hoy: date, sentido: str = "
     return None
 
 
-def _para_auto(rutas: list, ritmo: float, traido: float, corta: bool = False) -> str:
+def _para_auto(rutas: list, ritmo: float, traido: float, corta: bool = False, ritmo_real: float = 0.0) -> str:
     """The route to auto-start among `rutas` (all pending): the recommended one among those at least twice as long as the km carried in (so the
-    trip starts at 50 % or less and one walk never completes it); with none that long, the longest."""
+    trip starts at 50 % or less and one walk never completes it); with none that long, the longest. With real pace data (`ritmo_real` > 0) the
+    one the screen recommends after an arrival: the longest that pace finishes in `SEMANAS_META` weeks, or the shortest when none fits."""
     from .viaje import SEMANAS_META
     largas = [r for r in rutas if r["km"] >= 2 * traido]
     if largas:
+        if ritmo_real > 0:
+            return v.mas_larga_que_cabe(largas, ritmo_real, SEMANAS_META)
         return min(largas, key=lambda r: r["km"])["id"] if corta else v.recomendada(largas, ritmo, SEMANAS_META)
     return max(rutas, key=lambda r: r["km"])["id"]
 
 
-def proxima_ruta(pais_id: str, rutas_en, hechas: set, ritmo: float, traido: float = 0.0, corta: bool = False) -> tuple[str, str]:
+def proxima_ruta(pais_id: str, rutas_en, hechas: set, ritmo: float, traido: float = 0.0, corta: bool = False,
+                 ritmo_real: float = 0.0) -> tuple[str, str]:
     """(country, route id) the system starts for someone who did not choose: among the routes not done in the same country, those at least twice
     as long as the km that would be carried (`traido`) and, of those, the one the picker marks «Recomendada» (none that long: the longest
     pending one); with none pending, the next country's routes under the same rule (the last country repeats its recommendation).
     `corta` (group trips): the SHORTEST of those instead of the recommended one (a slow group never gets a route that takes months).
+    `ritmo_real` > 0 (km a week really done lately): instead the LONGEST of those the pace finishes in `SEMANAS_META` weeks (the shortest when none
+    fits), for `corta` or not: the route the screen recommends after an arrival.
     `rutas_en`: callable returning the routes of a country in the right version."""
     from .viaje import SEMANAS_META
     pendientes = [r for r in rutas_en(pais_id) if r["id"] not in hechas]
     if pendientes:
-        return pais_id, _para_auto(pendientes, ritmo, traido, corta)
+        return pais_id, _para_auto(pendientes, ritmo, traido, corta, ritmo_real)
     otra = siguiente_zona(pais_id, rutas_en, hechas)
     if otra is not None:
-        return otra[0], _para_auto(otra[1], ritmo, traido, corta)
+        return otra[0], _para_auto(otra[1], ritmo, traido, corta, ritmo_real)
     rutas = rutas_en(pais_id)
+    if ritmo_real > 0:
+        return pais_id, v.mas_larga_que_cabe(rutas, ritmo_real, SEMANAS_META)
     if corta:
         return pais_id, min(rutas, key=lambda r: r["km"])["id"]
     return pais_id, v.recomendada(rutas, ritmo, SEMANAS_META)
@@ -367,7 +375,7 @@ def auto_iniciar(db: Session, usuario: Usuario, hoy: date, viaje: Viaje | None =
     ritmo = v.ritmo_semanal(viaje_km.de_persona(db, usuario.id, hoy - timedelta(days=27)), hoy)
     abiertos = viaje_niveles.abiertos(db, uid=usuario.id)   # only a level the person has open can start by itself
     pais, ruta = proxima_ruta(viaje.pais, lambda p: viaje_niveles.solo_abiertas(datos_viaje.cargar(p)["rutas_caminata" if caminar else "rutas"], abiertos),
-                              hechas, ritmo, sobrante(db, usuario))
+                              hechas, ritmo, sobrante(db, usuario), ritmo_real=ritmo)
     try:
         if pais != viaje.pais:
             cambiar_pais(db, usuario, pais, hoy)
