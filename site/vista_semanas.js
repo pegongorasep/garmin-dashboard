@@ -89,7 +89,8 @@ function tarjetaEstaSemana(d, s) {
 /** One collapsed «¿Qué significa?» at the bottom of the Semana card: the plan words a beginner meets.
  *  Closed by default, so nothing changes height until it is opened. */
 function glosarioSemana() {
-  const terminos = ["z2", "calidad", "descarga", "lpm", "carga"];
+  const conFc = ui().tiene_fc !== false;   // Python: false when no activity has heart rate (the zone and lpm lines would mean nothing)
+  const terminos = ["z2", "calidad", "descarga", "lpm", "carga"].filter((t) => conFc || !["z2", "lpm"].includes(t));
   const lineas = terminos.map((t) => h("p", { class: "nota" }, T(`sitio.glos.${t}`)));
   return DS.desplegable({ titulo: T("sitio.glos.titulo"), liga: true }, ...lineas);
 }
@@ -256,7 +257,7 @@ function calendarioTocable(dias, hoyIso, mk) {
 function calendarioSemana(d, s) {
   const hoyIso = (d.generado || "").slice(0, 10);
   return h("div", { class: "cal-caja" }, ...calendarioTocable(s.dias || [], hoyIso, (x, sel, tocar) => diaCalendario(x, hoyIso, sel, tocar)),
-    h("p", { class: "nota" }, T("sitio.cal.nota")));
+    ui().tiene_fc === false ? null : h("p", { class: "nota" }, T("sitio.cal.nota")));   // no heart-rate data: no «esfuerzo con tu FC»
 }
 
 /** Plan vs real por zona: "Z3 o más · 2 de 4 min · 50 %" con ✓/⚠; con una sola zona planeada, "Z2 · 19 de 20 min ✓". */
