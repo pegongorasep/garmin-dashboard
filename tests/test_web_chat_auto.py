@@ -5,7 +5,7 @@ import pytest
 import sqlalchemy as sa
 
 from test_web_avisos_grupo import camina
-from test_web_viaje_grupo import Mundo, viajes_redondos  # noqa: F401 - autouse fixture: round trips
+from test_web_viaje_grupo import DIA, Mundo, viajes_redondos  # noqa: F401 - autouse fixture: round trips
 from web import avisos, calculo, chat
 from web.modelos import ChatMensaje, MiembroGrupo, Usuario
 
@@ -182,3 +182,26 @@ def test_marking_a_run_as_race_changes_its_chat_line_and_unmarking_brings_it_bac
         avisos.carrera_en_el_chat(db, db.get(Usuario, ana), 21.1, 5880, False)
     t = textos(m, "Carla")
     assert any("Ana corrió 21.1" in x for x in t) and not any("su carrera" in x for x in t)
+
+
+def test_marking_an_imported_run_as_race_through_the_route_rewrites_its_chat_line(m):
+    """Simulation 6: Hugo marked his imported 21.1 km run as a race and the chats still said «corrió 21.1 km»."""
+    import json
+    from test_web_sources import act, body
+    import copy
+    from ayudas import CONFIG, csrf_de
+    from web.modelos import Ajustes
+    cl = m.cl["Ana"]
+    with m.ctx.sesiones() as db:
+        db.add(Ajustes(usuario_id=m.ids["Ana"], config=copy.deepcopy(CONFIG)))
+        db.commit()
+    key = cl.post("/api/app/conexion").json()["conexion"]
+    corrida = act("w1", inicio="2026-11-20T07:00:00-06:00", fin="2026-11-20T08:38:00-06:00", distancia_m=21100, duracion_s=5880)
+    assert cl.post("/api/app/actividades", content=json.dumps(body(corrida)), headers={"X-Ahi-Conexion": key}).status_code == 200
+    assert any("Ana corrió 21.1" in x for x in textos(m, "Carla"))
+    with m.ctx.sesiones() as db:
+        d = calculo.calcular(db, db.get(Usuario, m.ids["Ana"]), ahora_utc=DIA(20))
+    ref = next(a["ref"] for s in d["semanas_hoy"] for dia in s["dias"] for a in dia["actividades"] if a.get("ref"))
+    r = cl.post("/actividad/carrera", data={"csrf": csrf_de(cl.get("/ajustes").text), "ref": ref, "valor": "si"})
+    assert r.status_code == 204
+    assert "Ana corrió su carrera: 21.1 km en 1:38:00" in textos(m, "Carla")
