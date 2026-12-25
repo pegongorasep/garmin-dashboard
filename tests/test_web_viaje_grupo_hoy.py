@@ -56,6 +56,8 @@ def test_en_camino_forma_exacta_y_sin_fechas(m):
     m.corre("Ana", 21, 6.0)
     m.corre("Beto", 22, 4.0)
     [t] = hoy(m, "Carla")
+    # first week of a chosen route: the card says who can change it (the admin's name for the others)
+    assert t.pop("cambiar_semana") is True and t.pop("admin_nombre") == "Ana P"
     assert set(t) == BASE | {"pct", "falta", "km_antes"}
     c = colores(m)
     assert t == {"estado": "en_camino", "grupo_id": m.gid, "grupo": "Los Fieras", "ruta_id": "progreso", "ruta": "Progreso",
