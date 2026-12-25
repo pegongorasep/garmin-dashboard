@@ -447,7 +447,7 @@
 .vo-et { display: grid; gap: var(--space-8); align-content: start; }
 .vo-et-cab { display: flex; justify-content: space-between; align-items: center; gap: var(--space-8); }
 .vo-et-cab h3 { flex: 1; min-width: 0; margin: 0; font-size: var(--text-l); line-height: 1.4; }
-.vo-ver { font-size: var(--text-m); color: var(--accent); justify-self: start; }
+.vo-quitar.vo-ver { width: auto; height: 44px; padding: 0 var(--space-8); white-space: nowrap; font-size: var(--text-m); font-weight: 600; text-align: left; color: var(--accent); justify-self: start; }
 .vo-quitar { flex: none; width: 44px; height: 44px; border: 0; background: none; color: var(--ink-2); font-size: var(--text-xl); cursor: pointer; }
 .vo-quitar:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 50%; }
 .vo-botones { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); }

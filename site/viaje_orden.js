@@ -395,7 +395,7 @@ const VIAJE_ORDEN = (() => {
       const etiquetaVer = T("sitio.viaje.orden.ver_llegada", { lugar: nombreMeta(e) });
       const ver = e.escena && typeof ESCENAS !== "undefined"
         ? h("button", { type: "button", class: "vo-quitar vo-ver", "aria-label": etiquetaVer,
-          onclick: (ev) => abrirLlegada(trip, e, ev.currentTarget) }, "▶") : null;
+          onclick: (ev) => abrirLlegada(trip, e, ev.currentTarget) }, `▶ ${etiquetaVer}`) : null;
       return [h("p", { class: "vo-detalle" }, detalle.join(" · ")), h("p", { class: "vo-dato" }, e.dato), ver,
         accionBoton(e, acc)].filter(Boolean);
     }
