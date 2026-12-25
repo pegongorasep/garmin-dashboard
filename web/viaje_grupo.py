@@ -528,7 +528,12 @@ def auto_iniciar(db: Session, grupo_id: int, hoy: date) -> bool:
     hechas = _terminadas(d.tramos, "ida") | _terminadas(d.tramos, "regreso")
     ritmo = v.ritmo_de_grupo([v.ritmo_semanal(d.acts.get(u.id, []), hoy) for m, u in d.miembros if not m.pausado])   # same scale as the recommendation
     ultimos = {t.usuario_id: t for t in d.tramos if t.usuario_id is not None}   # each member's last tramo: what they walked since is carried in
-    traido = sum(v.km_tramo(v.sin_previo(d.acts.get(u, []), t.desde, t.previo_km), t.desde, d.gastado(t)) for u, t in ultimos.items())
+    # the same arithmetic as the tramos `elegir` will open: the last tramo's discount plus what it fixed (`siguiente_tramo`), and only km from
+    # this week on (what is left after an arrival counts from the current Monday)
+    desde_lunes = lunes(hoy)
+    traido = sum(km for u, t in ultimos.items()
+                 for f, km in v.eventos_netos(v.sin_previo(d.acts.get(u, []), t.desde, t.previo_km), t.desde, d.gastado(t) + (t.km_fijo or 0.0))
+                 if f >= desde_lunes)
     abiertos = viaje_niveles.abiertos(db, grupo_id=grupo_id)   # only a level the group has open can start by itself
     pais, ruta = proxima_ruta(viaje.pais, lambda p: viaje_niveles.solo_abiertas(_rutas_del_pais(p, "es", caminar, max(1, len(d.miembros))), abiertos),
                               hechas, ritmo, traido)

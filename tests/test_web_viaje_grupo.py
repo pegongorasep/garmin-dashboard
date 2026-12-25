@@ -1116,3 +1116,20 @@ def test_a_chosen_route_offers_the_visible_change_only_during_its_first_week_and
     assert m.ver().json()["n_personas"] == 2
     m.dia(20 + 8)
     assert "cambiar_semana" not in m.ver().json()
+
+
+def test_auto_start_counts_as_carried_only_what_the_new_trip_really_carries(m, monkeypatch):
+    """Sim6 B4 (item 12): km walked after the arrival but before this week's Monday are NOT carried into the next trip (`elegir`), so the
+    figure that picks the recommended route must not count them either (it said 9.6 where the card said 7.6)."""
+    from web import viaje_grupo
+    llegar(m, exacto=True)       # crosses on the 23rd (a Monday)
+    m.corre("Ana", 24, 5.0)      # after the arrival, last week for the day the trip auto-starts
+    m.corre("Ana", 30, 2.0)      # this week (the 30th is the next Monday)
+    vistos = []
+    real = viaje_grupo.proxima_ruta
+    monkeypatch.setattr(viaje_grupo, "proxima_ruta", lambda *a, **k: (vistos.append(a[-1]), real(*a, **k))[1])
+    m.dia(30)
+    assert m.ver().json()["estado"] == "en_camino"
+    with m.ctx.sesiones() as db:
+        carried = sum((t.traido_km or 0.0) + (t.retenido_km or 0.0) for t in db.scalars(sa.select(ViajeTramo).where(ViajeTramo.auto_inicio.is_(True))))
+    assert vistos and abs(vistos[0] - carried) < 0.05 and abs(carried - 2.0) < 0.05
