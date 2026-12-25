@@ -329,7 +329,7 @@ def test_cada_pantalla_se_pinta_con_datos_reales(web_ctx, caso):
     no = {"#hoy": {"viaje": ".viaje-ruta", "semana": ".tu-semana"}} if caso == "i_barra_viajes" else None
     if caso == "d_grupo_con_viaje":   # V4: dentro del grupo ya no hay Grupo | Chat; el chat completo tampoco lo lleva
         no = {f"#juntos/{m.gid}/chat": {"segmento": ".segmento.dos"}}
-    cuenta = {r: {"pastillas": ".selector-grupos .sg-tarjeta:not(.sg-nuevo)", "grupos": ".sn-viaje .chat-chico", "g2": f'.selector-grupos .sg-tarjeta[data-id="{m.g2}"][aria-selected="true"]', "g1": f'.selector-grupos .sg-tarjeta[data-id="{m.g1}"][aria-selected="true"]', "desp": ".sn-viaje .sn-panel", "abiertos": ".sn-viaje .sn-panel.sn-abierto", "ver_grupo": 'a[href^="#juntos/"]:not([href*="/chat"]):not([href*="/viaje"]):not([href*="/corridas"]):not([href*="persona"])', "miembros": ".sn-viaje .sn-panel .gm-uno", "ver": ".sn-viaje .chat-chico .chc-ver[aria-expanded=false]", "caras": ".sn-viaje .viaje-ruta .v-corredor"} for r in rutas} if caso == "k_pastillas" else None
+    cuenta = {r: {"pastillas": ".selector-grupos .sg-tarjeta:not(.sg-nuevo)", "grupos": ".sn-viaje .chat-chico", "g2": f'.selector-grupos .sg-tarjeta[data-id="{m.g2}"][aria-selected="true"]', "g1": f'.selector-grupos .sg-tarjeta[data-id="{m.g1}"][aria-selected="true"]', "desp": ".sn-viaje .sn-panel", "abiertos": ".sn-viaje .sn-panel.sn-abierto", "integrantes": ".sn-viaje .sn-panel a.sn-integrantes", "ver_grupo": 'a[href^="#juntos/"]:not(.sn-integrantes):not([href*="/chat"]):not([href*="/viaje"]):not([href*="/corridas"]):not([href*="persona"])', "miembros": ".sn-viaje .sn-panel .gm-uno", "ver": ".sn-viaje .chat-chico .chc-ver[aria-expanded=false]", "caras": ".sn-viaje .viaje-ruta .v-corredor"} for r in rutas} if caso == "k_pastillas" else None
     res = pintar(m.capturar(cl), rutas, espera, no, cuenta)
     exigir(res, rutas)
     if caso == "d_grupo_con_viaje":
@@ -365,7 +365,7 @@ def test_cada_pantalla_se_pinta_con_datos_reales(web_ctx, caso):
         # todo el grupo en su tarjeta: panel de monitos (2 personas) y, con corridas, «Últimas corridas» (siempre abierta, sin desplegable); panel cerrado; sin «Ver grupo»
         for r in rutas[:4]:
             c = v[r]["cuenta"]
-            assert c["miembros"] == 2 and c["desp"] >= 1 and c["abiertos"] == 0 and c["ver_grupo"] == 0, (r, c)
+            assert c["miembros"] == 2 and c["desp"] >= 1 and c["abiertos"] == 0 and c["ver_grupo"] == 0 and c["integrantes"] == c["desp"], (r, c)
         assert v[rutas[-1]]["hash"] == f"#viaje/g/{m.g1}"   # #juntos/<id> se vuelve #viaje/g/<id>
         # el grupo pintado es el pedido (y uno que no existe cae al primero, el mismo de #viaje)
         assert v["#viaje"]["muestra"] == v["#viaje/g/99999"]["muestra"]

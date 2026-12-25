@@ -106,7 +106,8 @@ function sencilloTarjetaGrupo(x, ranuras) {
   const caras = h("span", { class: "sn-caras", "aria-hidden": "true" }, ...[0, 1, 2].map(() => DS.esqueleto({ forma: "circulo" })));
   const btn = h("button", { type: "button", class: "sn-pastilla sn-ver", "aria-expanded": "false", "aria-label": T("sitio.gr.ver_grupo") }, caras, DS.ico("flecha-abajo"));   // caritas y chevron: un solo botón
   const cab = h("div", { class: "sn-cab" }, nombre, btn);
-  const panel = h("div", { class: "sn-panel" }, h("div", { class: "sn-panel-i" }, h("div", { class: "sn-caja" }, monitos)));
+  const panel = h("div", { class: "sn-panel" }, h("div", { class: "sn-panel-i" }, h("div", { class: "sn-caja" }, monitos,
+    h("a", { class: "boton texto chico sn-integrantes", href: `#juntos/${id}` }, T("sitio.gr.ver_integrantes")))));
   const poner = (on) => {   // el estado se guarda por grupo en memoria: un repintado lo deja igual
     if (on) abiertoGrupo[id] = true; else delete abiertoGrupo[id];
     btn.setAttribute("aria-expanded", String(on));

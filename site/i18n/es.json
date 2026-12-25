@@ -481,6 +481,7 @@
 "sitio.gr.t_m": "{m} min",
 "sitio.gr.ultima": "Última corrida: {fecha}",
 "sitio.gr.ver_grupo": "Ver al grupo",
+"sitio.gr.ver_integrantes": "Ver integrantes y ajustes del grupo",
 "sitio.gr.ver_quienes": "{emoji}: {quienes}",
 "sitio.h_min": "{h} h {m} min",
 "sitio.hace_d": "hace {n} d",
