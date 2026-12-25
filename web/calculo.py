@@ -20,7 +20,7 @@ from dashboard.fechas import ZONA_DEFAULT
 from viaje import orden
 
 from . import pendientes as pendientes_hoy
-from . import cambios, datos, hora, logros, manual, mientras, plan_vivo, premios, primer_inicio, tube_farewell, tubo, viaje_estado, viaje_grupo, viaje_llegada
+from . import cambios, datos, hora, logros, manual, mientras, plan_vivo, premios, primer_inicio, tube_farewell, tubo, viaje_estado, viaje_grupo, viaje_llegada, viajes_en_orden
 from .modelos import ActividadManual, ActivityHeartRate, Ajustes, CacheData, ConexionFuente, DatoGarmin, InBody, MiembroGrupo, Noche, Plan, RestingHeartRate, Sello, Subida, Usuario, ahora
 
 log = logging.getLogger("web.calculo")
@@ -485,7 +485,7 @@ def _ui_mes(db: Session, uid: int, salida: dict, hoy: date) -> None:
         ini = date.fromisoformat(tarjeta["mes"] + "-01")
         fin = (ini + timedelta(days=32)).replace(day=1) - timedelta(days=1)
         dia = func.coalesce(Sello.ultima, Sello.fecha)
-        n = db.scalar(select(func.count()).select_from(Sello).where(Sello.usuario_id == uid, dia >= ini, dia <= fin, Sello.pais.notin_(orden.TRIPS))) or 0   # ordered trips: their own screen
+        n = db.scalar(select(func.count()).select_from(Sello).where(Sello.usuario_id == uid, dia >= ini, dia <= fin, Sello.pais.notin_(viajes_en_orden.zonas_ocultas(db, uid)))) or 0   # an ordered trip only for who has the switch on
     except Exception:   # noqa: BLE001 - the recap works without the count
         log.exception("hoy.tu_mes.llegadas de usuario %s", uid)
         db.rollback()

@@ -160,12 +160,15 @@ def test_nobody_sees_ordered_trips_without_the_switch():
     for city in viaje.ciudades():
         assert "tijuana" not in str(city).lower()
     reading = {ROOT / "web" / name for name in ("viaje_estado.py", "viaje_etapas.py", "viaje_largo.py", "viaje.py", "viaje_llegada.py",
-                                                 "mientras.py", "calculo.py", "viaje_grupo.py", "viaje_etapas_grupo.py", "viaje_lugares.py")} | {ROOT / "viaje" / "__init__.py"}
+                                                 "mientras.py", "calculo.py", "viaje_grupo.py", "viaje_etapas_grupo.py", "viaje_lugares.py",
+                                                 "premios.py", "vestuario.py", "monito.py", "app_monito.py", "viajes_en_orden.py")} | {ROOT / "viaje" / "__init__.py"}
+    reading |= {ROOT / "dashboard" / "premios.py", ROOT / "dashboard" / "vestuario.py"}   # B4: what Baja gives (thresholds, clothes by number of stamps)
+    reading |= {ROOT / "site" / name for name in ("bailes.js", "mascotas.js", "vestuario.js", "escenas_baja_california.js", "viaje_pasaporte.js", "viaje_orden.js")}
     inside = {ROOT / "viaje" / "orden", ROOT / "tests"}
     for folder in ("web", "dashboard", "site", "plan", "scripts", "viaje"):
         for path in (ROOT / folder).rglob("*"):
             if path.suffix not in (".py", ".js", ".html", ".yaml") or any(parent in inside for parent in path.parents) or path in reading:
                 continue
             text = path.read_text(encoding="utf-8", errors="ignore")
-            assert "viaje.orden" not in text and "from viaje import orden" not in text, path
+            assert not re.search(r"(?<!sitio\.)viaje\.orden", text) and "from viaje import orden" not in text, path   # «sitio.viaje.orden.*» are texts
             assert "baja_california" not in text, path

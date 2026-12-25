@@ -135,7 +135,8 @@ def _fecha(request: Request, d: date) -> str:
 
 def _escenas(pais: dict, ruta: dict | None, inscrita: bool, terminada: bool, sentido: str = "ida") -> dict:
     """Las escenas que se pueden ver de una ruta en un sentido (`{salida?, llegada?}`): de una bloqueada no sale ni el id."""
-    return v.escenas(pais["inicio"]["id"], ruta["paradas"][-1]["id"], inscrita, terminada, sentido) if ruta else {}
+    inicio = (ruta.get("salida") or pais["inicio"])["id"] if ruta else None   # a stage of an ordered trip starts where the previous one ended
+    return v.escenas(inicio, ruta["paradas"][-1]["id"], inscrita, terminada, sentido) if ruta else {}
 
 
 def _lado(pais: dict, ruta: dict, sentido: str) -> tuple[dict, dict]:
@@ -212,11 +213,21 @@ def _sello(request: Request, pais: dict, ruta: dict | None, ruta_id: str, fila: 
             "dibujo": ruta["paradas"][-1]["dibujo"] if ruta else "", "km": km, "hecho": hecho, "fecha": fecha,
             "grupo": bool(grupo and hecho), "grupo_nombre": grupo_nombre, "detalle": detalle, **veces,
             **({"caminata": True, "version": _t(request, "viaje.sello_caminata")} if datos_viaje.es_caminata(ruta_id) else {}),
-            **sello_marca.marca_de(pais, ruta_id),
+            **sello_marca.marca_de(pais, ruta_id), **_meta(request, ruta, hecho),
             "reciente": bool(hecho and not fila.de_paso and viaje_llegada.es_reciente(fila.ultima or fila.fecha, hoy)),
             "reciente_regreso": bool(hecho and not fila.de_paso and fila.ultimo_sentido == "regreso"
                                      and viaje_llegada.es_reciente(fila.ultima or fila.fecha, hoy)), "de_paso": bool(hecho and fila.de_paso),
             **({"monito": monito} if (monito := _monito(request, pais, ruta, (viste or {}).get(pais['pais'], []))) and (hecho or inscrita) else {})}
+
+
+def _meta(request: Request, ruta: dict | None, hecho: bool) -> dict:
+    """The stage of an ordered trip that ends a piece (a goal) has a bigger stamp with a gold edge (`meta`) and, once earned, the medal of its place:
+    {meta, medalla {nombre, dibujo}}. Nothing for the routes of the other zones."""
+    if ruta is None or ruta.get("orden") is None:
+        return {}
+    lugar = ruta["paradas"][-1]
+    return {"meta": bool(ruta.get("meta")), **({"medalla": {"nombre": _t(request, "viaje.medalla_de", lugar=lugar["nombre"]), "dibujo": lugar["dibujo"]}}
+                                               if ruta.get("meta") and hecho else {})}
 
 
 def _monito(request: Request, pais: dict, ruta: dict | None, viste: list) -> dict | None:
@@ -235,7 +246,9 @@ def fechas_de_paso(db: Session, usuario: Usuario) -> dict:
         PasoLugar.usuario_id == usuario.id).group_by(PasoLugar.lugar)).all())
 
 
-FIGURAS = {"catedral": "catedral", "torre": "torre", "faro": "torre", "iglesia": "cruz", "presa": "cruz"}   # dibujo del lugar -> figura de su sello (si no, concha)
+FIGURAS = {"catedral": "catedral", "torre": "torre", "faro": "torre", "iglesia": "cruz", "presa": "cruz",   # dibujo del lugar -> figura de su sello (si no, concha)
+           "playa": "ola", "blowhole": "ola", "laguna": "ola", "pueblo": "casa", "clam": "almeja", "cirio": "cirio", "whale": "ballena",
+           "metal_church": "torre", "mission": "mision", "farm_fields": "espiga", "sailboat": "vela", "sea_arch": "arco"}
 
 
 def _corto(nombre: str) -> str:
@@ -244,6 +257,31 @@ def _corto(nombre: str) -> str:
         return nombre
     pal = [w for w in nombre.split() if w[:1].isupper()]
     return " ".join(pal[:2] if len(pal[0]) <= 4 and len(pal) > 1 else pal[:1]) if pal else nombre
+
+
+def _casillas(request: Request, lugares: list, fechas_: list) -> list[dict]:
+    """The boxes of a stamp collection (the Camino's credential, the sticker album): one per place [(nombre, dibujo)], with its date if the person got
+    there. {nombre, corto, fecha, dice, figura, tinta}; no place ids."""
+    casillas = []
+    for i, ((nombre, dibujo), f) in enumerate(zip(lugares, fechas_)):
+        txt = _t(request, "viaje.fecha_corta", d=f.day, m=i18n.t("motor.meses_cortos", request.state.idioma).split(",")[f.month - 1]) if f else ""
+        casillas.append({"nombre": nombre, "corto": _corto(nombre), "fecha": txt or None,
+                         "dice": _t(request, "viaje.cred_si" if f else "viaje.cred_no", lugar=nombre, fecha=txt),
+                         "figura": FIGURAS.get(dibujo, "concha"), "tinta": i % 4})
+    return casillas
+
+
+def _album(db: Session, request: Request, usuario: Usuario, pid: str, pais: dict, fechas: dict) -> dict:
+    """The sticker album of an ordered trip (the credential idea, generic): one sticker per place of the trip, the start included, in the order of the
+    road: {titulo, cuenta, casillas}. The start's date is the day the person began the trip; the others, the day they got there (`pasos_lugar`)."""
+    desde = db.execute(select(func.min(ViajeTramo.desde)).join(Viaje, Viaje.id == ViajeTramo.viaje_id).where(
+        ViajeTramo.usuario_id == usuario.id, Viaje.pais == pid)).scalar()
+    sitios = [(pais["inicio"]["nombre"], pais["inicio"]["dibujo"], desde)]
+    for r in pais["rutas"]:
+        sitios += [(p["nombre"], p["dibujo"], fechas.get(p["id"])) for p in r["paradas"]]
+    casillas = _casillas(request, [(n, d) for n, d, _ in sitios], [f for _, _, f in sitios])
+    return {"titulo": _t(request, "viaje.album_t"), "cuenta": _t(request, "viaje.pas_cuenta", n=sum(1 for c in casillas if c["fecha"]), m=len(casillas)),
+            "casillas": casillas}
 
 
 def _credencial(db: Session, request: Request, usuario: Usuario, pid: str, pais: dict, fechas: dict) -> tuple[dict, date | None]:
@@ -255,12 +293,7 @@ def _credencial(db: Session, request: Request, usuario: Usuario, pid: str, pais:
     larga = max(pais["rutas"], key=lambda r: len(r["paradas"]))
     lugares = [(pais["inicio"]["id"], pais["inicio"]["nombre"], pais["inicio"]["dibujo"], desde)] + [
         (p["id"], p["nombre"], p["dibujo"], fechas.get(p["id"])) for p in larga["paradas"]]
-    casillas = []
-    for i, (lid, nombre, dibujo, f) in enumerate(lugares):
-        txt = _t(request, "viaje.fecha_corta", d=f.day, m=i18n.t("motor.meses_cortos", request.state.idioma).split(",")[f.month - 1]) if f else ""
-        casillas.append({"nombre": nombre, "corto": _corto(nombre), "fecha": txt or None,
-                         "dice": _t(request, "viaje.cred_si" if f else "viaje.cred_no", lugar=nombre, fecha=txt),
-                         "figura": FIGURAS.get(dibujo, "concha"), "tinta": i % 4})
+    casillas = _casillas(request, [(n, d) for _, n, d, _ in lugares], [f for *_, f in lugares])
     return {"cuenta": _t(request, "viaje.pas_cuenta", n=sum(1 for c in casillas if c["fecha"]), m=len(casillas)), "casillas": casillas}, desde
 
 
@@ -291,13 +324,19 @@ def _sello_oro(request: Request, pais: dict, hecho: bool) -> dict:
             "por_ganar": False, "escenas": {}, "escenas_regreso": {}}
 
 
+def zonas_del_pasaporte(usuario: Usuario) -> tuple:
+    """The zones with a page in the passport of this person: the zones of `PAISES` and, with the switch on, the ordered trips."""
+    from . import viajes_en_orden
+    return (*datos_viaje.PAISES, *(orden.TRIPS if viajes_en_orden.persona_lo_tiene(usuario) else ()))
+
+
 def pasaporte(db: Session, request: Request, usuario: Usuario, *, hoy: date, inscritas: set, de_regreso: set, viste: dict | None = None, completas: set | None = None) -> dict:
     """El pasaporte: una hoja por país con un hueco por ruta personal (sello si hay fila en `sellos`, silueta si no) y, después, los
     sellos de grupo de ese país. Los sellos salen de la tabla, nunca se recalculan."""
     filas = list(db.scalars(select(Sello).where(Sello.usuario_id == usuario.id).order_by(Sello.fecha, Sello.id)))
     fechas = fechas_de_paso(db, usuario)
     if viste is None:
-        viste, completas = vestuario.de_zonas_completo(db, usuario.id, datos_viaje.PAISES)   # lo que lleva en cada zona (una sola consulta)
+        viste, completas = vestuario.de_zonas_completo(db, usuario.id, zonas_del_pasaporte(usuario))   # lo que lleva en cada zona (una sola consulta)
     completas = completas or set()
     hojas, todos = [], []
     idioma = request.state.idioma
@@ -315,7 +354,7 @@ def pasaporte(db: Session, request: Request, usuario: Usuario, *, hoy: date, ins
     for gid, ruta_id, km_ruta in db.execute(select(Viaje.grupo_id, ViajeTramo.ruta, ViajeTramo.km_ruta).join(Viaje, Viaje.id == ViajeTramo.viaje_id).where(
             ViajeTramo.usuario_id == usuario.id, Viaje.grupo_id.is_not(None), ViajeTramo.km_ruta.is_not(None)).order_by(ViajeTramo.id)):
         km_de_grupo[(f"g{gid}", ruta_id)] = km_ruta
-    for pid in datos_viaje.PAISES:
+    for pid in zonas_del_pasaporte(usuario):
         pais = datos_viaje.cargar(pid, idioma)
         propios = {f.ruta: f for f in filas if f.pais == pid and f.clave == "p"}
         slots = [_sello(request, pais, r, r["id"], propios.get(r["id"]), hoy, inscrita=r["id"] in inscritas,
@@ -364,13 +403,15 @@ def pasaporte(db: Session, request: Request, usuario: Usuario, *, hoy: date, ins
         if datos_viaje.con_credencial(pid):   # el Camino: su credencial y, si ya llegó, su Compostela (y su Fisterrana)
             cred, desde = _credencial(db, request, usuario, pid, pais, fechas)
             extra = {"credencial": cred, **_compostelas(request, usuario, pais, fechas, desde)}
+        elif pid in orden.TRIPS:   # an ordered trip: its sticker album
+            extra = {"credencial": _album(db, request, usuario, pid, pais, fechas)}
         hojas.append({"pais": pid, "nombre": pais["nombre"], "variante": pais["variante"], "cuenta": _t(request, "viaje.pas_cuenta_destinos", n=hechos, m=total), "completo": pid in completas, "sellos": slots, "oro": _sello_oro(request, pais, pid in con_oro), **extra})
         todos += [x for x in slots if x["hecho"]]
-    orden = [f"{f.pais}/{f.ruta}/{f.clave}" for f in filas if f.pais in datos_viaje.PAISES]
+    en_orden = [f"{f.pais}/{f.ruta}/{f.clave}" for f in filas if f.pais in zonas_del_pasaporte(usuario)]
     return {"total": len(todos),
             "texto_total": (_t(request, "viaje.pas_total_grupo", n=len(todos), g=sum(1 for x in todos if x.get("grupo"))) if any(x.get("grupo") for x in todos)
                             else _t(request, "viaje.pas_total_uno" if len(todos) == 1 else "viaje.pas_total", n=len(todos))),
-            "hojas": hojas, "orden": orden}
+            "hojas": hojas, "orden": en_orden}
 
 
 def vista_propia(av: dict, textos: dict, estado: str) -> dict:
@@ -665,7 +706,7 @@ def armar(db: Session, request: Request, usuario: Usuario, pais_id: str | None =
                         recomendada=recomendada, en_curso=en_curso,
                         abre_de=lambda r: r["id"] in sellos and sellos[r["id"]].idas >= 1 and v.tiene_regreso(pais["inicio"]["id"], r),
                         escenas_en=inscritas, de_regreso=de_regreso, g=False, cerradas=cerradas, cerradas_cortas=cortas)
-    viste, completas = vestuario.de_zonas_completo(db, usuario.id, datos_viaje.PAISES)   # lo que lleva en cada zona: una sola consulta, también para el pasaporte
+    viste, completas = vestuario.de_zonas_completo(db, usuario.id, zonas_del_pasaporte(usuario))   # lo que lleva en cada zona: una sola consulta, también para el pasaporte
     respuesta = {**respuesta_viaje(pais_id=pais_id, pais=pais, idioma=idioma, estado=estado, previa=previa, ruta=ruta, rv=rv, av=av, sentido=sentido,
                                    textos=textos, filas=filas, hoy=hoy, version=version,
                                    ya_llego=db.scalar(select(Sello.id).where(Sello.usuario_id == usuario.id, Sello.pais.in_(datos_viaje.PAISES)).limit(1)) is not None),

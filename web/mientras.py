@@ -15,7 +15,7 @@ from viaje import orden
 from dashboard import i18n
 from dashboard import viaje as v
 
-from . import premios, viaje_km
+from . import premios, viaje_km, viajes_en_orden
 from .modelos import Grupo, MiembroGrupo, Premio, Sello, UsoDiario, Viaje, ViajeTramo
 
 log = logging.getLogger("ahi.mientras")
@@ -47,13 +47,16 @@ def _filas(db: Session, uid: int, desde: date, hasta: date, idioma: str) -> list
     """[(day, order, text)] of everything earned with `desde` <= day <= `hasta`: arrivals, stamps won in passing, prizes."""
     out: list[tuple[date, int, str]] = []
     dia = sa.func.coalesce(Sello.ultima, Sello.fecha)
-    sellos = db.scalars(sa.select(Sello).where(Sello.usuario_id == uid, dia >= desde, dia <= hasta, Sello.pais.notin_(orden.TRIPS))).all()   # ordered trips: their own screen
+    ocultas = viajes_en_orden.zonas_ocultas(db, uid)
+    sellos = db.scalars(sa.select(Sello).where(Sello.usuario_id == uid, dia >= desde, dia <= hasta, Sello.pais.notin_(ocultas))).all()   # an ordered trip only for who has the switch on
     mudos = premios.viajes_sin_km(db, uid) if any(s.clave != "p" for s in sellos) else set()
     for s in sellos:
         grupo = s.clave != "p"
         if grupo and (int(s.clave[1:]), datos_viaje.ruta_base(s.ruta)) in mudos:
             continue   # a member who put in 0 km does not celebrate that trip
         nombre = _nombre_ruta(s.pais, s.ruta, grupo, idioma)
+        if nombre is not None and s.pais in orden.TRIPS:   # a stage is told by the town it reaches: «Llegaste a Ensenada», not «a Tijuana a Ensenada»
+            nombre = datos_viaje.ruta_de(s.pais, s.ruta, idioma=idioma)["paradas"][-1]["nombre"]
         if nombre is None:
             continue
         d = s.ultima or s.fecha
@@ -69,7 +72,7 @@ def _filas(db: Session, uid: int, desde: date, hasta: date, idioma: str) -> list
                                                                         Premio.clave == premios.MARCA_CLAVE))), None)
     callados = premios.silenciados(db, uid)[0] if filas else set()
     for p in filas:
-        if p.zona not in datos_viaje.PAISES or p.clave not in premios.CLAVES_TODAS or p.fecha == marca or (p.zona, p.clave) in callados:
+        if p.zona not in premios.zonas() or p.zona in ocultas or p.clave not in premios.CLAVES_TODAS or p.fecha == marca or (p.zona, p.clave) in callados:
             continue
         titulo = premios.textos(p.zona, p.clave, p.eleccion is not None, idioma)[0]
         nombre = titulo.strip("¡!")   # the festejo title is an exclamation; a row is plain text
