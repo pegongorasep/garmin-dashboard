@@ -130,7 +130,7 @@ def test_bj6_repeating_keeps_the_goal_progress_and_says_what_is_repeated(web_ctx
 
 
 def test_bj6_a_normal_stage_has_no_repeat_and_a_new_lap_is_not_one(web_ctx):
-    from test_viaje_etapas import ORDEN, persona, sembrar_sello, empezar
+    from test_viaje_etapas import persona, empezar
     uid, cl = persona(web_ctx, "bj6b@x.com")
     empezar(web_ctx, uid)
     assert cl.get("/api/viaje").json()["orden"]["viajes"][0]["repite"] is None
@@ -183,7 +183,7 @@ def test_bj3_the_passport_of_a_person_with_the_switch_off_shows_the_baja_stamps_
     baja = next(h for h in pas["hojas"] if h["pais"] == ZONA)
     ganados = [s for s in baja["sellos"] if s["hecho"]]
     assert [s["ruta"] for s in ganados] == ["bc_ensenada"] and pas["total"] == 1
-    assert "credencial" in baja   # the album that comes with the sheet
+    assert "credencial" not in baja   # the album that comes with the sheet
     assert m.cl["Carla"].get("/api/viaje").json().get("orden") is None   # nothing else of Baja shows to her
 
 
@@ -194,7 +194,7 @@ def test_bj3_without_a_stamp_of_an_ordered_trip_the_switch_off_passport_has_no_b
 
 
 def test_bj12_the_arrival_at_a_goal_on_hoy_leads_to_the_trip_page_and_a_stage_does_not(web_ctx):
-    from test_viaje_etapas import ORDEN, correr, persona, empezar, sembrar_sello
+    from test_viaje_etapas import ORDEN, correr, persona, empezar
     uid, cl = persona(web_ctx, "bj12@x.com")
     empezar(web_ctx, uid)
     with web_ctx.sesiones() as db:

@@ -2,7 +2,7 @@
 BJ-8 the list of trips, BJ-9 the texts, BJ-11 the drawing details, BJ-12 the goal. The data is in `test_baja_sim_arreglos.py`."""
 from test_viaje_orden_pantalla import abrir, persona_en_baja
 from test_pantallas_node import Mundo, pintar
-from test_viaje_orden_pantalla import GRABA_POST, ZONA
+from test_viaje_orden_pantalla import GRABA_POST
 from web import viajes_en_orden
 
 
