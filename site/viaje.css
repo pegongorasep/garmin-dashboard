@@ -419,3 +419,42 @@
 @keyframes mv-gallop { 25% { transform: translate(5px, -6px) rotate(-8deg); } 60% { transform: translate(9px, 0) rotate(5deg); } }
 @keyframes mv-howl { 30%, 80% { transform: rotate(-48deg); } }
 .v-cambiar { margin-top: var(--space-6); }
+
+/* Tu viaje en orden (viaje_orden.js): el mapa grande, el mapa del pedazo, la acción de la etapa tocada y la lista. Altura fija: tocar una etapa
+   solo cambia lo de adentro del hueco (`.vo-hueco` reserva su alto), nunca lo que mide algo. */
+.vo-card { display: grid; gap: var(--space-8); padding: var(--space-16); grid-template-columns: minmax(0, 1fr); }
+.vo-t { margin: 0; font-size: var(--text-l); line-height: 1.4; }
+.vo-meta { margin: 0; font-weight: 600; min-height: 1.4em; }
+.vo-sub { margin: 0; color: var(--ink-2); font-size: var(--text-s); line-height: 1.4; min-height: 2.8em; }
+.vo-h { margin: var(--space-8) 0 0; font-size: var(--text-s); line-height: 1.4; color: var(--ink-2); font-weight: 600; }
+.vo-mapa { display: block; width: 100%; height: auto; border-radius: var(--radius-inner); }
+.vo-nodo { cursor: pointer; }
+.vo-nodo:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.vo-leyenda { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-4) var(--space-12); font-size: var(--text-xs); color: var(--ink-2); }
+.vo-leyenda li { display: flex; align-items: center; gap: var(--space-4); }
+.vo-forma { width: 22px; height: 22px; flex: none; }
+.vo-hueco { min-height: 14em; border: 1px solid var(--grid); border-radius: var(--radius-inner); padding: var(--space-12); display: grid; align-content: start; gap: var(--space-8); }
+.vo-hueco h3, .vo-llego h3 { margin: 0; font-size: var(--text-l); line-height: 1.4; }
+.vo-hueco p { margin: 0; line-height: 1.4; }
+.vo-pista, .vo-detalle, .vo-quien { color: var(--ink-2); font-size: var(--text-s); }
+.vo-dato { font-size: var(--text-s); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; min-height: 4.2em; }
+.vo-et, .vo-llego { display: grid; gap: var(--space-8); align-content: start; }
+.vo-et-cab { display: flex; justify-content: space-between; align-items: center; gap: var(--space-8); }
+.vo-quitar { flex: none; width: 44px; height: 44px; border: 0; background: none; color: var(--ink-2); font-size: var(--text-xl); cursor: pointer; }
+.vo-quitar:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.vo-botones { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); }
+.vo-botones .boton { min-height: 44px; }
+.vo-aqui { color: var(--accent); font-weight: 600; min-height: 44px; display: flex; align-items: center; }
+.vo-etapas { list-style: none; margin: 0; padding: 0; }
+.vo-etapas li + li { border-top: 1px solid var(--grid); }
+.vo-fila { width: 100%; border: 0; background: none; color: var(--ink); display: grid; grid-template-columns: 24px 40px minmax(0, 1fr) 26px;
+  gap: var(--space-8); align-items: center; min-height: 56px; padding: var(--space-4) 0; text-align: left; font: inherit; cursor: pointer; }
+.vo-fila:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.vo-fila[aria-pressed="true"] { background: var(--accent-bg); border-radius: var(--radius-inner); }
+.vo-fila .vo-dib svg { display: block; width: 100%; height: 38px; }
+.vo-num { font-style: normal; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: var(--text-xs);
+  background: var(--grid); color: var(--ink-2); }
+.vo-nom b { display: block; font-weight: 600; }
+.vo-nom small { display: block; font-size: var(--text-xs); line-height: 1.3; color: var(--ink-2); }
+.vo-es-meta .vo-nom b { color: var(--ink); }
+.vo-cerrada { color: var(--ink-2); }

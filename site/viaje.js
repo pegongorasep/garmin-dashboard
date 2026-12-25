@@ -458,14 +458,22 @@ const VIAJE = (() => {
   }
   /** El país (Yucatán | Holanda): solo con el viaje sin ruta (sin empezar, abandonada o recién terminada) y si hay más de uno. Mide
    *  siempre lo mismo (un segmento). Elegir pide `GET <urlVer>?pais=<id>` y repinta con la respuesta (`previa`: se ven las rutas de ese
-   *  país antes de elegir). */
-  function paisNodo(d, urlVer, repintar, falla) {
-    if (!(d.paises || []).length || d.paises.length < 2 || !["sin_empezar", "sin_ruta", "llego"].includes(d.estado)) return null;
+   *  país antes de elegir). Con el interruptor de los viajes en orden, sus viajes salen también aquí (`alOrden(id)` los abre, sin
+   *  pedir nada) y el segmento sale con cualquier estado. */
+  function paisNodo(d, urlVer, repintar, falla, alOrden = null) {
+    const ordenados = alOrden && typeof VIAJE_ORDEN !== "undefined" ? ((d.orden || {}).viajes || []) : [];
+    const sinRuta = ["sin_empezar", "sin_ruta", "llego"].includes(d.estado);
+    if (!ordenados.length && (!(d.paises || []).length || d.paises.length < 2 || !sinRuta)) return null;
+    const opciones = [...(d.paises || []).map((x) => ({ id: x.id, texto: x.corto })),
+      ...ordenados.map((x) => ({ id: x.pais, texto: x.nombre }))];
     const caja = DS.segmento({
-      id: "v-pais", etiqueta: T("sitio.viaje.pais_etq"), activo: d.pais.id, clase: "ancha", modo: "grupo",
-      opciones: d.paises.map((x) => ({ id: x.id, texto: x.corto })),
+      id: "v-pais", etiqueta: T("sitio.viaje.pais_etq"), activo: d.pais.id, clase: "ancha", modo: "grupo", opciones,
       onCambio: async (id) => {
         if (id === d.pais.id) return;
+        if (ordenados.some((x) => x.pais === id)) {
+          alOrden(id);
+          return;
+        }
         try {
           const resp = await fetch(`${urlVer}?pais=${encodeURIComponent(id)}`,
             { credentials: "same-origin", headers: { Accept: "application/json" } });
@@ -479,6 +487,63 @@ const VIAJE = (() => {
     });
     caja.querySelectorAll("button").forEach((b) => { b.id = "v-pais-" + b.dataset.id; });
     return caja;
+  }
+  /** El viaje en orden que se está mirando (Baja California, con el interruptor prendido): el que va en curso mientras nadie elija
+   *  otra cosa (`est.zona`: undefined = decide el viaje; null = un viaje de siempre; un id = ese viaje en orden).
+   *  null = la pantalla de siempre. */
+  function viajeEnOrden(d, est) {
+    const viajes = (d.orden || {}).viajes || [];
+    if (!viajes.length || typeof VIAJE_ORDEN === "undefined") return null;
+    if (est.zona === undefined) est.zona = (viajes.find((x) => x.activo) || {}).pais || null;
+    return viajes.find((x) => x.pais === est.zona) || null;
+  }
+  /** Pinta un viaje en orden (personal o de grupo) con lo de aquí: pedir, confirmar, el selector de viajes y el regreso a lo demás. */
+  function pintarOrden(raiz, d, trip, ops, est, grupo) {
+    const urlVer = (ops.url || "").replace(/\/elegir$/, "");
+    const pintarDe = grupo ? pintarGrupo : pintar;
+    const repintar = (nuevo) => pintarDe(raiz, nuevo, { ...ops, estado: est, mensaje: "" });
+    const aPais = async (id) => {
+      const url = `${urlVer}?pais=${encodeURIComponent(id)}`;
+      const resp = await fetch(url, { credentials: "same-origin", headers: { Accept: "application/json" } });
+      if (!resp.ok) throw new Error(String(resp.status));
+      est.zona = null;
+      pintarDe(raiz, await resp.json(), { ...ops, estado: est, mensaje: "" }, "v-pais-" + id);
+    };
+    const selector = () => {
+      const opciones = [...(d.paises || []).map((x) => ({ id: x.id, texto: x.corto })),
+        ...d.orden.viajes.map((x) => ({ id: x.pais, texto: x.nombre }))];
+      const marcar = (b) => b.setAttribute("aria-pressed", String(b.dataset.id === trip.pais));
+      const volver = () => caja.querySelectorAll("button").forEach(marcar);
+      const caja = DS.segmento({
+        id: "v-pais", etiqueta: T("sitio.viaje.pais_etq"), activo: trip.pais, clase: "ancha", modo: "grupo", opciones,
+        onCambio: (id) => {
+          if (id === trip.pais) return;
+          if (d.orden.viajes.some((x) => x.pais === id)) {
+            est.zona = id;
+            repintar(d);
+            return;
+          }
+          aPais(id).catch(volver);
+        },
+      });
+      caja.querySelectorAll("button").forEach((b) => { b.id = "v-pais-" + b.dataset.id; });
+      return caja;
+    };
+    const avisa = (nuevo) => {
+      if (grupo) {
+        if (ops.alElegir) ops.alElegir();
+        return;
+      }
+      window.dispatchEvent(new CustomEvent("viaje:cambio", { detail: { llegada: !!nuevo.llegada_ahora } }));
+    };
+    VIAJE_ORDEN.pintar(raiz, trip, {
+      grupo, csrf: ops.csrf, url: ops.url || "/api/viaje/elegir", puedeElegir: grupo ? !!trip.puede_elegir : true,
+      adminNombre: d.admin_nombre, personas: d.n_personas, entraste: trip.entraste, mensaje: ops.mensaje,
+      corredor: grupo ? {} : { foto: d.foto, reloj: d.reloj, viste: d.viste, mascota: d.mascota },
+      pedir: pedirViaje, confirmar: dialogoConfirma, repintar, selector, alElegir: avisa,
+      otroViaje: () => { if ((d.paises || [])[0]) aPais(d.paises[0].id).catch(() => {}); },
+      estado: est.orden || (est.orden = {}),
+    });
   }
   /** From the Hoy notice's «Cambiar mi viaje» (`window.VIAJE_CAMBIAR` = tap time, valid 15 s): opens the picker at once. */
   function abrirCambioPedido(raiz, d) {
@@ -525,6 +590,11 @@ const VIAJE = (() => {
     const mira = { id: rutaInicial(d), todo: false };
     let enviando = false;
     const est = ops.estado || (ops.estado = { nivel: "mapa" });
+    const enOrden = viajeEnOrden(d, est);
+    if (enOrden) {
+      pintarOrden(raiz, d, enOrden, ops, est, false);
+      return;
+    }
     const ruta = d.ruta;
     const llego = d.estado === "llego";
     const vacio = d.estado === "sin_empezar";
@@ -624,7 +694,8 @@ const VIAJE = (() => {
       });
       const repintar = (nuevo, foco) => pintar(raiz, nuevo, { ...ops, estado: est, mensaje: "" }, foco);
       const falla = () => { aviso.textContent = T("sitio.viaje.fallo"); };
-      const pais = pasaporte ? null : paisNodo(d, urlVer, repintar, falla);
+      const alOrden = (id) => { est.zona = id; pintar(raiz, d, { ...ops, estado: est, mensaje: "" }); };
+      const pais = pasaporte ? null : paisNodo(d, urlVer, repintar, falla, alOrden);
       const mirar = pasaporte ? null : mirarNodo(d, urlVer, repintar, falla);
       const libreta = pasaporte ? pasaporteNodo(d.pasaporte, est, {
         quien: quienes().lista[0],
@@ -675,6 +746,11 @@ const VIAJE = (() => {
     const mira = { id: rutaInicial(d), todo: false };
     const est = ops.estado || (ops.estado = {});
     if (!est.nivel) est.nivel = "mapa";
+    const enOrden = viajeEnOrden(d, est);
+    if (enOrden) {
+      pintarOrden(raiz, d, enOrden, ops, est, true);
+      return;
+    }
     let enviando = false;
     const arranca = (d.textos && d.textos.arranca) || "";   // «The trip starts with 6.2 km»: decided in Python
     const avisoTexto = ops.mensaje || arranca;
@@ -849,7 +925,8 @@ const VIAJE = (() => {
       });
       const repintar = (nuevo, f) => pintarGrupo(raiz, nuevo, { ...ops, mensaje: "" }, f);
       const falla = () => { aviso.textContent = T("sitio.viaje.fallo"); };
-      const pais = paisNodo(d, urlVer, repintar, falla);
+      const alOrden = (id) => { est.zona = id; pintarGrupo(raiz, d, { ...ops, estado: est, mensaje: "" }); };
+      const pais = paisNodo(d, urlVer, repintar, falla, alOrden);
       const mirar = mirarNodo(d, urlVer, repintar, falla, true);
       const arriba = d.cambio && mirar && !(d.textos && d.textos.mirando);   // see the personal page
       raiz.replaceChildren(h("div", { class: "v-raiz" }, nivel, pais, arriba ? mirar : null, tarjeta.nodo, arriba ? null : mirar));

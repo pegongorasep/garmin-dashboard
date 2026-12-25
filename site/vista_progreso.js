@@ -107,6 +107,7 @@ function cargarViaje() {
   const vidaPaises = ["dif-mapa-vida-yucatan-js", "dif-mapa-vida-holanda-js", "dif-mapa-vida-camino-primitivo-js"]
     .map((id) => document.getElementById(id));
   const pasaporte = document.getElementById("dif-viaje-pasaporte-js");
+  const enOrden = document.getElementById("dif-viaje-orden-js");   // Tu viaje en orden: an extra, only used with the switch on
   // los fondos propios de cada país
   const fondos = ["dif-escenas-yucatan-js", "dif-escenas-holanda-js", "dif-escenas-camino-primitivo-js"];
   const lugares = fondos.map((id) => document.getElementById(id));
@@ -138,6 +139,7 @@ function cargarViaje() {
     .then(() => (typeof MAPA_VIDA === "undefined" ? null : Promise.all(vidaPaises.filter(Boolean).map(fondo))))
     .then(() => (mapa && typeof VIAJE_MAPA === "undefined" ? guion(mapa) : null))
     .then(() => (pasaporte && typeof VIAJE_PASAPORTE === "undefined" ? guion(pasaporte) : null))
+    .then(() => (enOrden && typeof VIAJE_ORDEN === "undefined" ? fondo(enOrden) : null))
     .then(() => guion(js));
   return diferidos.viaje;
 }

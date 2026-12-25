@@ -688,7 +688,8 @@ function tarjetaCamino(v) {
   // walking: the title keeps only the route name (the long «· versión caminata» got cut); the version goes on a small line below
   const nombre = v.ruta;
   const tit = v.titular || null;   // Python's headline (old cached data has none: the card keeps today's texts)
-  const titulo = tit ? tit.etiqueta : v.corto
+  const deOrden = v.orden ? textosOrdenHoy(v, v.km) : null;   // an ordered trip: the next place and the goal of its piece
+  const titulo = deOrden ? deOrden.titulo : tit ? tit.etiqueta : v.corto
     ? T(llego ? "sitio.viaje.hoy_g_llegaron" : regreso ? "sitio.viaje.hoy_regreso_t" : "sitio.viaje.hoy_gc_t", { ruta: nombre })
     : grupo
     ? T(llego ? "sitio.viaje.hoy_g_llego_t" : regreso ? "sitio.viaje.hoy_g_regreso_t" : "sitio.viaje.hoy_g_t", { grupo: v.grupo, ruta: nombre })
@@ -696,7 +697,7 @@ function tarjetaCamino(v) {
   // with the headline the distance left is already said big above:
   // the footer keeps only the progress (and «Elige tu siguiente ruta» on arrival)
   // a group card already has «Ver mapa completo»: no cut-off «Ve el mapa…»
-  const faltaBase = llego ? (grupo ? "" : T("sitio.viaje.hoy_sigue"))
+  const faltaBase = deOrden ? deOrden.falta : llego ? (grupo ? "" : T("sitio.viaje.hoy_sigue"))
     : tit ? "" : v.falta ? T("sitio.viaje.hoy_falta", { n: num(U.dist(v.falta.km, 1)), lugar: v.falta.lugar }) : "";
   const cuentaHoy = v.desde_hoy && !llego ? T("sitio.viaje.cuenta_hoy") : "";   // first card of a new trip
   const traeCard = v.trae ? traeTexto(v.trae, grupo) : "";
@@ -730,6 +731,19 @@ function tarjetaCamino(v) {
   // sin el código (sin red) la tarjeta se queda con sus textos
   if (v.lugares) cargarViajeHoy(hayMascota(v, v.corredores)).then(() => VIAJE_HOY.pintar(el, v, (((ui().primer_inicio || {}).barras) || {}).llave)).catch(() => {});
   return el;
+}
+
+/** The two lines of the Hoy card of an ordered trip with `k` km done in its piece: «{next}: faltan N km» and «Tu meta: {goal}, faltan N km»
+ *  (`v.orden.meta` = the goal of the piece). Past the goal there is no next place. */
+function textosOrdenHoy(v, k) {
+  const sigue = v.lugares.find((s) => s.km > k + 0.001);
+  const meta = v.orden.meta;
+  const cuanto = (km) => fmt(U.dist(km, 1), 1);
+  if (!sigue) return { titulo: T("sitio.viaje.orden.llegaste", { meta: meta.nombre }), falta: "" };
+  return {
+    titulo: T("sitio.viaje.orden.sigue_faltan", { lugar: sigue.nombre, n: cuanto(sigue.km - k) }),
+    falta: T("sitio.viaje.orden.meta_faltan", { lugar: meta.nombre, n: cuanto(meta.km - k) }),
+  };
 }
 
 const viajeEnCurso = (v) => !!v && (v.estado === "en_camino" || v.estado === "llego");

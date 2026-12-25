@@ -916,7 +916,7 @@ def test_si_los_fondos_no_llegan_tu_viaje_abre_igual():
     carga = vista[vista.index("const diferidos = {};"):vista.index("/** Abre Tu viaje")]
     js = """
 let pedidos = [], falla = new Set();
-const nombres = { "dif-vestuario-js": "VESTUARIO", "dif-corredor-js": "CORREDOR", "dif-viaje-dibujos-js": "DIBUJOS", "dif-escenas-js": "ESCENAS", "dif-mapa-camara-js": "MAPA_CAMARA", "dif-mapa-vida-js": "MAPA_VIDA", "dif-viaje-mapa-js": "VIAJE_MAPA", "dif-viaje-pasaporte-js": "VIAJE_PASAPORTE", "dif-viaje-js": "VIAJE" };
+const nombres = { "dif-vestuario-js": "VESTUARIO", "dif-corredor-js": "CORREDOR", "dif-viaje-dibujos-js": "DIBUJOS", "dif-escenas-js": "ESCENAS", "dif-mapa-camara-js": "MAPA_CAMARA", "dif-mapa-vida-js": "MAPA_VIDA", "dif-viaje-mapa-js": "VIAJE_MAPA", "dif-viaje-pasaporte-js": "VIAJE_PASAPORTE", "dif-viaje-orden-js": "VIAJE_ORDEN", "dif-viaje-js": "VIAJE" };
 const document = { getElementById: (id) => (id === "viaje-css" || id === "dif-viaje-css" ? null : { id, getAttribute: () => id }),
   head: { append: (sc) => { pedidos.push(sc.src); setTimeout(() => { if (falla.has(sc.src)) return sc.onerror(); if (nombres[sc.src]) globalThis[nombres[sc.src]] = {}; sc.onload(); }); } } };
 const h = (tag, at) => ({ ...at, remove() {} });
@@ -928,7 +928,7 @@ const una = async (...rotos) => { pedidos = []; falla = new Set(rotos); delete d
     r = subprocess.run(["node", "-"], input=js, capture_output=True, text=True)
     assert r.returncode == 0, r.stderr[-1500:]
     bien, sin_fondos, sin_reproductor = json.loads(r.stdout)
-    todos = ["dif-vestuario-js", "dif-corredor-js", "dif-viaje-dibujos-js", "dif-escenas-js", "dif-escenas-yucatan-js", "dif-escenas-holanda-js", "dif-escenas-camino-primitivo-js", "dif-mapa-camara-js", "dif-mapa-vida-js", "dif-mapa-vida-yucatan-js", "dif-mapa-vida-holanda-js", "dif-mapa-vida-camino-primitivo-js", "dif-viaje-mapa-js", "dif-viaje-pasaporte-js", "dif-viaje-js"]
+    todos = ["dif-vestuario-js", "dif-corredor-js", "dif-viaje-dibujos-js", "dif-escenas-js", "dif-escenas-yucatan-js", "dif-escenas-holanda-js", "dif-escenas-camino-primitivo-js", "dif-mapa-camara-js", "dif-mapa-vida-js", "dif-mapa-vida-yucatan-js", "dif-mapa-vida-holanda-js", "dif-mapa-vida-camino-primitivo-js", "dif-viaje-mapa-js", "dif-viaje-pasaporte-js", "dif-viaje-orden-js", "dif-viaje-js"]
     assert bien == [True, todos] and sin_fondos == [True, todos] and sin_reproductor == [False, todos[:4]]
     indice = (SITE / "index.html").read_text(encoding="utf-8")
     assert 'id="dif-escenas-yucatan-js" href="escenas_yucatan.js"' in indice and '<script src="escenas_yucatan.js"' not in indice

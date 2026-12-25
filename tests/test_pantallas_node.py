@@ -333,10 +333,44 @@ def caso_r(web_ctx):
     return m, cl, ["#viaje"], {"#viaje": {"mientras": ".mientras li", "mes": ".tu-mes .card-t"}}
 
 
+def caso_s(web_ctx):
+    """B3: a person with the switch on is on Baja California (ordered trip): the card of Hoy is the piece's line and Tu viaje paints the big map,
+    the piece map and the list of stages; walking, in miles, the same."""
+    from web import viajes_en_orden
+    m = Mundo(web_ctx)
+    uid, cl = m.persona("Baja", con_datos=True, unidades="mi")
+    with web_ctx.sesiones() as db:
+        viajes_en_orden.poner(db, "persona", uid, True)
+    csrf = csrf_de(cl.get("/grupos/nuevo").text)
+    assert cl.post("/api/viaje/elegir", data={"csrf": csrf, "pais": "baja_california", "ruta": ""}).status_code == 200
+    m.corre(uid, 24, 12.0, "b1")
+    return m, cl, ["#hoy", "#viaje", "#viaje/mio", "#progreso/viaje"], {
+        "#viaje": {"tarjeta": ".viaje-ruta .vr-dib"},
+        "#viaje/mio": {"mapa_grande": ".vo-mapa", "etapas": ".vo-etapas .vo-fila", "selector": "#v-pais", "hueco": ".vo-hueco"}}
+
+
+def caso_t(web_ctx):
+    """B3: a group with the switch on is on Baja California: its tab paints the same screen, with who may choose; Hoy shows the group's card."""
+    from web import viajes_en_orden
+    m = Mundo(web_ctx)
+    uid, cl = m.persona("Ana", con_datos=True)
+    bid, cb = m.persona("Beto")
+    m.grupo(uid, bid)
+    m.personas = [bid]
+    with web_ctx.sesiones() as db:
+        viajes_en_orden.poner(db, "grupo", m.gid, True)
+    m.corre(uid, 23, 6.0, "g1")
+    r = cl.post(f"/api/grupos/{m.gid}/viaje/elegir", data={"csrf": csrf_de(cl.get("/grupos/nuevo").text), "pais": "baja_california", "ruta": ""})
+    assert r.status_code == 200 and r.json()["orden"]["viajes"][0]["activo"] is True
+    g = m.gid
+    return m, cl, ["#viaje", f"#juntos/{g}/viaje"], {
+        "#viaje": {"tarjeta": ".viaje-ruta .vr-dib"}, f"#juntos/{g}/viaje": {"mapa_grande": ".vo-mapa", "etapas": ".vo-etapas .vo-fila"}}
+
+
 CASOS = {"a_sin_nada": caso_a, "b_con_plan": caso_b, "c_viaje_personal": caso_c, "d_grupo_con_viaje": caso_d,
          "e_sencillo": caso_e, "f_carrera": caso_f, "g_plan_terminado": caso_g, "h_lunes_tu_semana": caso_h,
          "i_barra_viajes": caso_i, "j_barra_sin_entreno": caso_j, "k_pastillas": caso_k, "l_coach": caso_l, "m_millas": caso_m, "n_invitacion": caso_n, "o_llegada": caso_o,
-         "p_caminata": caso_p, "q_selector_de_version": caso_q, "r_mientras_y_mes": caso_r}
+         "p_caminata": caso_p, "q_selector_de_version": caso_q, "r_mientras_y_mes": caso_r, "s_baja_personal": caso_s, "t_baja_grupo": caso_t}
 
 
 @pytest.mark.parametrize("caso", CASOS)

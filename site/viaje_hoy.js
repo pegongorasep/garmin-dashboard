@@ -19,6 +19,18 @@ const VIAJE_HOY = (() => {
     const dentro = new Set(lista.map((q, i) => [t(q, i), i]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).slice(0, cuantos).map((x) => x[1]));
     return lista.filter((q, i) => dentro.has(i));
   };
+  // ordered trip (B3): the drawings never overlap (each one keeps `ANCHO_DIBUJO` * its scale of room) and only two names are guaranteed
+  const ANCHO_DIBUJO = 56, ESPACIO_NOMBRES = 8;
+  /** Sorted wanted x of the drawings -> x that keep `minimo` between neighbours inside [izq, der] (as near the wanted ones as possible). */
+  function espaciar(xs, minimo, izq, der) {
+    if (xs.length < 2) return xs.map((x) => Math.min(Math.max(x, izq), der));
+    const paso = Math.min(minimo, (der - izq) / (xs.length - 1));
+    const fuera = xs.map((x) => Math.min(Math.max(x, izq), der));
+    for (let i = 1; i < fuera.length; i++) fuera[i] = Math.max(fuera[i], fuera[i - 1] + paso);
+    fuera[fuera.length - 1] = Math.min(fuera[fuera.length - 1], der);
+    for (let i = fuera.length - 2; i >= 0; i--) fuera[i] = Math.min(fuera[i], fuera[i + 1] - paso);
+    return fuera;
+  }
   const nodo = (tag, at, padre) => {
     const n = document.createElementNS("http://www.w3.org/2000/svg", tag);
     for (const k in at) n.setAttribute(k, at[k]);
@@ -59,6 +71,7 @@ const VIAJE_HOY = (() => {
     const sin = v.monitos === false, Y = sin ? Y_SIN : Y_CON, ALTO = ALTO_CON - (Y_CON - Y);   // sin monitos (tarjeta de un grupo en Viajes) la línea sube y la tarjeta mide menos (.vr-sin)
     const finales = [titulo.textContent, falta.textContent, kms.textContent];   // los de Python, para cuando queda quieto
     let W = 0, svg, hecho, corredor, piquito, marca, papeles = null, lugares = [], ultimo = [v.km, 0, false, null, null];
+    let nombresDe = null;   // ordered trip: the next place's name and the goal's name
     let grupo = null, medio = 22 * K;   // quienes corren (en un grupo) y su medio ancho: se calculan en arma(), según el ancho
 
     function arma() {
@@ -78,9 +91,17 @@ const VIAJE_HOY = (() => {
       raya(v.total, "var(--muted)", { "stroke-dasharray": "0.1 8", opacity: 0.7 });
       hecho = raya(0, "var(--accent)");
       // cada ciudad: su punto en la línea y su dibujo debajo
-      lugares = v.lugares.map((s) => {
-        const p = nodo("circle", { cx: x(s.km), cy: Y, r: 4, class: "vr-punto" }, svg);
-        const fuera = nodo("g", { transform: `translate(${x(s.km)} ${Y + BASE}) scale(${KD})` }, svg), g = nodo("g", { class: "vr-lugar" }, fuera);
+      const tamano = v.orden ? Math.min(KD, ((W - 2 * MARGEN) / Math.max(v.lugares.length - 1, 1)) / ANCHO_DIBUJO) : KD;
+      const sitios = v.orden ? espaciar(v.lugares.map((s) => x(s.km)), ANCHO_DIBUJO * tamano, MARGEN, W - MARGEN) : null;
+      lugares = v.lugares.map((s, i) => {
+        const xd = sitios ? sitios[i] : x(s.km);
+        const p = nodo("circle", { cx: x(s.km), cy: Y, r: v.orden && s.tipo === "fin" ? 6 : 4, class: "vr-punto" }, svg);
+        if (sitios && Math.abs(xd - x(s.km)) > 4) {   // the drawing is not under its point: a thin thread says which is whose
+          const hilo = { x1: x(s.km), y1: Y + 5, x2: xd, y2: Y + BASE - 44 * tamano, stroke: "var(--muted)", "stroke-width": 1, opacity: 0.6 };
+          nodo("line", hilo, svg);
+        }
+        const fuera = nodo("g", { transform: `translate(${xd} ${Y + BASE}) scale(${tamano})` }, svg);
+        const g = nodo("g", { class: "vr-lugar" }, fuera);
         g.innerHTML = DIBUJOS.dib(s.dibujo);
         if ((s.dato || s.nota) && typeof DS !== "undefined" && DS.globoLugar) {   // tocar la ciudad: su dato (Python lo trae escrito)
           const abre = (e) => { e.stopPropagation(); DS.globoLugar(caja, p, s); };
@@ -91,11 +112,16 @@ const VIAJE_HOY = (() => {
             if (i === 0) { n.setAttribute("tabindex", "0"); n.setAttribute("role", "button"); n.setAttribute("aria-label", T("sitio.viaje.lugar_ver", { lugar: s.nombre })); n.addEventListener("keydown", tecla); }
           });
         }
-        return { ...s, p, g, x: x(s.km), texto: null };
+        return { ...s, p, g, x: x(s.km), xd, texto: null };
       });
       // nombres: primero salida, meta y la que sigue; los demás solo si caben sin encimarse
+      // (ordered trip: only the next place, always, and the goal when it fits beside it; `nombresOrden` places them)
       const fin = lugares.length - 1, sigue = lugares.findIndex((s) => s.km > v.km), puestos = [];
-      new Set([0, fin, sigue < 0 ? fin : sigue, ...lugares.keys()]).forEach((i) => {
+      if (v.orden) {
+        nombresDe = ["vr-nom", "vr-nom"].map(() => nodo("text", { y: Y + NOM, class: "vr-nom" }, svg));
+        nombresOrden(v.km);
+      }
+      new Set(v.orden ? [] : [0, fin, sigue < 0 ? fin : sigue, ...lugares.keys()]).forEach((i) => {
         const s = lugares[i];
         const t = nodo("text", { y: Y + NOM, x: i === 0 ? 0 : i === fin ? W : s.x, "text-anchor": i === 0 ? "start" : i === fin ? "end" : "middle", class: "vr-nom" }, svg);
         t.textContent = s.nombre;
@@ -110,6 +136,23 @@ const VIAJE_HOY = (() => {
       else corredor = grupo ? CORREDOR.peloton(svg, grupo, 0, grupo.length > 3 ? SEP_MUCHOS : SEP) : v.mascota ? CORREDOR.peloton(svg, [{ foto: v.foto, reloj: v.reloj, viste: v.viste, mascota: v.mascota }], 0) : CORREDOR.monito(svg, { foto: v.foto, reloj: v.reloj, viste: v.viste });
       corredor.x = x;
       pinta(...ultimo);
+    }
+
+    /** Ordered trip: the name of the next place (centered under its drawing) and the goal's (at the right end) when it fits beside it. */
+    function nombresOrden(k) {
+      if (!nombresDe || !lugares.length) return;
+      const [sigueT, metaT] = nombresDe, meta = lugares[lugares.length - 1], sigue = lugares.find((s) => s.km > k + 0.001);
+      metaT.textContent = meta.nombre;
+      metaT.setAttribute("x", W);
+      metaT.setAttribute("text-anchor", "end");
+      sigueT.textContent = sigue && sigue !== meta ? sigue.nombre : "";
+      const medioS = sigueT.textContent ? sigueT.getComputedTextLength() / 2 : 0;
+      const centro = Math.max(medioS, Math.min(W - medioS, sigue ? sigue.xd : 0));
+      sigueT.setAttribute("x", centro);
+      sigueT.setAttribute("text-anchor", "middle");
+      const cabe = !medioS || centro + medioS + ESPACIO_NOMBRES < W - metaT.getComputedTextLength();
+      metaT.setAttribute("visibility", cabe ? "visible" : "hidden");
+      sigueT.setAttribute("visibility", sigue && sigue !== meta ? "visible" : "hidden");
     }
 
     /** Papelitos que saltan desde el corredor en la meta; `f` = ms desde que llegó. */
@@ -133,13 +176,15 @@ const VIAJE_HOY = (() => {
       // with Python's headline («te faltan 2.5 km») on the card the texts stay as Python wrote them: the motion lives in the monito and the line,
       // never in a counting «faltan» or «x de y km» that would contradict the headline
       const estatico = !!v.titular;
-      titulo.textContent = quieto || estatico ? finales[0] : tituloDe(v, llego);
+      const orden = v.orden ? textosOrdenHoy(v, k) : null;   // ordered trip: «{next}: faltan N km» and «Tu meta: {goal}, faltan N km»
+      titulo.textContent = quieto || estatico ? finales[0] : orden ? orden.titulo : tituloDe(v, llego);
       const arrived = llego || v.estado === "llego";
       const sigue = arrived ? null : v.lugares.find((s) => s.km > k);   // once arrived there is no «faltan» of any place
-      falta.textContent = estatico ? finales[1]
-        : letrero || (quieto ? finales[1] : sigue ? T("sitio.viaje.hoy_falta", { n: num(U.dist(sigue.km - k, 1)), lugar: sigue.nombre })
-          : "");
+      const seguirTexto = sigue ? T("sitio.viaje.hoy_falta", { n: num(U.dist(sigue.km - k, 1)), lugar: sigue.nombre }) : "";
+      const faltaTexto = orden ? orden.falta : seguirTexto;
+      falta.textContent = estatico ? finales[1] : letrero || (quieto ? finales[1] : faltaTexto);
       kms.textContent = quieto || estatico ? finales[2] : T("sitio.viaje.hoy_km", { km: num(U.dist(k, 1)), total: U.total(v.total) });
+      if (orden) nombresOrden(k);
       if (!corredor) return;
       const xk = corredor.x(k);
       hecho.setAttribute("x2", xk);
