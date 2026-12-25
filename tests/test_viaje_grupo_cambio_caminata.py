@@ -47,3 +47,16 @@ def test_a_refused_choice_shows_a_visible_message_next_to_the_button():
     from pathlib import Path
     js = (Path(__file__).resolve().parent.parent / "site" / "viaje.js").read_text(encoding="utf-8")
     assert js.count('e.status === 400 ? T("sitio.viaje.no_se_puede")') == 2 and js.count("aviso.scrollIntoView(") == 2
+
+
+def test_after_an_arrival_another_country_opens_in_the_groups_last_version(web_ctx):
+    """Simulation 6: a walking family finished its zone; the next zone opened preselected in «Corriendo» because the viewer is a runner."""
+    from sqlalchemy import update
+    from web.modelos import Viaje
+    uid, cl = listo(web_ctx)
+    gid = grupo_de(web_ctx, uid)
+    assert cl.post(f"/api/grupos/{gid}/viaje/elegir", data={"csrf": token(cl), "pais": "yucatan", "ruta": "progreso", "version": "caminar"}).status_code == 200
+    with web_ctx.sesiones() as db:
+        db.execute(update(Viaje).where(Viaje.grupo_id == gid).values(ruta=None))   # arrived: no route under way, the tramos remain
+        db.commit()
+    assert cl.get(f"/api/grupos/{gid}/viaje", params={"pais": "holanda"}).json()["version"] == "caminar"

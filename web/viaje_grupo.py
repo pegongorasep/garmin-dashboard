@@ -957,6 +957,8 @@ def armar(db: Session, request: Request, usuario, grupo: Grupo, admin: bool, pai
     pais = datos_viaje.cargar(pais_id, idioma)
     ruta_ref = viaje_real.ruta if mirando else (viaje.ruta or (d.tramos[-1].ruta if d.tramos else None)) if viaje is not None else None
     # no route yet: the selector opens in the version the person who looks (and may choose) would use (walking for someone without a watch or who only walks)
+    # looking at another country after an arrival: the group keeps the version of its last route (a walking family is not offered «Corriendo»)
+    ruta_ref = ruta_ref or (d.tramos[-1].ruta if d.tramos else None)
     version = version_de(ruta_ref) if ruta_ref else viaje_km.version_sugerida(db, usuario.id, hoy)
     rutas = _rutas_del_pais(pais_id, idioma, version == "caminar", max(1, len(d.miembros)))   # what each would measure if started now
     activas = [d.acts.get(u.id, []) for m, u in d.miembros if not m.pausado]
