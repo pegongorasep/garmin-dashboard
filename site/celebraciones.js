@@ -459,6 +459,8 @@ const CELEBRA = (() => {
         else fin();
       };
       cuadro = requestAnimationFrame(paso);
+      // a hidden or throttled tab never runs the frames: the card still ends in its final look (lines and distance visible)
+      espera = setTimeout(() => { parar(); final(); fin(); }, e.dura + 800);
     };
     /** Unfolds the card with its entry animation (height + fade + slide). `jugar: false` leaves the scene at its final frame (already played today). */
     const abrir = ({ jugar: juega = true } = {}) => {

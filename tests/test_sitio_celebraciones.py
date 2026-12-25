@@ -414,3 +414,19 @@ console.log(JSON.stringify({ botones: filas.map(ver), sello: todos(filas[0]).fin
 """)
     assert r["botones"] == [[["#viaje/mio/pasaporte", "Ver pasaporte"]], [["#monito/yucatan", "Ver"]], []]
     assert 'data-sello="y/a/p:3"' in (r["sello"] or "") and "sello" in r["clase"]
+
+
+def test_the_lines_show_even_when_the_browser_never_runs_the_animation_frames():
+    """Simulation 6: the race festejo (marked by hand, page reloaded) showed title and bar but no «✓ 21.1 km · 1:38:00»: the lines wait for a
+    frame that a hidden or throttled tab never runs. A timer ends the animation anyway."""
+    r = _node("""
+globalThis.requestAnimationFrame = () => 1;   // frames never come
+let fines = 0;
+const t = tarjetaDe("carrera", { onFin: () => fines++ });
+const detalle = todos(t.nodo).find((n) => clase(n).includes("cel-lineas"));
+t.abrir(); avanza(600);
+const durante = clase(detalle).includes("falta");
+avanza(8000);
+console.log(JSON.stringify({ durante, despues: clase(detalle).includes("falta"), fines }));
+""")
+    assert r["durante"] is True and r["despues"] is False and r["fines"] == 1
