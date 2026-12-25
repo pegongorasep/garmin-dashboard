@@ -823,6 +823,7 @@ def _tarjeta_hoy(db: Session, grupo_id: int, yo: int, hoy: date, idioma: str, pe
                         and (hoy - t.abierto).days <= DIAS_INCLUYE), 1)
     # «Cuenta desde que entraste al grupo» only for who joined after the trip began (its first tramos are created together)
     tarde = _joined_late(tramos, yo)
+    mi_desde = min((t.desde for t in tramos if t.usuario_id == yo), default=None) if tarde and not llego else None   # the day their km start counting
     trae = None if llego else trae_de(tramos, hoy, dias=1)   # members live in different time zones: a day of margin
     tarjeta = vista_hoy(pais, ruta, sentido, viaje.pais, km, idioma, pendientes)
     if not llego and tarjeta.get("falta"):   # the next stop is the place the group just reached: «pass again», not «10 km to go»
@@ -832,7 +833,7 @@ def _tarjeta_hoy(db: Session, grupo_id: int, yo: int, hoy: date, idioma: str, pe
         if previa is not None and previa["nombre"] == tarjeta["falta"]["lugar"] and hechos >= previa["km"] - 0.05:
             tarjeta["falta"]["repite"] = True
     return {"estado": "llego" if llego else "en_camino", **tarjeta, "corredores": _corredores_hoy(d, tramos, yo),
-            **({} if antes is None else {"km_antes": antes}), **({"mi_km": mi_km} if mi_km > 0 else {}), **({"mi_incluye": incluye} if mi_km > 0 and incluye > 0 else {}), **({"mi_tarde": True} if mi_km > 0 and tarde else {}), **({"mi_tope": True} if mi_tope else {}),
+            **({} if antes is None else {"km_antes": antes}), **({"mi_km": mi_km} if mi_km > 0 else {}), **({"mi_incluye": incluye} if mi_km > 0 and incluye > 0 else {}), **({"mi_tarde": True} if mi_km > 0 and tarde else {}), **({"mi_tope": True} if mi_tope else {}), **({"mi_desde": mi_desde.isoformat()} if mi_desde else {}),
             **({"trae": trae} if trae else {}), **({"auto": True} if auto else {}),
             **({"cambio": True} if any(auto_cambiable(t, hoy) for t in tramos) else {})}
 

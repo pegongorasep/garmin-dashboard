@@ -625,8 +625,9 @@ function tarjetaCamino(v) {
   const igualAlGrupo = traeCard && v.trae && Math.abs(v.trae.km - v.mi_incluye) < 0.05;   // «arrancó con 2.1» already says it
   const mostrarParte = hayParte && v.mi_incluye && !igualAlGrupo;
   const notaParte = mostrarParte ? T("sitio.viaje.parte_incluye", { km: fmt(U.dist(v.mi_incluye, 1), 1) }) : "";
+  const desdeTxt = grupo && v.mi_desde && !llego ? T("sitio.viaje.cuenta_desde_entrada", { fecha: fechaCorta(v.mi_desde) }) : "";
   const versionTxt = v.version && !v.corto ? T("sitio.viaje.version_caminata") : "";
-  const avisos = [autoTxt, traeCard, notaParte, versionTxt].filter(Boolean);   // long sentences wrap under the footer
+  const avisos = [autoTxt, traeCard, desdeTxt, notaParte, versionTxt].filter(Boolean);   // long sentences wrap under the footer
   const cifrasHoy = { km: num(U.dist(v.km, 1)), total: U.total(v.total) };
   const km = typeof v.km === "number" ? T("sitio.viaje.hoy_km", cifrasHoy) : "";
   const abrir = grupo ? "sitio.viaje.g_abrir" : "sitio.viaje.hoy_abrir";
