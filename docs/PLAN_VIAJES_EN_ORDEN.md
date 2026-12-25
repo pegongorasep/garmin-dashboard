@@ -1,0 +1,116 @@
+# Plan: viajes en orden (y Baja California)
+
+Platicado con Pedro el 2026-12-25. **Falta su visto bueno; no hay nada construido.** Muestras: los cuatro mapas
+(https://claude.ai/artifact/HkDLJxUxpnwijUpnQjg84g) y Baja a detalle (https://claude.ai/artifact/SVcdL729C664aVB41PnJrQ).
+Reemplaza el desbloqueo por niveles de `docs/PLAN_NIVELES_RUTAS.md` (reglas 4 y 5); sus km por persona siguen.
+
+## Problema
+
+- Al terminar cada ruta hay que comparar una lista y decidir; en grupo, ponerse de acuerdo. En la simulación 6 hubo rutas elegidas por error,
+  recomendaciones raras y gente que no halló cómo cambiar.
+- Quien corre mucho se queda sin rutas largas.
+
+## Reglas
+
+1. **Un viaje = una línea de etapas en orden.** Cada etapa es una ruta de hoy, con su sello.
+2. **Abierta** = es la primera o ya se hizo la anterior de ese viaje. Una sola regla, para personas y grupos.
+   Cuenta lo hecho por tu cuenta o con cualquier grupo; para un grupo, solo lo hecho por ese grupo.
+3. **Todo sigue solo.** Al llegar, festejo, y la siguiente etapa empieza en ese momento. Cuál es:
+   1. la que se dejó a medias por hacer otra a mano;
+   2. si no, la siguiente sin hacer hacia adelante;
+   3. si no hay, la primera sin hacer desde el inicio;
+   4. si ya están todas, la que sigue en orden (otra vuelta: el sello marca ×2). Después de la última, la primera.
+   Las opciones 2 y 3 siempre dan una etapa abierta. El viaje no cambia solo a otro; al completarlo se ofrece cuál empezar.
+4. **A mano, cuando se quiera.** Tocar una etapa en el mapa o la lista:
+   - abierta y sin hacer: «Hacer esta etapa»;
+   - hecha: «Repetir» (suma al ×N; no da premios nuevos ni abre nada);
+   - cerrada: «Termina primero {etapa anterior}».
+   Los km de la etapa que se deja se guardan. También se puede cambiar de viaje, y cada uno se queda donde iba.
+5. **Entrar a un grupo a medio viaje.** Si la etapa se termina contigo adentro y con al menos una actividad tuya en ella: sello, premios, y se te abre
+   la siguiente. Las anteriores que no has hecho siguen cerradas, salvo la primera. Los pueblos piden lo mismo.
+   Tu viaje personal no se mueve: sigue en lo que ibas. Si el grupo termina justo la etapa que hacías por tu cuenta, se marca hecha y tus km pasan a la que sigue.
+6. **En grupo elige** quien puede hoy: cualquiera los primeros 7 días de la etapa; después, quien administra.
+7. **Se va el «regreso»** de una ruta como opción nueva (el viaje va en un solo sentido). Los sellos de regreso ya ganados se quedan.
+
+### Ejemplos (serán las pruebas)
+
+| Tiene hechas | Hace | Sigue sola |
+|---|---|---|
+| nada | 1 | 2 |
+| 4 (con su grupo) | elige 5 | 6, 7 y luego 1 |
+| 4 (con su grupo) | elige 1, hace 2 y 3 | 5 |
+| 1, 2, 3 | va a media 4 y repite 2 | vuelve a la 4 donde iba |
+| todas | repite 3 | 4, otra vuelta |
+
+## Los cuatro viajes
+
+Km corriendo. En grupo, los de Yucatán, Holanda y Camino son **por persona** y crecen con los integrantes, como hoy. Baja mide lo mismo para todos.
+Caminando: un cuarto.
+
+- **Yucatán** (circuito, 460): Progreso 30, Izamal 40, Chichén Itzá 50, Cancún 70, Bacalar 80, Campeche 90, Mérida 100.
+- **Holanda** (circuito, 460): Kinderdijk 30, Maastricht 40, Giethoorn 50, Groninga 70, Ámsterdam 80, Keukenhof 90, La Haya 100.
+- **Camino** (400): Salas 47, Pola de Allande 47, Grandas 37, Lugo 81, Santiago 101, Fisterra 87. En grupo, por persona: 15, 15, 12, 26, 32, 28.
+- **Baja California** (1,640):
+
+| # | Etapa | Km | Pueblos | Premio al juntar ese número de sellos |
+|---|---|---|---|---|
+| 1 | Tijuana a Ensenada | 110 | Rosarito | Baile: taconeo |
+| 2 | San Quintín | 190 | San Vicente, Colonet | Paliacate |
+| 3 | Cataviña | 180 | El Rosario | Baile: patadas y vuelta |
+| 4 | Guerrero Negro | 235 | Punta Prieta | Botas vaqueras |
+| 5 | Santa Rosalía | 215 | Vizcaíno, San Ignacio | Mascota: correcaminos |
+| 6 | Loreto | 195 | Mulegé | Baile: saltos |
+| 7 | Ciudad Constitución | 145 | Ciudad Insurgentes | Cinturón con hebilla |
+| 8 | La Paz | 215 | El Cien | Chaleco |
+| 9 | Los Cabos | 155 | Todos Santos | Sombrero, traje completo y sello de oro |
+
+Km de la tabla de carretera del Automobile Club of Southern California (https://math.ucr.edu/~ftm/bajaPages/BajaRoadPages/Route1/DistanceMiles_PrinterFriendly.html),
+pasados a km y redondeados a 5. Falta verificar en B1 las posiciones de los pueblos y los datos curiosos.
+
+## Lo que ya existe no se pierde
+
+- Sellos, bailes, mascotas, ropa, lugares y sellos de oro: intactos. Los premios de Yucatán y Holanda ya van por número de sellos sin orden, y los del
+  Camino por lugares; esas reglas no cambian.
+- Un sello ganado = etapa hecha, en cualquier orden. Quien tiene Progreso y Cancún puede ir a Izamal o a Bacalar.
+- Quien va a media ruta la termina con el largo y el mapa con que empezó; al llegar entra al orden nuevo. Vale igual para grupos.
+- Se cierran rutas que hoy están abiertas por nivel y nadie ha empezado. Las empezadas se pueden terminar siempre.
+
+## Km de toda la vida
+
+- Todo lo que la app tenga de cada quien, corrido y caminado, con los dos números aparte.
+- Una comparación con algo real («más que el Camino Francés entero»); **sin** vuelta al mundo.
+- Insignias a los 500, 1,000, 2,500 y 5,000 km, y el total del grupo.
+
+## En paralelo: primero Pedro, luego todos
+
+Decidido por Pedro el 2026-12-25: lo nuevo vive junto a lo de hoy y solo lo ve quien tenga el interruptor prendido.
+
+- **Interruptor por persona y por grupo**, apagado para todos, que se prende desde `/admin`. Apagado = la app de hoy, igual en todo.
+- **Mismos datos**: los sellos, premios y km son los mismos en los dos modos. Prender no borra ni convierte nada; lo hecho sale hecho y se salta.
+- **Apagar regresa a lo de hoy** sin perder lo ganado mientras tanto. Lo de Baja se guarda aunque el modo viejo no lo muestre.
+- Cada tramo recuerda con qué mapa y largo empezó, así una ruta a medias termina igual en cualquier modo.
+- **Grupos**: el viaje es de todos, así que el grupo entero va en un modo. Los grupos de hoy de Pedro no se prenden sin que él lo diga; para probar, un grupo nuevo.
+  Una persona con lo nuevo en un grupo viejo (o al revés) debe funcionar: lo que gane en el grupo aparece hecho en su viaje.
+- **A todos**: cuando Pedro lo vea bien, simulación corta, se prende para todos y se quita lo viejo días después.
+
+## Fases (un commit local por fase, prueba primero)
+
+- **O1 Regla pura** en `dashboard/` (abierta, siguiente, a medias, otra vuelta), con la tabla de ejemplos.
+- **O2 Interruptor**: migración, `/admin`, y pruebas de que apagado nada cambia y de que prender y apagar no pierde nada.
+- **B1 Datos de Baja**: `viaje/baja_california.yaml`, costa, dibujos, textos es/en, y las listas fijas de zonas (`viaje/__init__.py`, `dashboard/premios.py`,
+  `dashboard/validar.py`, `site/mascotas.js`).
+- **B2 Baja en la web** con el orden nuevo, personal y grupo, distancia fija, y la actividad mínima para sello y pueblos.
+- **B3 Pantalla**: mapa grande con etapas, mapa chico, Hoy; «Hacer esta etapa» y «Repetir»; al entrar a un grupo, «Van en la etapa 5 de 9; si llegas con ellos, ganas ese sello».
+- **B4 Premios de Baja**: tres bailes, correcaminos y las prendas; escenas de llegada.
+- → **Publicar apagado y prender a Pedro** (con su permiso en ese momento). Prueba Baja mientras sigue lo demás.
+- **C1 Camino** y **Y1 Yucatán y Holanda** al orden nuevo: mapas en circuito, pueblos en otro orden, escenas revisadas. Solo para quien lo tenga prendido.
+- **V1 Km de toda la vida.** No depende de lo demás; también con el interruptor.
+- → Pedro prueba todo. Simulación corta con viajes a medias, y se prende para todos.
+- **L1 Limpieza**: se quita lo viejo (niveles, recomendaciones, «regreso», arranque automático viejo) y el interruptor.
+
+## Riesgos
+
+- **Prender a alguien que va a media ruta**: se prueba con una base inventada que tenga cada caso, prendiendo y apagando. Nada de datos reales.
+- **Dos modos a la vez** cuestan más pruebas; por eso lo viejo se quita en cuanto todos estén en lo nuevo.
+- **Mapas de circuito**: el mapa de hoy dibuja cada ruta desde el inicio; hay que probar que una etapa pueda empezar en otra ciudad.
+- **Apps nativas ya instaladas**: tienen que seguir funcionando con las rutas nuevas sin actualizarse; se revisa contra `docs/CONTRATO_APP.md` en O1.
