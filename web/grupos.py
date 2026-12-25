@@ -427,7 +427,7 @@ def _avisar_entrada(request: Request, db: Session, usuario: Usuario, grupo: Grup
 def _liga_muerta(request: Request, usuario, token: str):
     """The «no existe o ya venció» page for someone signed in. It forgets the remembered link: otherwise Inicio keeps sending the person back
     to this dead page (a link that expired while they were signing up)."""
-    resp = render(request, "grupo_unirse.html", status=404, atleta=usuario, pref="", estado="invalida", grupo=None, token=token)
+    resp = render(request, "grupo_unirse.html", status=404, atleta=usuario, pref="", estado="invalida", grupo=None, token=token, dias_liga=DIAS_LIGA)
     resp.delete_cookie(oauth.COOKIE_VOLVER, path="/")
     return resp
 
@@ -436,7 +436,7 @@ def _liga_muerta(request: Request, usuario, token: str):
 def unirse_get(token: str, request: Request, usuario=Depends(actual), db: Session = Depends(get_db)):
     if usuario is None:   # remember the link: it survives sign-up and the first-start steps (web/oauth.py `LIGA_GRUPO`)
         if liga_vigente(db, token) is None:   # a dead link says so BEFORE the person signs up, and is not remembered
-            return render(request, "grupo_unirse.html", status=404, atleta=None, pref="", estado="invalida", grupo=None, token=token)
+            return render(request, "grupo_unirse.html", status=404, atleta=None, pref="", estado="invalida", grupo=None, token=token, dias_liga=DIAS_LIGA)
         resp = RedirectResponse("/entrar", 303)
         ruta = f"/grupos/unirse/{token}"
         if oauth.LIGA_GRUPO.fullmatch(ruta):
@@ -472,12 +472,12 @@ def unirse_post(token: str, request: Request, form=Depends(formulario), usuario=
         return sin_sesion()
     inv = liga_vigente(db, token)
     if inv is None:
-        return render(request, "grupo_unirse.html", status=404, atleta=usuario, pref="", estado="invalida", grupo=None, token=token)
+        return render(request, "grupo_unirse.html", status=404, atleta=usuario, pref="", estado="invalida", grupo=None, token=token, dias_liga=DIAS_LIGA)
     grupo = db.get(Grupo, inv.grupo_id)
     if permisos.es_miembro(db, usuario, grupo.id):
         return RedirectResponse(f"/grupos/{grupo.id}", 303)
     if _cerrado_a(db, usuario, grupo):
-        return render(request, "grupo_unirse.html", status=404, atleta=usuario, pref="", estado="invalida", grupo=None, token=token)
+        return render(request, "grupo_unirse.html", status=404, atleta=usuario, pref="", estado="invalida", grupo=None, token=token, dias_liga=DIAS_LIGA)
 
     def rechazo(estado):
         return render(request, "grupo_unirse.html", status=403, atleta=usuario, pref="", estado=estado, grupo=grupo, token=token,

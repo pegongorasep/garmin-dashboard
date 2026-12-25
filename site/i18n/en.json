@@ -1143,7 +1143,7 @@
 "sitio.ts.carrera": "You ran your {marca} in {tiempo}",
 "sitio.ts.carrera_km": "You ran a {km} km race in {tiempo}",
 "sitio.ts.carrera_km_mi": "You ran a {km} mi race in {tiempo}",
-"sitio.ts.cerrar": "Dismiss",
+"sitio.ts.cerrar": "Hide",
 "sitio.ts.cifras": "{km} km · {t}",
 "sitio.ts.cifras_mi": "{km} mi · {t}",
 "sitio.ts.completa": "Week complete!",

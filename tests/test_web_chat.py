@@ -276,3 +276,10 @@ def test_group_page_make_admin_asks_first_and_buttons_name_the_person(web_ctx):
     assert 'data-confirmar="¿Hacer administrador a' in html and "TAMBIÉN" in html
     assert 'aria-label="Hacer administrador a ' in html and 'aria-label="Quitar a ' in html
     assert 'class="fila-acc"' in html
+
+
+def test_invalid_invitation_page_says_the_real_number_of_days(web_ctx):
+    from web.grupos import DIAS_LIGA
+    a, b, c, gid = tres(web_ctx)
+    texto = c.get("/grupos/unirse/no-existe").text
+    assert f"duran {DIAS_LIGA} días" in texto
