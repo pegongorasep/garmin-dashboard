@@ -82,7 +82,16 @@ function tarjetaEstaSemana(d, s) {
   const comp = comparacion(s);
   if (comp) c.append(h("p", { class: "nota" }, comp));
   c.append(calendarioSemana(d, s));
+  c.append(glosarioSemana());
   return c;
+}
+
+/** One collapsed «¿Qué significa?» at the bottom of the Semana card: the plan words a beginner meets.
+ *  Closed by default, so nothing changes height until it is opened. */
+function glosarioSemana() {
+  const terminos = ["z2", "calidad", "descarga", "lpm", "carga"];
+  const lineas = terminos.map((t) => h("p", { class: "nota" }, T(`sitio.glos.${t}`)));
+  return DS.desplegable({ titulo: T("sitio.glos.titulo"), liga: true }, ...lineas);
 }
 
 const diaTexto = (x) => {
