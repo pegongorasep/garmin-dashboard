@@ -599,8 +599,8 @@ function cambiarBoton(v, grupo, textoClave) {
   return h("button", { type: "button", class: "vr-cambiar boton sec", onclick: alTocar }, texto);
 }
 
-/** First week of a route the group chose: «Cambiar de ruta» for who may change it, the line saying who to ask for the rest (same slot as the
- *  auto-start notice, which never shows together with it). */
+/** First week of a route the group chose: «Cambiar de ruta» for who may change it, the line saying who to ask for the rest.
+ *  Same slot as the auto-start notice, which never shows together with it. */
 function cambioSemana(v, grupo, llego) {
   if (!grupo || llego || !v.cambiar_semana) return [];
   if (v.es_admin) return [cambiarBoton(v, grupo, "sitio.viaje.abandonar")];

@@ -147,5 +147,5 @@ def test_hoy_group_card_first_week_of_a_chosen_route_says_who_can_change_it(m): 
     assert otro["cambiar_semana"] and "es_admin" not in otro and otro["admin_nombre"].startswith("Ana")
     api = m.ver("Beto").json()
     assert api["admin_nombre"].startswith("Ana")
-    m.dia(35)   # past the first week: neither
+    m.dia(30)   # past the first week: neither
     assert "cambiar_semana" not in m.cl["Beto"].get("/data.json").json()["ui"]["viajes_grupo"][0]

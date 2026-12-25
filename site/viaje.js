@@ -821,7 +821,9 @@ const VIAJE = (() => {
         corredores, quien, kmAntes: kmAntesGrupo(quien), paso: "sitio.viaje.g_paso", sola,
         repetir: (t, x, volver) => verEscena(t, x, { quien, grupo: true, ...enEscena(x), volver }),
         menu: puede && d.es_admin !== false ? () => menuAbandonar(true, abandonar) : null,
-        cambiar: d.cambiar_semana ? () => cambiarVisible(puede && d.es_admin !== false, abandonar, d.admin_nombre) : null,
+        cambiar: d.cambiar_semana
+          ? () => cambiarVisible(puede && d.es_admin !== false, abandonar, d.admin_nombre)
+          : null,
         llegada: llego ? llegada : null,
         titulo: T(tituloKey),
         sub: mirando ? d.textos.mirando : T(subKey()),
