@@ -412,3 +412,4 @@ form:has(input[name="objetivo"][value="carrera"]:checked) .pn-carrera { display:
 .aj-fila { display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); min-height: 52px; padding: 0 var(--space-16); color: var(--ink); text-decoration: none; font: 400 var(--text-m)/20px var(--font-sans); }
 .aj-fila:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .aj-ir { color: var(--muted); }
+.notif-guardado { min-width: 8em; color: var(--ok, var(--muted)); }   /* reserved next to the button: «Guardado.» never moves anything */

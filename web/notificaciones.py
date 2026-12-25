@@ -70,7 +70,7 @@ def tipos(request: Request, form=Depends(formulario), usuario=Depends(actual), d
         if form.get(t) != "1":
             db.add(NotificacionApagada(usuario_id=usuario.id, tipo=t))
     db.commit()
-    return RedirectResponse("/notificaciones?ok=tipos", 303)
+    return RedirectResponse("/notificaciones?ok=tipos#notif-tipos", 303)
 
 
 @router.post("/notificaciones/pausa")

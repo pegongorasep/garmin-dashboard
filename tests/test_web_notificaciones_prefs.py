@@ -141,3 +141,15 @@ def test_sessions_reminder_only_for_people_with_a_plan(web_ctx):
         db.add(Ajustes(usuario_id=uid(web_ctx), config={}))
         db.commit()
     assert 'name="semana"' in cl.get("/notificaciones").text
+
+
+def test_saved_notice_of_the_types_sits_next_to_its_button_in_a_reserved_slot(web_ctx):
+    """Sim6 B4: «Guardado.» was at the top of the page, far from the Guardar button of the types card."""
+    cl = sesion_grupos(web_ctx, "a@x.com")
+    r = cl.post("/notificaciones/tipos", data={"csrf": csrf(cl), "grupo": "1"})
+    assert r.headers["location"] == "/notificaciones?ok=tipos#notif-tipos"
+    antes = cl.get("/notificaciones").text
+    despues = cl.get("/notificaciones?ok=tipos").text
+    forma = lambda html: html.split('action="/notificaciones/tipos"')[1].split("</form>")[0]   # noqa: E731
+    assert 'class="notif-guardado"' in forma(antes) and "Guardado." not in forma(antes)   # the slot exists before saving: no height change
+    assert "Guardado." in forma(despues) and despues.count("Guardado.") == 1
