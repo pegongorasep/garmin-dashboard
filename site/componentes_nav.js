@@ -230,13 +230,22 @@
         if (card) card.llenar(x);
       }
     };
+    // «center» is computed by hand: the strip's own scrollLeft, so it works the same after a repaint, on any phone and before fonts settle
+    const mostrarTarjeta = (card, inline) => {
+      if (inline === "center" && caja.clientWidth > 0) {
+        const centro = card.offsetLeft - (caja.clientWidth - card.offsetWidth) / 2;
+        caja.scrollLeft = Math.max(0, Math.min(centro, caja.scrollWidth - caja.clientWidth));
+      } else if (card.scrollIntoView) {
+        card.scrollIntoView({ inline, block: "nearest" });
+      }
+    };
     caja.poner = (id, inline = "center") => {
       caja.dataset.actual = id;
       for (const card of tarjetas) {
         const on = card.dataset.id === id;
         card.setAttribute("aria-selected", String(on));
         card.tabIndex = on ? 0 : -1;
-        if (on && card.scrollIntoView) card.scrollIntoView({ inline, block: "nearest" });
+        if (on) mostrarTarjeta(card, inline);
       }
       caja.actualizarBordes();
     };
