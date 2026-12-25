@@ -580,7 +580,7 @@ def quitar(gid: int, uid: int, request: Request, form=Depends(formulario), usuar
         return Response(status_code=404)
     if p[0].creado_por == uid:
         return Response(status_code=403)   # the creator can't be removed
-    _salir(db, gid, uid, motivo="quitado")
+    _salir(db, gid, uid, linea=True, motivo="quitado")   # the chat says «X salió del grupo»: neutral, no blame
     anular_ligas(db, gid)
     db.commit()
     return RedirectResponse(f"/grupos/{gid}", 303)

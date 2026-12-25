@@ -79,6 +79,19 @@ def test_quitar_y_salir(web_ctx):
         assert db.get(Grupo, gid) is None and db.query(InvitacionGrupo).count() == 0
 
 
+def test_removing_a_member_writes_the_same_neutral_left_line(web_ctx):
+    from web.modelos import ChatMensaje
+    a, b = (sesion(web_ctx, f"{x}@x.com") for x in "ab")
+    gid = crear(a)
+    post(b, f"/grupos/unirse/{liga(a, gid)}")
+    with web_ctx.sesiones() as db:
+        ub = db.query(Usuario).filter_by(correo="b@x.com").one().id
+    assert post(a, f"/grupos/{gid}/quitar/{ub}").status_code == 303
+    with web_ctx.sesiones() as db:
+        lineas = [m for m in db.query(ChatMensaje).filter_by(grupo_id=gid) if (m.dato or {}).get("tipo") == "salio"]
+        assert len(lineas) == 1 and lineas[0].autor_id == ub
+
+
 def test_cambiar_el_nombre_solo_el_admin(web_ctx):
     a, b, c = (sesion(web_ctx, f"{x}@x.com") for x in "abc")
     gid = crear(a)
