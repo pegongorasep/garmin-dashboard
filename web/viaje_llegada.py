@@ -77,9 +77,12 @@ def de(db: Session, usuario_id: int, clave: str, hoy: date, idioma: str = "es") 
     yo = SimpleNamespace(state=SimpleNamespace(idioma=idioma))   # `viaje._sello` only reads the language of the request
     sello = {**web_viaje._sello(yo, pais, ruta, fila.ruta, fila, hoy, grupo=grupo, con_regreso=True), "fecha": "", "detalle": ""}   # no dates in the data.json
     en_orden = {"escena": f"llegada-{ruta['paradas'][-1]['id']}"} if fila.pais in orden.TRIPS else {}   # the scene of the place it reaches (an ordered trip)
-    if fila.pais in orden.TRIPS and any(e["goal"] for e in orden.load(fila.pais)["stages"] if e["id"] == datos_viaje.ruta_base(fila.ruta)):
+    etapas = orden.load(fila.pais)["stages"] if fila.pais in orden.TRIPS else []
+    if any(e["goal"] for e in etapas if e["id"] == datos_viaje.ruta_base(fila.ruta)):
         # the arrival at a goal is the big festejo and leads to the two choices (follow on / another trip), which wait on the trip page
         en_orden = {**en_orden, "meta": True, "href_viaje": "#viaje/mio" if clave == "p" else f"#juntos/{clave[1:]}/viaje"}
+        if etapas[-1]["id"] == datos_viaje.ruta_base(fila.ruta):
+            en_orden["fin"] = True   # the last goal of the trip: there is no next goal, only another trip or another lap
     return {**en_orden, "id": id_de(clave, fila.ruta, sentido, veces), "ruta": ruta["nombre"], "ruta_id": fila.ruta, "sentido": sentido, "veces": veces, "sello": sello,
             "href_pasaporte": HREF_PASAPORTE, "premios": [*_premios(db, usuario_id, fila.pais, fila.ultima or fila.fecha, idioma),
                                                                                                     *_desbloqueo(db, usuario_id, clave, fila.ruta, fila.pais, idioma)]}
