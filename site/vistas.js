@@ -175,8 +175,8 @@ const selBotonMenu = () => `#encabezado [aria-label="${T("sitio.ds.menu")}"]`;
 /** Ícono de cada liga del menú ☰ (si ui.menu trae `icono`, gana el suyo). */
 const ICONO_MENU = {
   "/instalar?ver=1": "descarga",
-  "/ajustes": "editar",
-  "/ajustes/inicio": "editar",
+  "/ajustes": "engrane",
+  "/ajustes/inicio": "engrane",
   "/aprende": "ayuda",
   "/salir": "salida",
   "/admin": "personas",
