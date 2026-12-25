@@ -42,11 +42,17 @@ def _zona_de(ruta_id: str, grupo: bool) -> str | None:
 
 
 def _aportes(db: Session, uid: int) -> list[tuple[int, str, int | None, float]]:
-    """[(tramo_id, zone, group id or None, km)] for the tramos the person reaches NOW (personal and current groups). A fixed number of queries
-    (personal tramos, group tramos, 2 for activities)."""
+    """[(tramo_id, zone, group id or None, km)] for the tramos the person reaches NOW (personal and current groups; a group tramo carries the km
+    of its owner, any member). A fixed number of queries (personal tramos, group tramos, 2 for activities)."""
+    return [a[:4] for a in _calcular(db, uid, False)]
+
+
+def _calcular(db: Session, uid: int, solo_mios: bool) -> list[tuple[int, str, int | None, float, str]]:
+    """[(tramo_id, zone, group id or None, km, route id)]; `solo_mios`: of the group tramos only the person's own (their km, not the group's)."""
     propios = db.scalars(sa.select(ViajeTramo).join(Viaje, Viaje.id == ViajeTramo.viaje_id).where(Viaje.usuario_id == uid)).all()
-    de_grupo = db.execute(sa.select(ViajeTramo, MiembroGrupo.unido, Viaje.grupo_id).join(Viaje, Viaje.id == ViajeTramo.viaje_id).join(
-        MiembroGrupo, sa.and_(MiembroGrupo.grupo_id == Viaje.grupo_id, MiembroGrupo.usuario_id == uid))).all()
+    consulta = sa.select(ViajeTramo, MiembroGrupo.unido, Viaje.grupo_id).join(Viaje, Viaje.id == ViajeTramo.viaje_id).join(
+        MiembroGrupo, sa.and_(MiembroGrupo.grupo_id == Viaje.grupo_id, MiembroGrupo.usuario_id == uid))
+    de_grupo = db.execute(consulta.where(ViajeTramo.usuario_id == uid) if solo_mios else consulta).all()
     trabajos = [(t, False, None, None) for t in propios] + [(t, True, unido.date(), gid) for t, unido, gid in de_grupo]
     de = lambda t, grupo: t.usuario_id if grupo else uid   # noqa: E731 - whose activities fill the tramo (None: deleted account)
     gente = {de(t, g) for t, g, _, _ in trabajos} - {None}
@@ -63,7 +69,7 @@ def _aportes(db: Session, uid: int) -> list[tuple[int, str, int | None, float]]:
         if grupo and t.desde < unido:
             antes = sum(k for f, k in v.eventos_netos(mias, t.desde, descuento) if f < unido)
             total = max(0.0, total - antes)
-        out.append((t.id, zona, gid, total))
+        out.append((t.id, zona, gid, total, t.ruta))
     return out
 
 
@@ -106,33 +112,33 @@ def alcanzados_por_zona(db: Session, uid: int) -> dict[str, set]:
     return _alcanzados_todas(db, uid)
 
 
-def _antes(a: tuple[date, str], b: tuple[date, str]) -> tuple[date, str]:
-    """The earlier of two (day, origin) pairs; on the same day the personal origin wins (so a tie never silences a personal prize)."""
+def _antes(a: tuple, b: tuple) -> tuple:
+    """The earlier of two (day, origin, route) triples; on the same day the personal origin wins (so a tie never silences a personal prize)."""
     return min(a, b, key=lambda x: (x[0], x[1] != "p", x[1]))
 
 
-def _fechas_y_origenes(db: Session, uid: int) -> dict[tuple[str, str], tuple[date, str]]:
-    """{(zone, prize key): (the day the person earned it, the origin that gave it: «p» or «g<id>»)}: the day her Nth point was reached (N = what
+def _fechas_y_origenes(db: Session, uid: int) -> dict[tuple[str, str], tuple[date, str, str]]:
+    """{(zone, prize key): (the day the person earned it, the origin that gave it: «p» or «g<id>», the route of that trip)}: the day her Nth point was reached (N = what
     the prize asks, `puntos_para`) and, for the gold stamp, the day the last destination was reached. A point is dated by the first time she
     reached it (`PasoLugar` or a stamp's date, any origin) and belongs to the origin of that first time. Prizes she does not qualify for are
     absent. Two queries."""
-    lugares: dict[str, dict[str, tuple[date, str]]] = {}
-    rutas: dict[str, dict[str, tuple[date, str]]] = {}
+    lugares: dict[str, dict[str, tuple[date, str, str]]] = {}
+    rutas: dict[str, dict[str, tuple[date, str, str]]] = {}
 
-    def anotar(donde: dict, pais: str, llave: str, fecha, clave: str) -> None:
-        par = (fecha, clave)
+    def anotar(donde: dict, pais: str, llave: str, fecha, clave: str, ruta: str) -> None:
+        par = (fecha, clave, datos_viaje.ruta_base(ruta))
         donde.setdefault(pais, {})[llave] = _antes(par, donde[pais][llave]) if llave in donde.get(pais, {}) else par
 
-    for pais, lugar, clave, fecha in db.execute(sa.select(PasoLugar.pais, PasoLugar.lugar, PasoLugar.clave, PasoLugar.fecha)
-                                                .where(PasoLugar.usuario_id == uid)):
-        anotar(lugares, pais, lugar, fecha, clave)
+    for pais, lugar, clave, fecha, ruta in db.execute(sa.select(PasoLugar.pais, PasoLugar.lugar, PasoLugar.clave, PasoLugar.fecha, PasoLugar.ruta)
+                                                      .where(PasoLugar.usuario_id == uid)):
+        anotar(lugares, pais, lugar, fecha, clave, ruta)
     for pais, ruta, clave, fecha in db.execute(sa.select(Sello.pais, Sello.ruta, Sello.clave, Sello.fecha).where(Sello.usuario_id == uid, Sello.idas >= 1)):
-        anotar(rutas, pais, datos_viaje.ruta_base(ruta), fecha, clave)
+        anotar(rutas, pais, datos_viaje.ruta_base(ruta), fecha, clave, ruta)
         _, r = datos_viaje.buscar_ruta(ruta, grupo=clave != "p")
         if r is not None:
-            anotar(lugares, pais, r["paradas"][-1]["id"], fecha, clave)
-    out: dict[tuple[str, str], tuple[date, str]] = {}
-    orden = lambda par: (par[0], par[1] != "p", par[1])   # noqa: E731
+            anotar(lugares, pais, r["paradas"][-1]["id"], fecha, clave, ruta)
+    out: dict[tuple[str, str], tuple[date, str, str]] = {}
+    orden = lambda par: (par[0], par[1] != "p", par[1], par[2])   # noqa: E731
     for zona in datos_viaje.PAISES:
         d = datos_viaje.cargar(zona)
         pares = sorted(rutas.get(zona, {}).values(), key=orden) if d["tipo"] == "region" else sorted(
@@ -142,43 +148,45 @@ def _fechas_y_origenes(db: Session, uid: int) -> dict[tuple[str, str], tuple[dat
                 out[(zona, clave)] = pares[necesita - 1]
         destinos = motor.destinos(zona)
         if destinos <= set(lugares.get(zona, {})):
-            out[(zona, "oro")] = max((lugares[zona][x] for x in destinos), key=lambda par: (par[0], par[1] == "p", par[1]))
+            out[(zona, "oro")] = max((lugares[zona][x] for x in destinos), key=lambda par: (par[0], par[1] == "p", par[1], par[2]))
     return out
 
 
 def fechas_de_premios(db: Session, uid: int) -> dict[tuple[str, str], date]:
     """{(zone, prize key): the day the person earned it} (see `_fechas_y_origenes`). Two queries."""
-    return {k: fecha for k, (fecha, _) in _fechas_y_origenes(db, uid).items()}
+    return {k: par[0] for k, par in _fechas_y_origenes(db, uid).items()}
 
 
 def origenes_de_premios(db: Session, uid: int) -> dict[tuple[str, str], str]:
     """{(zone, prize key): «p» or «g<id>»}: the trip whose point or arrival unlocked each prize the person qualifies for."""
-    return {k: clave for k, (_, clave) in _fechas_y_origenes(db, uid).items()}
+    return {k: par[1] for k, par in _fechas_y_origenes(db, uid).items()}
 
 
-def grupos_sin_km(db: Session, uid: int) -> set[int]:
-    """The ids of the groups where the person has a trip but has put in 0 km (their km in that trip, whatever the zone or their other trips): what
-    that trip gave is not celebrated by them (a member who walked nothing still keeps the stamp and the places, but the festejo is for who earned
-    them). Fresh, not from the receipts."""
-    total: dict[int, float] = {}
-    for _, _, gid, km in _aportes(db, uid):
+def viajes_sin_km(db: Session, uid: int) -> set[tuple[int, str]]:
+    """{(group id, route id)} of the group trips where the person has their own tramo but put in 0 km (THEIR km, not the group's; per trip: the
+    route, any direction). What that trip gave is not celebrated by them (a member who walked nothing still keeps the stamp and the places, but
+    the festejo is for who earned them); walking later in another trip does not forgive it. Fresh, not from the receipts."""
+    total: dict[tuple[int, str], float] = {}
+    for _, _, gid, km, ruta in _calcular(db, uid, True):
         if gid is not None:
-            total[gid] = total.get(gid, 0.0) + km
-    return {g for g, km in total.items() if km <= 0.0}
+            llave = (gid, datos_viaje.ruta_base(ruta))
+            total[llave] = total.get(llave, 0.0) + km
+    return {k for k, km in total.items() if km <= 0.0}
 
 
 def silenciados(db: Session, uid: int) -> tuple[set[tuple[str, str]], set[tuple[str, str]]]:
     """(prizes, places) the person does not celebrate: {(zone, prize key)} and {(zone, place id)} that came from a group trip where they put in
-    0 km. Their personal ones, and those of other groups where they did put km in, are never here."""
-    grupos = {f"g{g}" for g in grupos_sin_km(db, uid)}
-    if not grupos:
+    0 km. Their personal ones, and those of other trips where they did put km in, are never here."""
+    mudos = {(f"g{g}", ruta) for g, ruta in viajes_sin_km(db, uid)}
+    if not mudos:
         return set(), set()
-    prizes = {k for k, origen in origenes_de_premios(db, uid).items() if origen in grupos}
-    primeros: dict[tuple[str, str], tuple[date, str]] = {}
-    for pais, lugar, clave, fecha in db.execute(sa.select(PasoLugar.pais, PasoLugar.lugar, PasoLugar.clave, PasoLugar.fecha)
-                                                .where(PasoLugar.usuario_id == uid)):
-        primeros[(pais, lugar)] = _antes((fecha, clave), primeros[(pais, lugar)]) if (pais, lugar) in primeros else (fecha, clave)
-    return prizes, {k for k, (_, clave) in primeros.items() if clave in grupos}
+    prizes = {k for k, par in _fechas_y_origenes(db, uid).items() if (par[1], par[2]) in mudos}
+    primeros: dict[tuple[str, str], tuple] = {}
+    for pais, lugar, clave, fecha, ruta in db.execute(sa.select(PasoLugar.pais, PasoLugar.lugar, PasoLugar.clave, PasoLugar.fecha, PasoLugar.ruta)
+                                                      .where(PasoLugar.usuario_id == uid)):
+        par = (fecha, clave, datos_viaje.ruta_base(ruta))
+        primeros[(pais, lugar)] = _antes(par, primeros[(pais, lugar)]) if (pais, lugar) in primeros else par
+    return prizes, {k for k, (_, clave, ruta) in primeros.items() if (clave, ruta) in mudos}
 
 
 def alcanzados(db: Session, uid: int, zona: str) -> set:

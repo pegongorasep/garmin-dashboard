@@ -197,6 +197,8 @@ def _json(request: Request, usuario: Usuario, admin: bool, m: ChatMensaje, autor
 
 def juntar_bailes(db: Session, gid: int, filas: list[ChatMensaje], idioma: str, activos: set[int] | None = None) -> dict:
     """When every active member of the group won the same dance, those lines become ONE («Todos ganaron un baile nuevo: Jarana 1»).
+    Lines of members for whom the dance is not new from THIS group's trip (it came from another trip, or they put 0 km in this one) are hidden and do
+    not count toward «everyone»: «Todos» is said only when every active member really earned it here.
     -> {message id: None (hidden) | text (the last line of the set, said for all)}; empty when no dance was won by everyone."""
     if activos is None:
         activos = {u for (u,) in db.execute(select(MiembroGrupo.usuario_id).where(MiembroGrupo.grupo_id == gid, MiembroGrupo.pausado.is_(False)))}
@@ -206,7 +208,19 @@ def juntar_bailes(db: Session, gid: int, filas: list[ChatMensaje], idioma: str, 
         if m.tipo == "auto" and not m.borrado and d.get("tipo") == "premio" and str(d.get("clave")).startswith("baile") and m.autor_id:
             por_baile.setdefault((d.get("zona"), d.get("clave")), []).append(m)
     salida: dict = {}
-    for (zona, clave), msgs in por_baile.items():
+    memo: dict[int, tuple[dict, set]] = {}
+
+    def ganado_aqui(uid: int, zona: str, clave: str) -> bool:
+        if uid not in memo:
+            memo[uid] = (premios.origenes_de_premios(db, uid), premios.silenciados(db, uid)[0])
+        origenes, mudos = memo[uid]
+        return origenes.get((zona, clave), f"g{gid}") == f"g{gid}" and (zona, clave) not in mudos
+
+    for (zona, clave), todos in por_baile.items():
+        msgs = [m for m in todos if ganado_aqui(m.autor_id, zona, clave)]
+        for m in todos:
+            if m not in msgs:
+                salida[m.id] = None
         if len(activos) < 2 or {m.autor_id for m in msgs} != activos or zona not in datos_viaje.PAISES:
             continue
         baile = i18n.t(f"monito.baile.{zona}", idioma, n=clave[-1])

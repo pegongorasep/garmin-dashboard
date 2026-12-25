@@ -6,7 +6,7 @@ import sqlalchemy as sa
 from ayudas import listo
 from test_web_premios import HOY, corre, grupo, llega, usuario
 from web import chat, premios
-from web.modelos import ChatMensaje, MiembroGrupo, Premio, Usuario
+from web.modelos import ChatMensaje, MiembroGrupo, Premio, Sello, Usuario
 
 
 def avisos_de(db, uid):
@@ -218,9 +218,31 @@ def test_away_summary_lists_at_most_six_lines_and_says_how_many_more():
     assert len(siete["lista"]) == 7 and siete["lista"][-1].startswith("Thing 6")
 
 
+def test_a_member_with_zero_km_is_not_in_the_everyone_line(web_ctx):
+    with web_ctx.sesiones() as db:
+        ana, beto, g = mundo(db)   # only Ana ran
+        premios.revisar_tras_actividad(db, ana, HOY)
+        filas = list(db.scalars(sa.select(ChatMensaje).where(ChatMensaje.clave.like("%:premio:yucatan:baile1")).order_by(ChatMensaje.id)))
+        textos = chat.juntar_bailes(db, g.id, filas, "es", {ana, beto})
+        assert textos == {next(f.id for f in filas if f.autor_id == beto): None}   # Beto's line hidden, nobody gets «Todos»
+
+
+def test_a_member_whose_dance_came_from_another_group_is_not_in_the_everyone_line(web_ctx):
+    with web_ctx.sesiones() as db:
+        ana, beto, g = mundo(db)
+        corre(db, beto, "2026-11-06", 5)
+        llega(db, beto, "izamal", clave="g999")   # Beto's first point was in another group, earlier
+        db.execute(sa.update(Sello).where(Sello.usuario_id == beto, Sello.clave == "g999").values(fecha=date(2026, 10, 1)))
+        premios.revisar_tras_actividad(db, ana, HOY)
+        filas = list(db.scalars(sa.select(ChatMensaje).where(ChatMensaje.clave.like("%:premio:yucatan:baile1")).order_by(ChatMensaje.id)))
+        textos = chat.juntar_bailes(db, g.id, filas, "es", {ana, beto})
+        assert "Todos ganaron un baile nuevo: Jarana 1" not in textos.values()
+
+
 def test_every_member_winning_the_same_dance_is_one_line(web_ctx):
     with web_ctx.sesiones() as db:
         ana, beto, g = mundo(db)
+        corre(db, beto, "2026-11-06", 5)   # both put km in
         premios.revisar_tras_actividad(db, ana, HOY)
         filas = list(db.scalars(sa.select(ChatMensaje).where(ChatMensaje.clave.like("%:premio:yucatan:baile1")).order_by(ChatMensaje.id)))
         assert len(filas) == 2
