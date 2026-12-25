@@ -24,6 +24,8 @@ def lineas(m):
 def entra(m, nombre):
     with m.ctx.sesiones() as db:
         m.nuevo(db, nombre)
+        from web import chat
+        chat.linea_de_membresia(db, m.gid, m.ids[nombre], "entro")   # a real join writes this line and then the trip line
         viaje_grupo.entra(db, m.gid, m.ids[nombre], D(2026, 11, 21), nuevo=True)
         db.commit()
 
@@ -42,7 +44,9 @@ def test_el_viaje_crece_si_entra_alguien_antes_de_la_primera_parada(web_ctx):
     d = m.ver().json()
     assert d["ruta"]["km"] == 240
     assert lineas(m) == [{"tipo": "crece", "km": 240.0, "pp": 80.0}]
-    assert "Carla entró: el viaje ahora mide 240 km, 80 por persona" in str(m.cl["Ana"].get(f"/api/grupos/{m.gid}/chat").json())
+    chat = str(m.cl["Ana"].get(f"/api/grupos/{m.gid}/chat").json())
+    assert "Carla entró: el viaje ahora mide 240 km (80 km por persona)" in chat
+    assert "Carla entró al grupo" not in chat   # ONE line per join: the plain one hides beside the trip line
 
 
 def test_despues_de_la_primera_parada_ya_no_cambia_y_el_chat_lo_dice(web_ctx):
@@ -51,7 +55,8 @@ def test_despues_de_la_primera_parada_ya_no_cambia_y_el_chat_lo_dice(web_ctx):
     m.corre("Ana", 21, primera(160.0) + 1)
     entra(m, "Carla")
     assert largos(m) == [160.0] and lineas(m) == [{"tipo": "fijo"}]
-    assert "ya no cambia" in str(m.cl["Ana"].get(f"/api/grupos/{m.gid}/chat").json())
+    chat = str(m.cl["Ana"].get(f"/api/grupos/{m.gid}/chat").json())
+    assert "Carla entró. Lo que haga cuenta para este viaje; el largo ya no cambia" in chat and "Carla entró al grupo" not in chat
     assert "arranca" not in m.ver().json()["textos"] or "crece" not in m.ver().json()["textos"]["arranca"]
 
 

@@ -230,6 +230,14 @@ def juntar_bailes(db: Session, gid: int, filas: list[ChatMensaje], idioma: str, 
     return salida
 
 
+def entradas_repetidas(filas: list[ChatMensaje]) -> set[int]:
+    """Ids of the «<name> joined the group» lines that sit right beside the «joined: the trip now measures…» / «no longer changes» line of the
+    same person (a join wrote both within the same second): the trip line already says «joined», so the plain one is not shown. Old rows too."""
+    viaje = [m for m in filas if m.tipo == "auto" and isinstance(m.dato, dict) and m.dato.get("tipo") in ("crece", "fijo") and m.autor_id]
+    return {m.id for m in filas if m.tipo == "auto" and isinstance(m.dato, dict) and m.dato.get("tipo") == "entro" and m.autor_id
+            and any(o.autor_id == m.autor_id and abs((o.creado - m.creado).total_seconds()) <= 60 for o in viaje)}
+
+
 def _lista_nombres(nombres: list[str], idioma: str) -> str:
     """«Maru», «Maru y Gaby», «Maru, Gaby y Toño»."""
     y = i18n.t("chat.auto.y", idioma)
@@ -289,6 +297,7 @@ def _armar_en(db: Session, request: Request, usuario: Usuario, gid: int, admin: 
     reacc = {mid: [{"emoji": e, "n": c[e], "mia": e in propias.get(mid, set())} for e in EMOJIS if e in c] for mid, c in cuenta.items()}
     noms = menciones.nombres(db, gid, set().union(*(menciones.ids_de(m.texto) for m in filas if m.tipo == "persona" and not m.borrado)) - ocultos.people)
     juntos = juntar_bailes(db, gid, [m for m in filas if m.autor_id not in pausados], request.state.idioma)
+    juntos |= {i: None for i in entradas_repetidas(filas)}
     visibles = []
     for m in sorted(filas, key=lambda x: (x.creado, x.id)):   # strictly by time: a line written late but dated earlier goes where it happened
         if (m.tipo == "auto" and m.autor_id in pausados) or ocultos.message(m) or (m.id in juntos and juntos[m.id] is None):
