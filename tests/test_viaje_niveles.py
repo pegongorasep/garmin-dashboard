@@ -161,7 +161,7 @@ def test_llegar_que_abre_niveles_dice_cuales_una_vez_y_repetir_no_dice_nada(web_
         with web_ctx.sesiones() as db:
             db.add(Sello(usuario_id=uid, pais="yucatan", ruta=ruta, clave="p", fecha=D(2026, 11, dia), idas=1))
             db.commit()
-            return [q for q in viaje_llegada.de(db, uid, "p", D(2026, 11, 20))["premios"] if q["clave"].startswith("abre_")]
+            return [q for q in viaje_llegada.de(db, uid, "p", D(2026, 11, dia))["premios"] if q["clave"].startswith("abre_")]
 
     uno = festejo("progreso", 1)   # level 1 opens 2 and 3; 2 was open: only Chichén Itzá is new
     assert [q["titulo"] for q in uno] == ["Desbloqueaste: Chichén Itzá"] and uno[0]["href"] == "#viaje/mio"
@@ -175,7 +175,7 @@ def test_el_festejo_de_un_viaje_de_grupo_nombra_al_grupo_y_su_escalera(web_ctx):
     from web import viaje_llegada
     m = Mundo(web_ctx, nombres=("Ana",))
     with m.ctx.sesiones() as db:
-        db.add(Sello(usuario_id=m.ids["Ana"], pais="yucatan", ruta="chichen", clave=f"g{m.gid}", fecha=D(2026, 11, 18), idas=1))
+        db.add(Sello(usuario_id=m.ids["Ana"], pais="yucatan", ruta="chichen", clave=f"g{m.gid}", fecha=D(2026, 11, 20), idas=1))   # an arrival is «new» only for a day
         db.commit()
         premios = viaje_llegada.de(db, m.ids["Ana"], f"g{m.gid}", D(2026, 11, 20))["premios"]
     assert [q["titulo"] for q in premios] == ["Desbloquearon: Campeche y Cancún"] and premios[0]["href"] == f"#juntos/{m.gid}/viaje"

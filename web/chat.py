@@ -283,7 +283,7 @@ def _armar(db: Session, request: Request, usuario: Usuario, gid: int, admin: boo
                    "dia": hora.local(m.creado, zona).date() - timedelta(days=1 if m.dato.get("ayer") else 0), "texto": j["texto"]}
                   for m, j in visibles if m.tipo == "auto" and isinstance(m.dato, dict) and m.dato.get("tipo") in ("corrida", "caminata")
                   and m.autor_id in autores and isinstance(m.dato.get("km"), (int, float))]
-    unidos = juntar_actividades(candidatos, request.state.idioma, hora.hoy_de(request.app.state.reloj, crudo))
+    unidos = juntar_actividades(candidatos, request.state.idioma, hora.hoy_de(ahora(), crudo))
     salida = []
     for m, j in visibles:
         if m.id in unidos and unidos[m.id] is None:
