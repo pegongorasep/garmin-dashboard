@@ -68,13 +68,11 @@ def _aportes(db: Session, uid: int) -> list[tuple[int, str, int | None, float]]:
 
 
 def zonas_sin_km(db: Session, uid: int) -> set[str]:
-    """The zones where the person is in a group trip but has put in 0 km into the group trips of that zone (the km of THEIR share of the route's
-    tramos of the group; personal km in the same zone do not count): nothing the group won there is celebrated by them (they keep the stamp and
-    the places, but the festejo is for who earned them). Fresh, not from the receipts."""
+    """The zones where the person has a trip (personal or of a group) but has put in 0 km: nothing won there is celebrated by them (a member of a
+    group trip who walked nothing still keeps the stamp and the places, but the festejo is for who earned them). Fresh, not from the receipts."""
     total: dict[str, float] = {}
-    for _, zona, gid, km in _aportes(db, uid):
-        if gid is not None:
-            total[zona] = total.get(zona, 0.0) + km
+    for _, zona, _, km in _aportes(db, uid):
+        total[zona] = total.get(zona, 0.0) + km
     return {z for z, km in total.items() if km <= 0.0}
 
 
