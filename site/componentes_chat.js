@@ -428,15 +428,22 @@
    *  trae los 20 mensajes) }. Only the arrow button expands or collapses; the messages react like in the full chat.
    *  El nodo trae `poner(mensajes, nuevos)` (guarda hasta 20; cerrado muestra los últimos cinco (lo que no cabe se corta arriba con
    *  desvanecido); abierto, todos y baja al final; `undefined` = no tocar los mensajes; `nuevos` = texto de «N nuevos», "" lo quita,
-   *  `undefined` no lo toca), `expandir(abierto)`, `expandido`, `ocupado(si)` (aria-busy), `caja`. */
+   *  `undefined` no lo toca), `expandir(abierto)`, `expandido`, `ocupado(si)` (aria-busy), `caja`.
+   *  «Ver anteriores» (`anteriores` = su texto, `hayAnteriores()` = si hay más, `alAnteriores()` = pide la página y vuelve a `poner`):
+   *  sale arriba de la lista abierta; con `nodo.verTodos = true` la lista abierta muestra todo lo que tiene (no solo los últimos 20). */
   const chatChico = ({
     mensajes = null, vacio = "", titulo = "", abrir = "", etiqueta = "", alAbrir, caja = {}, verMas = "", verMenos = "",
-    expandido = false, alExpandir, compacto = false,
+    expandido = false, alExpandir, compacto = false, anteriores = "", hayAnteriores, alAnteriores,
   } = {}) => {
     let abierto = false;
     let todos = null;
     // the messages work as in the full chat; only the arrow expands
     const lista = h("div", { class: "chc-lista", role: "region", "aria-label": etiqueta });
+    const botonAnteriores = !anteriores ? null : h("button", { type: "button", class: "boton sec chico", onclick: async (ev) => {
+      const boton = ev.currentTarget;
+      boton.disabled = true;
+      try { if (alAnteriores) await alAnteriores(); } finally { boton.disabled = false; }
+    } }, anteriores);
     const cajaNodo = chatCaja(caja);
     const nuevos = h("span", { class: "chc-nuevos", hidden: true });
     const btnAbrir = h("button", { type: "button", class: "chc-btn chc-abrir", "aria-label": abrir, onclick: () => alAbrir && alAbrir() },
@@ -458,14 +465,16 @@
     lista.addEventListener("transitionend", () => { if (abierto) lista.scrollTop = lista.scrollHeight; });
     const skeletonRow = (i) => h("div", { class: "chc-fila chc-esq" },
       esqueleto({ forma: "circulo", ancho: "2em", alto: "2em" }), esqueleto({ forma: "linea", ancho: `${[62, 44, 54][i]}%` }));
-    const pinta = () => {
+    const pinta = (conservar = false) => {
       const msgs = todos;
       if (msgs == null) {
         lista.replaceChildren(...[0, 1, 2].map(skeletonRow));
         return;
       }
       const eraEsq = !!lista.querySelector(".esq");
-      const ver = abierto ? msgs.slice(-20) : msgs.slice(-5);
+      const ver = abierto ? (nodo.verTodos ? msgs : msgs.slice(-20)) : msgs.slice(-5);
+      const hayMas = abierto && botonAnteriores && hayAnteriores && hayAnteriores();
+      const filaAnteriores = hayMas ? [h("div", { class: "chc-ant" }, botonAnteriores)] : [];
       const row = (n, i) => {
         // se agrupa sobre lo que se ve: el primero visible siempre trae nombre y foto
         const clave = n.dataset && n.dataset.autor;
@@ -474,11 +483,14 @@
         const tipo = isAuto ? " chc-aviso" : (clave && clave === ant ? " chc-sigue" : "");
         return h("div", { class: `chc-fila${tipo}${n.querySelector && n.querySelector(".cb-foto") ? " chc-foto" : ""}` }, n);
       };
-      lista.replaceChildren(...(ver.length ? ver.map(row) : [h("p", { class: "chc-vacio" }, vacio)]));
+      const alto = lista.scrollHeight, arriba = lista.scrollTop;
+      lista.replaceChildren(...filaAnteriores, ...(ver.length ? ver.map(row) : [h("p", { class: "chc-vacio" }, vacio)]));
       if (eraEsq) [...lista.children].forEach((n) => n.classList.add("esq-entra"));
-      if (abierto) lista.scrollTop = lista.scrollHeight;
+      // older messages were added on top: the view does not jump
+      if (abierto && conservar) lista.scrollTop = arriba + (lista.scrollHeight - alto);
+      else if (abierto) lista.scrollTop = lista.scrollHeight;
     };
-    nodo.poner = (msgs, textoNuevos) => {
+    nodo.poner = (msgs, textoNuevos, conservar = false) => {
       if (textoNuevos != null) {   // `textoNuevos` = «N nuevos»: el globito lleva solo el número y el texto completo va en aria-label
         const count = (String(textoNuevos).match(/\d+/) || [""])[0];
         nuevos.textContent = count;
@@ -493,7 +505,7 @@
       }
       if (msgs !== undefined) {
         todos = msgs;
-        pinta();
+        pinta(conservar);
       }
     };
     nodo.expandir = (si, sinAviso) => {
@@ -514,6 +526,7 @@
       else lista.removeAttribute("aria-busy");
     };
     nodo.expandido = false;
+    nodo.verTodos = false;
     nodo.poner(mensajes);
     if (expandido) nodo.expandir(true, true);
     return nodo;

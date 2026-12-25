@@ -234,6 +234,11 @@ const U = (() => {
 
 /** Like T, for texts that carry a converted distance: with miles it reads the `<key>_mi` text (the label says «mi», not «km»). */
 const Tm = (clave, vars) => T(U.mi() ? `${clave}_mi` : clave, vars);
+/** «Tu corrida más larga hasta hoy: 8.2 km» from `{tipo, km}` (Python decided it is the longest ever). */
+const textoMasLarga = (m) => {
+  const clave = m.tipo === "caminata" ? "sitio.mas_larga.caminata" : "sitio.mas_larga.corrida";
+  return Tm(clave, { km: fmt(U.dist(m.km)) });
+};
 
 function parseFecha(iso) {
   // "YYYY-MM-DD" como fecha local, sin saltos por zona horaria

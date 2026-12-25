@@ -1,6 +1,6 @@
 """Semanas del plan y de la vista: marcas, asignación, tarjetas de semana, resumen y retomar."""
 from dashboard import i18n, plan_i18n, semanal
-from dashboard.metricas import carga as mt_carga, carreras as mt_carreras, comun as mt_comun, semana as mt_semana
+from dashboard.metricas import carga as mt_carga, carreras as mt_carreras, comun as mt_comun, larga as mt_larga, semana as mt_semana
 from dashboard.i18n import tt
 from datetime import date, datetime, time, timedelta
 from dashboard.construir.actividades import actividades_del_dia, corrida_de_sesion, corrida_plana, historial_corridas, otras_del_dia
@@ -362,7 +362,9 @@ def tu_semana(hoy: date, data: dict, config: dict, plan: dict, semanas_hoy: list
     destacado = _record_semana(ini, fin, corridas)
     if not destacado:
         largas = [round((a.get("distance") or 0) / 1000, 1) for a in corridas_s]
-        if len(largas) >= 2 and max(largas) > 0:
+        if (km_record := mt_larga.de_semana(ini, fin, data, config)) is not None:   # the longest run ever (3+ before): told with one run too
+            destacado = {"tipo": "larga", "km": km_record, "record": True}
+        elif len(largas) >= 2 and max(largas) > 0:
             destacado = {"tipo": "larga", "km": max(largas)}
     if not destacado and total and p["hechas"] >= total:
         destacado = {"tipo": "completa"}
@@ -375,6 +377,46 @@ def tu_semana(hoy: date, data: dict, config: dict, plan: dict, semanas_hoy: list
                else {"km": st["km_todo"], "minutos": st.get("minutos_todo", st["minutos"])}),
             "corridas": st["corridas"], "dias_activos": dias_activos,
             "carrera": _carrera_semana(ini, fin, carreras), "destacado": destacado}
+
+
+DIAS_RECAP_MES = 7   # «Tu febrero» is told during the first 7 days of the next month
+
+
+def _mes_de(dia: date, atras: int = 0) -> tuple[date, date]:
+    """(first day, last day) of the month `atras` months before the one of `dia`."""
+    primero = dia.replace(day=1)
+    for _ in range(atras):
+        primero = (primero - timedelta(days=1)).replace(day=1)
+    siguiente = (primero + timedelta(days=32)).replace(day=1)
+    return primero, siguiente - timedelta(days=1)
+
+
+def tu_mes(hoy: date, data: dict, config: dict):
+    """«Tu febrero» (first `DIAS_RECAP_MES` days of a month): the month that just ended as the weekly card tells a week: `cuenta` («3 corridas y
+    1 caminata»), `dias_activos`, `km` and `minutos` (runs + walks), `larga` {tipo «corrida»|«caminata», km} (the longest run; with no runs the longest
+    walk), the stamps/arrivals count `llegadas` is added by the web. `vs` {mes, km} only when the month before had activity and this one covered more
+    km (never a line that sounds negative). None outside those days or with no activity in the month. Only numbers and month names."""
+    if hoy.day > DIAS_RECAP_MES:
+        return None
+    ini, fin = _mes_de(hoy, 1)
+    resumen = semanal.resumen_semana(ini, fin, data, config)
+    en_mes = [a for a in data["activities"] if mt_comun.classify(a, config) and ini <= mt_comun.day_of(a) <= fin]
+    if not en_mes:
+        return None
+    meses = i18n.csv("motor.meses_largos")
+    corridas = [round((a.get("distance") or 0) / 1000, 1) for a in en_mes if mt_comun.classify(a, config) == "run"]
+    caminatas = [round((a.get("distance") or 0) / 1000, 1) for a in en_mes if a["activityType"]["typeKey"] in semanal.WALK_TYPES]
+    larga = {"tipo": "corrida", "km": max(corridas)} if corridas and max(corridas) > 0 else \
+        {"tipo": "caminata", "km": max(caminatas)} if caminatas and max(caminatas) > 0 else None
+    salida = {"titulo": tt("motor.tu_mes", mes=meses[ini.month - 1]), "mes": ini.strftime("%Y-%m"), "cuenta": resumen["cuenta"],
+              "corridas": resumen["corridas"], "caminatas": resumen["caminatas"],
+              "dias_activos": len({mt_comun.day_of(a) for a in en_mes}), "km": resumen["km_todo"], "minutos": round(resumen["minutos_todo"]),
+              "larga": larga}
+    ini_a, fin_a = _mes_de(hoy, 2)
+    antes = semanal.resumen_semana(ini_a, fin_a, data, config)
+    if (antes["corridas"] or antes["caminatas"]) and resumen["km_todo"] - antes["km_todo"] >= 0.1:
+        salida["vs"] = {"mes": meses[ini_a.month - 1], "km": round(resumen["km_todo"] - antes["km_todo"], 1)}
+    return salida
 
 
 def _carrera_semana(ini: date, fin: date, carreras: list):

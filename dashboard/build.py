@@ -14,9 +14,11 @@ from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))   # se corre como archivo: la raíz del repo al path
 from dashboard import i18n  # noqa: E402
+from dashboard.metricas import carga as m_carga
 from dashboard.metricas import carreras as m_carreras
 from dashboard.metricas import corridas as m_corridas
 from dashboard.metricas import inbody as m_inbody
+from dashboard.metricas import larga as m_larga
 from dashboard.metricas import recuperacion as m_recuperacion
 from dashboard.metricas import semana as m_semana
 from dashboard.metricas import zonas as m_zonas
@@ -77,6 +79,7 @@ from dashboard.construir.semanas import (  # noqa: F401
     build_semana,
     resumen_semana_pasada,
     tu_semana,
+    tu_mes,
     SEMANAS_ANTES_PLAN,
     build_semanas,
     build_weeks,
@@ -285,6 +288,8 @@ def _build(data: dict, plan: dict, config: dict, ahora: datetime) -> dict:
     carreras_json = build_carreras(hoy, data, config)
     corridas_l = list(corridas_todas(data, config).values())
     tu_sem = tu_semana(hoy, data, config, plan, semanas_hoy, corridas_l, carreras_json)
+    tu_mes_ = tu_mes(hoy, data, config)
+    mas_larga = m_larga.de_hoy(hoy, data, config)
     salida = {
         "generado": ahora.isoformat(timespec="minutes"),
         "datos_al": datos_al,
@@ -296,6 +301,8 @@ def _build(data: dict, plan: dict, config: dict, ahora: datetime) -> dict:
                 "titular": titular_hoy(tarjeta, (semana_plan or {}).get("sessions"), manana_id, hoy),
                 "semana_pasada": sem_pasada, "retomar": retomar,
                 **({"tu_semana": tu_sem} if tu_sem else {}),
+                **({"tu_mes": tu_mes_} if tu_mes_ else {}),
+                **({"mas_larga": mas_larga} if mas_larga else {}),
                 **({"resultado_carrera": rc} if (rc := resultado_carrera(carreras_json)) else {})},
         "ultima_corrida": last_run(data, config, plan),
         "actividades_recientes": actividades_recientes(data, config, plan),
@@ -304,7 +311,7 @@ def _build(data: dict, plan: dict, config: dict, ahora: datetime) -> dict:
         **({"semana_libre": libres[-1], "semanas_libres": libres} if libres else {}),
         "racha": racha_json,
         "celebraciones": celebraciones(hoy, semanas_hoy, data.get("inbody"),
-                                       corridas_l, carreras_json, plan["start"]),
+                                       corridas_l, carreras_json, plan["start"], mas_larga),
         **({"cuenta_regresiva": cr} if (cr := cuenta_regresiva(hoy, config, carreras_json, semanas_hoy, semana_hoy_idx)) else {}),
         "plan": {"inicio": plan["start"], "semana_actual": n, "semanas_repetidas": repetidas,
                  "nivel": (plan.get("meta") or {}).get("nivel"), "largo": len(plan["weeks"]),
@@ -329,7 +336,8 @@ def _build(data: dict, plan: dict, config: dict, ahora: datetime) -> dict:
                      "numeros": build_numeros(hoy, filas, mejora["modo"], claves_p),
                      "dias": build_days(hoy, data)},
         "composicion": m_inbody.composicion(data.get("inbody")),
-        "ui": {**build_ui(config, plan, categorias_presentes(config, data)), "zonas_origen": zonas_origen, "pedir_nacimiento": m_zonas.pedir_nacimiento(config, reloj, zonas_g, zonas_p),
+        "ui": {**build_ui(config, plan, categorias_presentes(config, data)), "zonas_origen": zonas_origen,
+               "tiene_fc": any(m_carga.tiene_fc(a, data["details"]) for a in data["activities"]),   # no heart rate anywhere: the site hides the HR lines "pedir_nacimiento": m_zonas.pedir_nacimiento(config, reloj, zonas_g, zonas_p),
                **({"sugerir_fc_max": {"valor": sug_fc_max}} if (sug_fc_max := m_zonas.sugerir_fc_max(config, data["activities"], data["details"], hoy, reloj, zonas_g)) else {}),
                "avisos": huellas_avisos(
             tarjeta, aviso_fc,

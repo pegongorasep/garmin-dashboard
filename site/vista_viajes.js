@@ -156,6 +156,21 @@ const MAX_CHICO = 20;
 const pendientesChico = {};   // {grupoId: [message in flight]}: kept across repaints, so a failed message and its text are never lost
 const vistosChico = {};       // {grupoId: Set of message keys already painted}: only the ones not in it rise when they enter
 const firmesChico = {};       // {grupoId: Set of ids just confirmed}: they fade from the dimmed look once
+const previosChico = {};      // {grupoId: {msgs, hay}}: the older pages loaded with «Ver anteriores» (`hay`: null until the first ask)
+/** The messages of a small chat, oldest first, no repeats: the older pages already loaded plus the last ones /api/grupos brought. */
+function chicoMensajes(ultimos, previos) {
+  if (!previos || !previos.msgs.length) return ultimos || [];
+  const vistos = new Set();
+  const todos = [...((previos && previos.msgs) || []), ...(ultimos || [])];
+  return todos.filter((m) => !vistos.has(m.id) && vistos.add(m.id)).sort((a, b) => a.id - b.id);
+}
+/** Is there an older page to ask for? Unknown until the first ask: the last ones came full. */
+function chicoHayAnteriores(ultimos, previos) {
+  if (previos && previos.hay !== null && previos.hay !== undefined) return previos.hay;
+  return (ultimos || []).length >= MAX_CHICO;
+}
+/** The same endpoint the full chat reads, `antes` = the oldest id painted (`previa`: this is not presence). */
+const chicoUrlAnteriores = (id, mensajes) => `/api/grupos/${id}/chat?antes=${Math.min(...mensajes.map((m) => m.id))}&previa=1`;
 /** The one-line summary of the last message of a small chat: «Name: text» (an automatic notice is just its text).
  *  Empty when there is none. */
 function sencilloResumenChico(mensajes) {
@@ -169,7 +184,8 @@ function sencilloResumenChico(mensajes) {
 function sencilloChatChico(id) {
   const alAbrir = () => { location.hash = `#juntos/${id}/chat`; };
   const entrada = () => (grupoCache.lista || []).find((x) => x.id === id);
-  const lista = () => (entrada() && entrada().chat && entrada().chat.ultimos) || [];   // /api/grupos ya trae los últimos 20: expandir no pide nada
+  const ultimos = () => (entrada() && entrada().chat && entrada().chat.ultimos) || [];   // /api/grupos ya trae los últimos 20: expandir no pide nada
+  const lista = () => chicoMensajes(ultimos(), previosChico[id]);
   const S = { id, get emojis() { return (entrada() && entrada().chat && entrada().chat.emojis) || []; }, get msgs() { return lista(); },
     // the full chat's reaction code works on this adapter
     get caja() { return chico.caja; }, vivo: () => chico.isConnected, repintar: () => repintarVivo(),
@@ -217,6 +233,17 @@ function sencilloChatChico(id) {
   };
   const chico = DS.chatChico({ mensajes: null, vacio: T("sitio.chico.vacio"), titulo: T("sitio.chico.titulo"), abrir: T("sitio.chico.abrir"), etiqueta: T("sitio.chico.mensajes"), alAbrir,
     verMas: T("sitio.chico.ver_mas"), verMenos: T("sitio.chico.ver_menos"), expandido: !!expandidoChico[id], compacto: true,
+    anteriores: T("sitio.chat.anteriores"), hayAnteriores: () => chicoHayAnteriores(ultimos(), previosChico[id]),
+    alAnteriores: async () => {
+      try {
+        const pagina = await grupoGet(chicoUrlAnteriores(id, lista()));
+        const previos = (previosChico[id] ||= { msgs: [], hay: null });
+        previos.msgs = chicoMensajes(pagina.mensajes || [], previos);
+        previos.hay = !!pagina.anteriores && (pagina.mensajes || []).length > 0;
+        chico.verTodos = true;
+        chico.poner(todosNodos(lista()), undefined, true);
+      } catch (e) { chico.caja.error(T("sitio.chat.err_accion")); }
+    },
     alExpandir: (si) => { if (si) expandidoChico[id] = true; else delete expandidoChico[id]; if (si) chico.poner(todosNodos(lista())); },
     caja: { max: 500, etiqueta: T("sitio.chat.escribir"), placeholder: T("sitio.chat.placeholder"), enviarTxt: T("sitio.chat.enviar"),
       optimista: true,
@@ -380,7 +407,7 @@ function cajaInvitaciones() {
  *  the key notice, the watch notice, the first steps on top, Tu semana and the race result (docs/historial/PLAN_VIAJES.md V2).
  *  The greeting is the headline itself. */
 const arribaViajes = (d, inv, enTuViaje) => [lineaPendiente(), cajaInvitaciones(), filaMasViajes(), avisoKeyRechazada(), avisoReloj(),
-  inv.arriba, tarjetaTuSemana(d, enTuViaje), tarjetaResultadoCarrera(d)];
+  inv.arriba, tarjetaMientras(), tarjetaTuMes(d), tarjetaTuSemana(d, enTuViaje), tarjetaResultadoCarrera(d)];
 
 /** El selector de grupos de Viajes (barra nueva): una tarjetita por elemento de `ui.sencillo`, en el orden de Python. Id = el del grupo o «tu». */
 const SELECTOR_GUARDADO = "viajes.selector";

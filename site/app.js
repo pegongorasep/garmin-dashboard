@@ -153,8 +153,9 @@ const nombreSesion = (estado, id) => ((estado || []).find((e) => e.id === id) ||
 function saludoHoy(d) {
   const nombre = ($("app") && $("app").dataset.nombre) || "";
   const titulo = h("h1", {}, nombre ? T("sitio.hoy.hola", { nombre }) : T("sitio.hoy.hola_sin"));
+  const masLarga = ((d.hoy && d.hoy.mas_larga) || []).map((m) => h("p", { class: "hoy-estado" }, textoMasLarga(m)));
   return h("header", { class: "hoy-saludo ancha" }, titulo,
-    h("p", { class: "hoy-estado" }, (d.hoy && d.hoy.titular) || "\u00a0"));
+    h("p", { class: "hoy-estado" }, (d.hoy && d.hoy.titular) || "\u00a0"), ...masLarga);
 }
 
 /** The one thing waiting for the person (`ui.pendiente`, decided in Python: a pet to choose, a trip to pick, a group without route).
@@ -183,6 +184,75 @@ function avisoCerrable(id, props) {
     repintarVistas();   // el hueco se cierra
   };
   return DS.aviso({ ...props, onEntendido: entendido });
+}
+
+/** True when the person hid the notice `id` with the fingerprint Python sent in `ui.avisos` (cards with «Ocultar»). */
+function avisoOculto(id) {
+  const huella = (ui().avisos || {})[id];
+  let ocultos = {};
+  try { ocultos = JSON.parse($("app").dataset.avisosOcultos || "{}"); } catch (e) { /* no map: nothing hidden */ }
+  return !huella || ocultos[id] === huella;
+}
+
+/** «Ocultar» of a card (`ui.avisos[id]` = its fingerprint), stored on the account. Null for a coach or without a session. */
+function botonOcultar(id) {
+  const huella = (ui().avisos || {})[id], app = $("app");
+  if (!huella || ui().coach || !app.dataset.csrf) return null;
+  const enviar = () => fetchRed("/avisos/ocultar", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ csrf: app.dataset.csrf, id, huella }),
+  });
+  const ocultar = async () => {
+    const res = await accion(null, enviar, { clave: `avisos-ocultar-${id}` });
+    if (!res.ok) return;
+    let ocultos = {};
+    try { ocultos = JSON.parse(app.dataset.avisosOcultos || "{}"); } catch (e) { /* no map */ }
+    app.dataset.avisosOcultos = JSON.stringify({ ...ocultos, [id]: huella });
+    repintarVistas();
+  };
+  return DS.boton(T("sitio.mientras.ocultar"), { variante: "texto", chico: true, onclick: ocultar });
+}
+
+/** «Mientras no estabas» (`ui.mientras`, Python decides the rows): plain text, no animation; a link to the passport and «Ocultar». */
+function tarjetaMientras() {
+  const m = ui().mientras;
+  if (!m || !m.filas || !m.filas.length || avisoOculto("mientras")) return null;
+  const filas = m.filas.map((fila) => h("li", {}, fila));
+  if (m.mas) filas.push(h("li", { class: "nota" }, m.mas));
+  const pasaporte = DS.boton(T("sitio.mientras.pasaporte"), { variante: "texto", chico: true, href: m.href });
+  return DS.tarjeta({ clase: "mientras ancha" },
+    h("div", { class: "card-cab" }, h("h3", { class: "card-t" }, m.titulo)),
+    h("ul", { class: "mientras-filas" }, ...filas),
+    h("div", { class: "botones" }, pasaporte, botonOcultar("mientras")));
+}
+
+/** Minutes as «1 h 05 min» or «40 min». */
+function textoMinutos(minutos) {
+  const min = Math.round(minutos || 0);
+  if (min < 60) return T("sitio.min_n", { n: min });
+  return T("sitio.h_min", { h: Math.floor(min / 60), m: String(min % 60).padStart(2, "0") });
+}
+
+/** «Tu febrero» (`hoy.tu_mes`, Python decides): the month that ended, told like the weekly card. «Ocultar» hides it. */
+function tarjetaTuMes(d) {
+  const r = (d.hoy || {}).tu_mes;
+  if (!r || avisoOculto("mes")) return null;
+  const tiempo = textoMinutos(r.minutos);
+  const larga = r.larga;
+  const claveLarga = larga && larga.tipo === "caminata" ? "sitio.mes.larga_caminata" : "sitio.ts.larga";
+  const lineas = [
+    h("p", { class: "big" }, r.cuenta || Tn("sitio.ts.dias", r.dias_activos || 0)),
+    h("p", {}, Tn("sitio.ts.dias", r.dias_activos || 0)),
+    h("p", {}, Tm("sitio.ts.cifras", { km: fmt(U.dist(r.km)), t: tiempo })),
+    larga ? h("p", {}, Tm(claveLarga, { km: fmt(U.dist(larga.km)) })) : null,
+    r.llegadas ? h("p", {}, Tn("sitio.mes.llegadas", r.llegadas)) : null,
+    r.vs ? h("p", { class: "nota" }, Tm("sitio.mes.mas", { km: fmt(U.dist(r.vs.km)), mes: r.vs.mes })) : null,
+  ];
+  return DS.tarjeta({ clase: "tu-mes ancha" },
+    h("div", { class: "card-cab" }, h("h3", { class: "card-t" }, r.titulo)),
+    ...lineas,
+    h("div", { class: "botones" }, botonOcultar("mes")));
 }
 
 /** «Repetir semanas» (Hoy, tras dos días en rojo): abre el diálogo con las opciones; la persona elige desde qué semana (ver `abrirRepetirRetomar`). */
@@ -397,7 +467,7 @@ function tarjetaTuSemana(d, enTuViaje = true) {
     : Tm("sitio.ts.carrera_km", { km: fmt(U.dist(carrera.distancia_km)), tiempo: carrera.tiempo });
   const titular = r.sesiones_total != null ? T("sitio.ts.sesiones", { a: r.sesiones_hechas, b: r.sesiones_total })
     : r.corridas ? Tn("sitio.corrida", r.corridas) : Tn("sitio.ts.dias", r.dias_activos || 0);
-  const logro = !d_ ? null : d_.tipo === "record" ? T("sitio.ts.record", { marca: d_.marca }) : d_.tipo === "larga" ? Tm("sitio.ts.larga", { km: fmt(U.dist(d_.km)) }) : T("sitio.ts.completa");
+  const logro = !d_ ? null : d_.tipo === "record" ? T("sitio.ts.record", { marca: d_.marca }) : d_.tipo === "larga" ? Tm(d_.record ? "sitio.ts.larga_record" : "sitio.ts.larga", { km: fmt(U.dist(d_.km)) }) : T("sitio.ts.completa");
   const verSemana = () => {
     semIdx = idx;
     if ($("hoy-semana")) pintarSemana(d);
@@ -860,6 +930,8 @@ function renderHoy(d) {
     tarjetaActividades(d),
     cuentaRegresiva(d),
     ...(conViajes() ? [] : [tarjetaResultadoCarrera(d)]),   // con Viajes el resultado va arriba de Viajes
+    conViajes() ? null : tarjetaMientras(),
+    conViajes() ? null : tarjetaTuMes(d),
     ...slotSemanaPasada(d),
     d.aviso_zonas ? avisoCerrable("zonas", { clase: "warn", simbolo: "!", extra: "ancha", texto: d.aviso_zonas }) : null,
     avisoSugerirFcMax(),

@@ -19,8 +19,8 @@ from dashboard.ajustes import normalizar_config
 from dashboard.fechas import ZONA_DEFAULT
 
 from . import pendientes as pendientes_hoy
-from . import cambios, datos, hora, logros, manual, plan_vivo, premios, primer_inicio, tube_farewell, tubo, viaje_estado, viaje_grupo, viaje_llegada
-from .modelos import ActividadManual, ActivityHeartRate, Ajustes, CacheData, ConexionFuente, DatoGarmin, InBody, MiembroGrupo, Noche, Plan, RestingHeartRate, Subida, Usuario, ahora
+from . import cambios, datos, hora, logros, manual, mientras, plan_vivo, premios, primer_inicio, tube_farewell, tubo, viaje_estado, viaje_grupo, viaje_llegada
+from .modelos import ActividadManual, ActivityHeartRate, Ajustes, CacheData, ConexionFuente, DatoGarmin, InBody, MiembroGrupo, Noche, Plan, RestingHeartRate, Sello, Subida, Usuario, ahora
 
 log = logging.getLogger("web.calculo")
 MINUTOS_CACHE = 30
@@ -451,6 +451,8 @@ def calcular(db: Session, usuario: Usuario, *, ahora_utc: datetime | None = None
     if avisos:
         salida["avisos"] = avisos
     if viaje and not pref:   # only the person's own data.json on the site
+        _ui_mientras(db, uid, salida, hora.hoy_de(ahora_naive, cfg), cfg["idioma"])
+        _ui_mes(db, uid, salida, hora.hoy_de(ahora_naive, cfg))
         farewell = tube_farewell.reminder(db, usuario, ahora_naive, base.get("idioma") or "es")
         if farewell:
             salida["ui"]["tube_farewell"] = farewell
@@ -459,6 +461,36 @@ def calcular(db: Session, usuario: Usuario, *, ahora_utc: datetime | None = None
         _hide_day_light(salida)
     _validar(salida, uid)
     return con_prefijo(salida, pref) if pref else salida
+
+
+def _ui_mientras(db: Session, uid: int, salida: dict, hoy: date, idioma: str) -> None:
+    """`ui.mientras` («Mientras no estabas», web/mientras.py) and its «Ocultar» fingerprint in `ui.avisos`; absent when there is nothing to tell.
+    `ui.avisos` comes from the shared cache: copied before adding."""
+    tarjeta = mientras.de(db, uid, hoy, idioma)
+    if tarjeta is None:
+        return
+    huella_ = tarjeta.pop("huella")
+    salida["ui"]["mientras"] = tarjeta
+    salida["ui"]["avisos"] = {**(salida["ui"].get("avisos") or {}), mientras.ID_AVISO: huella_}
+
+
+def _ui_mes(db: Session, uid: int, salida: dict, hoy: date) -> None:
+    """`hoy.tu_mes` («Tu febrero», from the shared cache, so copied) gets `llegadas`: the arrivals and stamps earned in that month, and its
+    «Ocultar» fingerprint goes to `ui.avisos.mes` (one per month). Nothing without the card."""
+    tarjeta = (salida.get("hoy") or {}).get("tu_mes")
+    if not tarjeta:
+        return
+    try:
+        ini = date.fromisoformat(tarjeta["mes"] + "-01")
+        fin = (ini + timedelta(days=32)).replace(day=1) - timedelta(days=1)
+        dia = func.coalesce(Sello.ultima, Sello.fecha)
+        n = db.scalar(select(func.count()).select_from(Sello).where(Sello.usuario_id == uid, dia >= ini, dia <= fin)) or 0
+    except Exception:   # noqa: BLE001 - the recap works without the count
+        log.exception("hoy.tu_mes.llegadas de usuario %s", uid)
+        db.rollback()
+        n = 0
+    salida["hoy"] = {**salida["hoy"], "tu_mes": {**tarjeta, "llegadas": n}}
+    salida["ui"]["avisos"] = {**(salida["ui"].get("avisos") or {}), "mes": hashlib.sha1(f"mes|{tarjeta['mes']}".encode()).hexdigest()[:16]}
 
 
 def _hide_day_light(salida: dict) -> None:

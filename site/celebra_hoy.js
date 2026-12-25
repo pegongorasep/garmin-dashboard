@@ -41,7 +41,10 @@ const CELEBRA_HOY = (() => {
       carrera: (x) => [T("sitio.celebra.l_carrera", { km: fmt(U.dist(x.km, 2), 2), tiempo: CELEBRA.reloj(x.tiempo_s) })],
       semana: (x) => [T(x.sesiones === 1 ? "sitio.celebra.l_cumpliste_uno" : "sitio.celebra.l_cumpliste", { n: x.sesiones })],
       record: (x) => [T("sitio.celebra.l_tiempo", { tiempo: CELEBRA.reloj(x.ahora_s) }), T("sitio.celebra.l_antes", { tiempo: CELEBRA.reloj(x.antes_s) })],
-      sesion: (x) => [T("sitio.celebra.l_hecha", { nombre: x.nombre, min: x.minutos })],
+      sesion: (x) => {
+        const hecha = T("sitio.celebra.l_hecha", { nombre: x.nombre, min: x.minutos });
+        return x.mas_larga ? [hecha, textoMasLarga(x.mas_larga)] : [hecha];
+      },
     };
     const resumen = {   // una línea por logro que no es el mayor
       plan: () => T("sitio.celebra.t_plan"), carrera: (x) => detalle.carrera(x)[0], semana: tituloSemana, record: tituloRecord,
