@@ -4,6 +4,7 @@ The files are the very ones the web serves (`site/`), never copies."""
 import base64
 import hashlib
 import json
+import re
 from functools import lru_cache
 
 import sqlalchemy as sa
@@ -11,11 +12,13 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 
 import viaje as datos_viaje
+from dashboard import premios as motor_premios
+from viaje import orden
 
-from . import tubo
+from . import tubo, viajes_en_orden
 from . import vestuario as vestuario_web
 from .deps import actual, get_db
-from .modelos import FotoPerfil, MiembroGrupo, PasoLugar, Viaje, Grupo
+from .modelos import FotoPerfil, Grupo, MiembroGrupo, PasoLugar, Premio, Viaje
 from .sitio import SITE
 
 router = APIRouter()
@@ -43,11 +46,22 @@ def _zonas(db, usuario, idioma: str) -> tuple[list[dict], str | None]:
     de_grupo = db.scalars(sa.select(Viaje.pais).join(Grupo, Grupo.id == Viaje.grupo_id).join(MiembroGrupo, MiembroGrupo.grupo_id == Grupo.id)
                           .where(MiembroGrupo.usuario_id == usuario.id, MiembroGrupo.pausado.is_(False), Viaje.abandonado.is_not(True))
                           .order_by(sa.func.lower(Grupo.nombre), Grupo.id)).all()
-    ids = [z for z in datos_viaje.PAISES if z in ganadas or z == personal or z in de_grupo]
+    visibles = [z for z in orden.TRIPS if z not in viajes_en_orden.zonas_ocultas(db, usuario.id)]   # an ordered trip only for who has the switch on
+    if visibles:   # its clothes come from the prizes won by number of stamps, not from places passed
+        ganadas |= set(db.scalars(sa.select(Premio.zona).where(Premio.usuario_id == usuario.id, Premio.zona.in_(visibles),
+                                                               Premio.clave.in_(motor_premios.ROPA)).distinct()))
+    ids = [z for z in (*datos_viaje.PAISES, *visibles) if z in ganadas or z == personal or z in de_grupo]
     viste = vestuario_web.de_zonas(db, usuario.id, ids) if ids else {}
+    dibujadas = _dibujadas()   # never send a piece the package cannot draw (the page would skip it, but the data must be valid on its own)
+    viste = {z: [c for c in cosas if c in dibujadas] for z, cosas in viste.items()}
     zonas = [{"id": z, "nombre": datos_viaje.cargar(z, idioma)["corto"], "viste": viste.get(z, [])} for z in ids]
     inicial = next((z for z in [personal, *de_grupo] if z in ids), ids[0] if ids else None)
     return zonas, inicial
+
+
+def _dibujadas() -> set[str]:
+    """The ids of the pieces `vestuario.js` of the package draws (an entry of its catalogue: `id: R(...)` or `id: MEJ(...)`)."""
+    return set(re.findall(r"^\s{4}([a-z_]{3,16}): (?:R|MEJ)\(", _archivo("vestuario.js"), flags=re.M))
 
 
 def _foto_version(db, uid: int) -> str:

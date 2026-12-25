@@ -72,3 +72,14 @@ def de_zonas_completo(db: Session, uid: int, zonas) -> tuple[dict[str, list[str]
     """Como `de_zonas` y, además, las zonas donde la persona ya tiene TODAS las cosas («Vestuario completo»). Dos consultas."""
     por = _puestos(db, [uid], list(zonas))
     return {z: p for (_, z), (p, _c) in por.items()}, {z for (_, z), (_p, c) in por.items() if c}
+
+
+def coleccion_de(db: Session, uid: int, zona: str) -> list:
+    """What the person won in `zona`, oldest first (`dashboard.vestuario.coleccion`): by place passed, or, in an ordered trip, by the clothing prizes
+    won by number of stamps. One query."""
+    if zona in orden.TRIPS:
+        filas = db.execute(sa.select(Premio.clave, Premio.fecha).where(Premio.usuario_id == uid, Premio.zona == zona,
+                                                                         Premio.clave.in_(motor_premios.ROPA))).all()
+        return v.coleccion_por_numero(zona, [tuple(x) for x in filas])
+    filas = db.execute(sa.select(PasoLugar.lugar, sa.func.min(PasoLugar.fecha)).where(PasoLugar.usuario_id == uid, PasoLugar.pais == zona).group_by(PasoLugar.lugar)).all()
+    return v.coleccion(zona, [tuple(x) for x in filas])
