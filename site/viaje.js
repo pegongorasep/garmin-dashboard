@@ -420,7 +420,8 @@ const VIAJE = (() => {
       solo ? null : h("p", { class: "v-mini" }, o.sub),
       solo && o.menu ? o.menu() : null);
     // the action row is the card's last child (not inside the body): it sticks above the bottom bars for the whole card
-    const acciones = accion ? h("div", { class: "v-acciones" }, selector, accion, dos) : null;
+    const notaVersion = selector ? h("p", { class: "v-version-nota" }, T("sitio.viaje.version_nota")) : null;
+    const acciones = accion ? h("div", { class: "v-acciones" }, selector, notaVersion, accion, dos) : null;
     const nodo = h("section", { class: "v-card" }, mapa, tira, variante, fila, cuerpo, acciones);
     return { nodo, montar, cierraSola };
   }
