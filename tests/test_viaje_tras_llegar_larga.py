@@ -67,3 +67,14 @@ def test_a_line_points_to_a_longer_route_of_another_zone_when_the_zone_only_has_
     assert "124.3 mi" in _linea(34.0, unidad="mi")[1]   # in the person's units
     assert _linea(5.0)[1] is None and _linea(0.0)[1] is None   # a slow group (nothing longer fits) or no pace data: no line
     assert _linea(50.0)[1] is None   # the zone already has a long one (Lugo 212 >= half of Fisterra)
+
+
+def test_after_an_arrival_anyone_in_the_group_may_pick_a_route_of_another_zone(web_ctx):
+    """The text «Elijan la siguiente ruta» is true: with no active route a plain member (not the admin) can start a route, in another zone too."""
+    m = Mundo(web_ctx)
+    m.elegir("progreso")
+    m.corre("Ana", 21, 100.0)   # 3 people x 30 km = 90 km
+    m.dia(22)
+    assert m.ver("Beto").json()["estado"] == "llego"
+    r = m.elegir("keukenhof", quien="Beto", pais="holanda")
+    assert r.status_code == 200 and r.json()["ruta"]["id"] == "keukenhof"

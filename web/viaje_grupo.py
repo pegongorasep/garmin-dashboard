@@ -1016,7 +1016,7 @@ def armar(db: Session, request: Request, usuario, grupo: Grupo, admin: bool, pai
         zona = texto_zona_terminada(
             request, pais_id, pais, lambda p: viaje_niveles.solo_abiertas(_rutas_del_pais(p, idioma, version == "caminar", max(1, len(d.miembros))), abiertos),
             hechas, True)
-        llego = f"{zona} {llego}" if zona else llego
+        llego = zona or llego   # the zone text already says to pick the next route (anyone in the group may: no active route), so no second «Escoge…»
         largo = texto_algo_mas_largo(
             request, pais_id, lambda p: viaje_niveles.solo_abiertas(_rutas_del_pais(p, idioma, version == "caminar", max(1, len(d.miembros))), abiertos),
             hechas, pendientes, recomendada, ruta, sum(ritmos), True)
