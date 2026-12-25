@@ -19,7 +19,7 @@ from dashboard.ajustes import normalizar_config
 from dashboard.fechas import ZONA_DEFAULT
 
 from . import pendientes as pendientes_hoy
-from . import cambios, datos, hora, logros, manual, plan_vivo, premios, primer_inicio, tube_farewell, tubo, viaje_estado, viaje_grupo, viaje_llegada
+from . import cambios, datos, hora, logros, manual, mientras, plan_vivo, premios, primer_inicio, tube_farewell, tubo, viaje_estado, viaje_grupo, viaje_llegada
 from .modelos import ActividadManual, ActivityHeartRate, Ajustes, CacheData, ConexionFuente, DatoGarmin, InBody, MiembroGrupo, Noche, Plan, RestingHeartRate, Subida, Usuario, ahora
 
 log = logging.getLogger("web.calculo")
@@ -451,6 +451,7 @@ def calcular(db: Session, usuario: Usuario, *, ahora_utc: datetime | None = None
     if avisos:
         salida["avisos"] = avisos
     if viaje and not pref:   # only the person's own data.json on the site
+        _ui_mientras(db, uid, salida, hora.hoy_de(ahora_naive, cfg), cfg["idioma"])
         farewell = tube_farewell.reminder(db, usuario, ahora_naive, base.get("idioma") or "es")
         if farewell:
             salida["ui"]["tube_farewell"] = farewell
@@ -459,6 +460,17 @@ def calcular(db: Session, usuario: Usuario, *, ahora_utc: datetime | None = None
         _hide_day_light(salida)
     _validar(salida, uid)
     return con_prefijo(salida, pref) if pref else salida
+
+
+def _ui_mientras(db: Session, uid: int, salida: dict, hoy: date, idioma: str) -> None:
+    """`ui.mientras` («Mientras no estabas», web/mientras.py) and its «Ocultar» fingerprint in `ui.avisos`; absent when there is nothing to tell.
+    `ui.avisos` comes from the shared cache: copied before adding."""
+    tarjeta = mientras.de(db, uid, hoy, idioma)
+    if tarjeta is None:
+        return
+    huella_ = tarjeta.pop("huella")
+    salida["ui"]["mientras"] = tarjeta
+    salida["ui"]["avisos"] = {**(salida["ui"].get("avisos") or {}), mientras.ID_AVISO: huella_}
 
 
 def _hide_day_light(salida: dict) -> None:

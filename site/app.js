@@ -185,6 +185,47 @@ function avisoCerrable(id, props) {
   return DS.aviso({ ...props, onEntendido: entendido });
 }
 
+/** True when the person hid the notice `id` with the fingerprint Python sent in `ui.avisos` (cards with «Ocultar»). */
+function avisoOculto(id) {
+  const huella = (ui().avisos || {})[id];
+  let ocultos = {};
+  try { ocultos = JSON.parse($("app").dataset.avisosOcultos || "{}"); } catch (e) { /* no map: nothing hidden */ }
+  return !huella || ocultos[id] === huella;
+}
+
+/** «Ocultar» of a card (`ui.avisos[id]` = its fingerprint), stored on the account. Null for a coach or without a session. */
+function botonOcultar(id) {
+  const huella = (ui().avisos || {})[id], app = $("app");
+  if (!huella || ui().coach || !app.dataset.csrf) return null;
+  const enviar = () => fetchRed("/avisos/ocultar", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ csrf: app.dataset.csrf, id, huella }),
+  });
+  const ocultar = async () => {
+    const res = await accion(null, enviar, { clave: `avisos-ocultar-${id}` });
+    if (!res.ok) return;
+    let ocultos = {};
+    try { ocultos = JSON.parse(app.dataset.avisosOcultos || "{}"); } catch (e) { /* no map */ }
+    app.dataset.avisosOcultos = JSON.stringify({ ...ocultos, [id]: huella });
+    repintarVistas();
+  };
+  return DS.boton(T("sitio.mientras.ocultar"), { variante: "texto", chico: true, onclick: ocultar });
+}
+
+/** «Mientras no estabas» (`ui.mientras`, Python decides the rows): plain text, no animation; a link to the passport and «Ocultar». */
+function tarjetaMientras() {
+  const m = ui().mientras;
+  if (!m || !m.filas || !m.filas.length || avisoOculto("mientras")) return null;
+  const filas = m.filas.map((fila) => h("li", {}, fila));
+  if (m.mas) filas.push(h("li", { class: "nota" }, m.mas));
+  const pasaporte = DS.boton(T("sitio.mientras.pasaporte"), { variante: "texto", chico: true, href: m.href });
+  return DS.tarjeta({ clase: "mientras ancha" },
+    h("div", { class: "card-cab" }, h("h3", { class: "card-t" }, m.titulo)),
+    h("ul", { class: "mientras-filas" }, ...filas),
+    h("div", { class: "botones" }, pasaporte, botonOcultar("mientras")));
+}
+
 /** «Repetir semanas» (Hoy, tras dos días en rojo): abre el diálogo con las opciones; la persona elige desde qué semana (ver `abrirRepetirRetomar`). */
 function accionRepetir(t) {
   if (!t.repetir || !ui().propuesta_url || !$("app").dataset.csrf) return null;
@@ -860,6 +901,7 @@ function renderHoy(d) {
     tarjetaActividades(d),
     cuentaRegresiva(d),
     ...(conViajes() ? [] : [tarjetaResultadoCarrera(d)]),   // con Viajes el resultado va arriba de Viajes
+    conViajes() ? null : tarjetaMientras(),
     ...slotSemanaPasada(d),
     d.aviso_zonas ? avisoCerrable("zonas", { clase: "warn", simbolo: "!", extra: "ancha", texto: d.aviso_zonas }) : null,
     avisoSugerirFcMax(),

@@ -55,6 +55,7 @@ a.hoy-linea { color: var(--accent); }
 .selector { display: grid; justify-items: center; gap: var(--space-2); }
 .selector > .sel { width: 100%; }
 .sp-cuerpo, .calidad, .notas-paso, .pvr, .int-sem, .cal-caja, .bloque-sil, .pie-graf, .vista-cuerpo { display: grid; gap: var(--space-4); }
+.mientras-filas { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-4); }
 .pie-graf, .vista-cuerpo { gap: var(--space-8); }
 .vista-cuerpo { min-height: 60px; }
 .sp-cab { display: grid; flex: 1; min-width: 0; gap: var(--space-6); font-weight: 400; }
