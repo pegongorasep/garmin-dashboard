@@ -246,12 +246,15 @@ def puede_elegir(admin: bool, viaje: Viaje | None, tramos: list[ViajeTramo], hoy
     return admin or viaje is None or viaje.ruta is None or any(auto_cambiable(t, hoy) for t in tramos if not t.cerrado)
 
 
-def estado(db: Session, viaje: Viaje | None, d, usuario, admin: bool, hoy: date, idioma: str = "es") -> dict:
+def estado(db: Session, viaje: Viaje | None, d, usuario, admin: bool, hoy: date, idioma: str = "es", zonas: tuple = orden.TRIPS) -> dict:
     """`orden` of the group's trip: the shape of a person's (`viaje_etapas.estado`) plus, in each trip, `puede_elegir` (the viewer may change stage
-    now) and `miembros` = [{nombre, km, yo}] with what each member has done in the stage under way (blocked people go without a name)."""
+    now), `mueve` (changing the stage by hand now moves ALL the km of the one under way to the new one: the system started it in the last days; else
+    they stay saved in it) and, for a member who entered the group after the stage began, `entraste` = {etapa, de, destino}; `miembros` = [{nombre, km,
+    yo}] with what each member has done in the stage under way (blocked people go without a name)."""
     from . import viaje_grupo as vg
+    from .viaje_estado import auto_cambiable
     salida = []
-    for zona in orden.TRIPS:
+    for zona in zonas:
         tramos = [t for t in d.tramos if orden.zone_of(t.ruta) == zona]
         activo = viaje is not None and viaje.pais == zona
         en_zona = activo and viaje.ruta is not None
@@ -277,5 +280,10 @@ def estado(db: Session, viaje: Viaje | None, d, usuario, admin: bool, hoy: date,
                             for uid, km in sorted(por.items(), key=lambda x: (grupos.nombre_de(activos[x[0]]).casefold() if x[0] in activos else "~", x[0]))
                             if uid in activos]
         item["puede_elegir"] = puede_elegir(admin, viaje, tramos, hoy)
+        item["mueve"] = en_zona and any(auto_cambiable(t, hoy) for t in abiertos)
+        etapa_ahora = next((e for e in item["etapas"] if e["id"] == item["ruta_actual"]), None)
+        if en_zona and etapa_ahora is not None and vg._joined_late(lap, usuario.id):
+            n = [e["id"] for e in item["etapas"]].index(etapa_ahora["id"]) + 1
+            item["entraste"] = {"etapa": n, "de": len(item["etapas"]), "destino": etapa_ahora["pueblos"][-1]["nombre"]}
         salida.append(item)
     return {"viajes": salida}

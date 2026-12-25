@@ -27,7 +27,7 @@ from .atleta import crudo_de
 from . import grupos, hora, perfil, premios, tubo, vestuario, viaje_etapas_grupo, viaje_km, viaje_largo, viaje_lugares, viaje_niveles
 from .deps import actual, formulario, get_db
 from .moderation.hidden import hidden_for
-from .modelos import Ajustes, Grupo, MiembroGrupo, Sello, Viaje, ViajeTramo
+from .modelos import Ajustes, Grupo, MiembroGrupo, Sello, Usuario, Viaje, ViajeTramo
 from .viaje import (SEMANAS_META, _lado, _num, _t, filas_viaje, id_de_version, pasaporte, respuesta_viaje, texto_algo_mas_largo, texto_zona_terminada, textos_viaje, version_de,
                     version_pedida)
 from .viaje_estado import (AUTO_AVISO_DIAS, AUTO_CAMBIO_DIAS, AUTO_DIAS_GRUPO, auto_cambiable, marcar_nuevos, proxima_ruta, rutas_inscritas, sentido_de,
@@ -856,7 +856,9 @@ def _joined_late(tramos, uid: int) -> bool:
 def _tarjeta_hoy(db: Session, grupo_id: int, yo: int, hoy: date, idioma: str, pendientes: list | None = None) -> dict | None:
     """La tarjeta de Hoy de un grupo (sin su id ni su nombre) o None si no hay nada que mostrar. Revisa la llegada y hace commit."""
     viaje = viaje_de(db, grupo_id)
-    if viaje is None or viaje_etapas_grupo.es_orden(viaje):   # the Hoy card of an ordered trip comes with its screen (B3)
+    if viaje is not None and viaje_etapas_grupo.es_orden(viaje):   # the card of the piece the ordered trip is in (only with the switch on)
+        return _tarjeta_hoy_orden(db, grupo_id, viaje, yo, hoy, idioma)
+    if viaje is None:
         return None
     if auto_iniciar(db, grupo_id, hoy):
         viaje = viaje_de(db, grupo_id)
@@ -907,6 +909,25 @@ def _tarjeta_hoy(db: Session, grupo_id: int, yo: int, hoy: date, idioma: str, pe
             **({} if antes is None else {"km_antes": antes}), **({"mi_km": mi_km} if mi_km > 0 else {}), **({"mi_incluye": incluye} if mi_km > 0 and incluye > 0 else {}), **({"mi_tarde": True} if mi_km > 0 and tarde else {}), **({"mi_tope": True} if mi_tope else {}), **({"mi_desde": mi_desde.isoformat()} if mi_desde else {}),
             **({"trae": trae} if trae else {}), **({"auto": True} if auto else {}),
             **({"cambio": True} if any(auto_cambiable(t, hoy) for t in tramos) else {}), **_cambiar_semana_hoy(db, grupo_id, d, tramos, llego, hoy, yo)}
+
+
+def _tarjeta_hoy_orden(db: Session, grupo_id: int, viaje: Viaje, yo: int, hoy: date, idioma: str) -> dict | None:
+    """The Hoy card of a group on an ordered trip: the card of its piece (`viaje_etapas._hoy`) and the faces of whoever runs. Checks the arrival first."""
+    if not viaje_etapas_grupo.tiene(db.get(Grupo, grupo_id)):
+        return None
+    _revisar(db, viaje, _Datos(db, viaje, grupo_id, miembros=True, viewer=yo), hoy)
+    db.commit()
+    viaje = viaje_de(db, grupo_id)
+    if viaje is None or viaje.ruta is None or not viaje_etapas_grupo.es_orden(viaje):
+        return None
+    d = _Datos(db, viaje, grupo_id, miembros=True, viewer=yo)
+    tarjeta = viaje_etapas_grupo.estado(db, viaje, d, db.get(Usuario, yo), False, hoy, idioma, (viaje.pais,))["viajes"][0]["hoy"]
+    if tarjeta is None:
+        return None
+    d.fotos = perfil.urls_foto(db, [u.id for m, u in d.miembros if not m.pausado])
+    d.relojes = tubo.con_reloj(db, [u.id for m, u in d.miembros if not m.pausado])
+    _viste_de(db, d, viaje.pais)
+    return {**tarjeta, "corredores": _corredores_hoy(d, [t for t in d.tramos if not t.cerrado], yo)}
 
 
 def _recortado(db: Session, uid: int, tramos: list[ViajeTramo], llegada: date) -> float:
