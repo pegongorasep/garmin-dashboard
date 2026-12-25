@@ -653,3 +653,12 @@ def test_creating_a_group_needs_a_name_first(web_ctx):
     assert r.status_code == 303 and r.headers["location"] == "/perfil"
     with web_ctx.sesiones() as db:
         assert db.query(Grupo).count() == 0
+
+
+def test_leave_group_warning_shows_only_after_tapping_the_button(web_ctx):
+    """Sim6 B1: the red box «¿Salir de…?» was always visible like an open confirm; now it is the confirm step (data-confirmar)."""
+    from test_web_viaje_grupo import Mundo
+    m = Mundo(web_ctx)
+    html = m.cl["Beto"].get(f"/grupos/{m.gid}").text
+    assert 'class="confirmacion"' not in html
+    assert "Conservas tus sellos" in html and 'data-confirmar="¿Salir de' in html
