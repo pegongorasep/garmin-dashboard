@@ -239,3 +239,40 @@ def test_the_digest_day_is_the_local_day_not_the_utc_date(web_ctx):
         db.commit()
     msgs = leer(a, gid)["mensajes"]
     assert len(msgs) == 1 and len(msgs[0]["detalle"]) == 2   # one digest for the day, not two lines
+
+
+def test_rejoining_says_came_back_not_joined(web_ctx):
+    from web.chat import texto_auto
+    a, b, c, gid = tres(web_ctx)
+    ub = uid_de(web_ctx, "b@x.com")
+    post(b, f"/grupos/{gid}/salir")
+    post(b, f"/grupos/unirse/{liga(a, gid)}")
+    with web_ctx.sesiones() as db:
+        tipos = [m.dato["tipo"] for m in db.query(ChatMensaje).filter_by(grupo_id=gid, autor_id=ub).order_by(ChatMensaje.id)]
+    assert tipos[-2:] == ["salio", "volvio"]
+    assert texto_auto({"tipo": "volvio"}, "es", "Beto") == "Beto volvió al grupo"
+    assert texto_auto({"tipo": "volvio"}, "en", "Beto") == "Beto is back in the group"
+    assert texto_auto({"tipo": "fijo", "vuelve": True}, "es", "Beto").startswith("Beto volvió")
+    assert texto_auto({"tipo": "crece", "km": 40, "pp": 10, "vuelve": True}, "en", "Beto").startswith("Beto is back")
+
+
+def test_renaming_writes_a_chat_line_and_confirms(web_ctx):
+    from web.chat import texto_auto
+    a, b, c, gid = tres(web_ctx)
+    ua = uid_de(web_ctx, "a@x.com")
+    r = post(a, f"/grupos/{gid}/nombre", nombre="Nuevo nombre")
+    assert r.status_code in (200, 303)
+    with web_ctx.sesiones() as db:
+        m = db.query(ChatMensaje).filter_by(grupo_id=gid, autor_id=ua).order_by(ChatMensaje.id.desc()).first()
+    assert m.dato["tipo"] == "renombro" and m.dato["nombre"] == "Nuevo nombre"
+    assert texto_auto(m.dato, "es", "Ana") == "Ana cambió el nombre del grupo a «Nuevo nombre»"
+    assert texto_auto(m.dato, "en", "Ana") == "Ana renamed the group to «Nuevo nombre»"
+    assert "guardado" in a.get(f"/grupos/{gid}?guardado=1").text.lower() or "saved" in a.get(f"/grupos/{gid}?guardado=1").text.lower()
+
+
+def test_group_page_make_admin_asks_first_and_buttons_name_the_person(web_ctx):
+    a, b, c, gid = tres(web_ctx)
+    html = a.get(f"/grupos/{gid}").text
+    assert 'data-confirmar="¿Hacer administrador a' in html and "TAMBIÉN" in html
+    assert 'aria-label="Hacer administrador a ' in html and 'aria-label="Quitar a ' in html
+    assert 'class="fila-acc"' in html

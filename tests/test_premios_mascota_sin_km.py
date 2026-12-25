@@ -49,3 +49,16 @@ def test_pending_pet_notice_skips_a_silenced_pet(m):  # noqa: F811
         hoy = date(2027, 1, 22)
         assert pendientes.de(db, usuario, hoy, "es", None, None)["tipo"] == "mascota"
         assert pendientes.de(db, usuario, hoy, "es", None, None, mudos=MUDOS[0]) is None
+
+
+def test_group_page_heading_line_uses_miles_for_a_miles_reader(m):  # noqa: F811
+    from web.modelos import Usuario
+    assert m.elegir("progreso").status_code in (200, 303)
+    with m.ctx.sesiones() as db:
+        u = db.get(Usuario, m.ids["Ana"])
+        u.unidades, u.idioma = "mi", "en"
+        db.commit()
+    m.cl["Ana"].cookies.set("idioma", "en")
+    html = m.cl["Ana"].get(f"/grupos/{m.gid}").text
+    rumbo = html.split("Heading to", 1)[1].split("</a>", 1)[0]
+    assert " km" not in rumbo and " mi" in rumbo

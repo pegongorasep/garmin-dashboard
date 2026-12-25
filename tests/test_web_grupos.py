@@ -88,7 +88,7 @@ def test_cambiar_el_nombre_solo_el_admin(web_ctx):
     assert post(c, f"/grupos/{gid}/nombre", nombre="Ajeno").status_code == 404   # ni miembro
     assert post(a, f"/grupos/{gid}/nombre", nombre="   ").status_code == 400    # vacío
     r = post(a, f"/grupos/{gid}/nombre", nombre="  Las   Fieras " + "x" * 80)
-    assert r.status_code == 303 and r.headers["location"] == f"/grupos/{gid}"
+    assert r.status_code == 303 and r.headers["location"] == f"/grupos/{gid}?guardado=1"
     with web_ctx.sesiones() as db:
         nombre = db.get(Grupo, gid).nombre
     assert nombre.startswith("Las Fieras x") and len(nombre) == 60   # espacios juntos y tope de 60

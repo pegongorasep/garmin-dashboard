@@ -234,7 +234,7 @@ def _rumbo(request, usuario, db, grupo) -> str | None:
         return None
     if tarjeta is None or tarjeta.get("estado") != "en_camino" or not tarjeta.get("falta"):
         return None
-    cifra = viajes_orden.titular("en_camino", tarjeta, request.state.idioma, "km", False)
+    cifra = viajes_orden.titular("en_camino", tarjeta, request.state.idioma, unidades.normalize(usuario.unidades), False)
     return request.state.t("grupos.rumbo", ruta=tarjeta.get("version") or tarjeta["ruta"], cifra=cifra["cifra"], unidad=cifra["unidad"], post=cifra["post"])
 
 
@@ -245,7 +245,7 @@ def pagina(request, usuario, db, grupo, settings, status=200, liga=None, error=N
     fotos = con_foto(db, [u.id for _, u in miembros])
     return render(request, "grupo.html", status=status, atleta=usuario, pref="", grupo=grupo, miembros=miembros, rumbo=_rumbo(request, usuario, db, grupo),
                   yo=yo, fotos=fotos, por_id={u.id: u for _, u in miembros}, tarjetas=res["tarjetas"], total=res["total"], insignias=res["insignias"], novedades=res["novedades"], liga=(f"{settings.base_url.rstrip('/')}/grupos/unirse/{liga}" if liga else None),
-                  error=error, lleno=len(miembros) >= MAX_MIEMBROS, max_miembros=MAX_MIEMBROS, entro=request.query_params.get("entro") == "1",
+                  error=error, lleno=len(miembros) >= MAX_MIEMBROS, max_miembros=MAX_MIEMBROS, entro=request.query_params.get("entro") == "1", guardado=request.query_params.get("guardado") == "1",
                   soy_admin=admin_de(grupo, yo), acciones=acciones_de(grupo, yo, miembros))
 
 def propio(request, usuario, db, gid):
@@ -406,8 +406,9 @@ def unir(request: Request, db: Session, usuario: Usuario, grupo: Grupo) -> str |
         db.add(MiembroGrupo(grupo_id=grupo.id, usuario_id=usuario.id))
         db.flush()
         from . import chat   # aquí adentro: chat -> grupos
-        chat.linea_de_membresia(db, grupo.id, usuario.id, "entro")
-        _viaje().entra(db, grupo.id, usuario.id, _viaje().hoy_de(request, db, usuario), request.app.state.reloj, nuevo=True)
+        vuelve = chat.era_miembro(db, grupo.id, usuario.id)   # rejoining a group they had left: «volvió», not «entró»
+        chat.linea_de_membresia(db, grupo.id, usuario.id, "volvio" if vuelve else "entro")
+        _viaje().entra(db, grupo.id, usuario.id, _viaje().hoy_de(request, db, usuario), request.app.state.reloj, nuevo=True, vuelve=vuelve)
         db.commit()
     _avisar_entrada(request, db, usuario, grupo)
     return None
@@ -544,9 +545,12 @@ def renombrar(gid: int, request: Request, form=Depends(formulario), usuario=Depe
     nombre = " ".join(str(form.get("nombre", "")).split())[:60]
     if not nombre:
         return pagina(request, usuario, db, p[0], settings, status=400, error=request.state.t("grupos.err_nombre"))
+    if nombre != p[0].nombre:
+        from . import chat   # inside: chat -> grupos
+        chat.linea_de_membresia(db, gid, usuario.id, "renombro", {"nombre": nombre})
     p[0].nombre = nombre
     db.commit()
-    return RedirectResponse(f"/grupos/{gid}", 303)
+    return RedirectResponse(f"/grupos/{gid}?guardado=1", 303)
 
 
 @router.post("/grupos/{gid}/salir")

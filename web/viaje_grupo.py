@@ -308,7 +308,8 @@ def _crecer(db: Session, viaje: Viaje, propios: list[ViajeTramo], miembros: int)
     return nuevo, {"tipo": "crece", "km": nuevo, "pp": de_grupo["km"]}
 
 
-def entra(db: Session, grupo_id: int, usuario_id: int, hoy: date, ahora: datetime | Callable | None = None, nuevo: bool = False) -> None:
+def entra(db: Session, grupo_id: int, usuario_id: int, hoy: date, ahora: datetime | Callable | None = None, nuevo: bool = False,
+          vuelve: bool = False) -> None:
     """Entró al grupo o volvió de una pausa: si el viaje está en camino y no tiene tramo abierto, abre uno desde su hoy con lo ya hecho hoy.
     Con `ahora` (el reloj de la app) el hoy es el de `usuario_id`; sin él, el `hoy` dado. `nuevo` (joined the group, not back from a pause): the
     trip grows with them until the group reaches its first stop, and the chat says so either way (`_crecer`)."""
@@ -330,6 +331,7 @@ def entra(db: Session, grupo_id: int, usuario_id: int, hoy: date, ahora: datetim
     db.flush()
     if aviso is not None:
         from . import chat   # here: `chat` imports `avisos`, which imports this module
+        aviso = {**aviso, "vuelve": True} if vuelve else aviso   # rejoining: the line says «is back»
         chat.linea_de_viaje(db, grupo_id, usuario_id, aviso, f"entra:{grupo_id}:{usuario_id}:{tramo.id}")
 
 
