@@ -89,15 +89,19 @@ def resumen(b):
     return b["vista"], b["hechos"], b["siguiente"], b["lista"]
 
 
-def test_con_tubo_cinco_pasos_y_el_reloj_primero_nunca_garmin(web_ctx):
+def test_con_plan_cinco_pasos_y_el_reloj_primero_nunca_garmin(web_ctx):
     uid, cl = nuevo(web_ctx)
     con_tubo(web_ctx, uid)
     b = barras(cl)
-    assert resumen(b) == ("reloj", 1, "reloj", ["plan", "grupo", "inbody"])
+    assert resumen(b) == ("reloj", 0, "reloj", ["viaje", "notif"])   # no running plan: the three steps of everybody
+    assert [p["id"] for p in b["pasos"]] == ["reloj", "viaje", "notif"]
+    poner_plan(web_ctx, uid)   # with a running plan: the five
+    b = barras(cl)
+    assert resumen(b) == ("reloj", 2, "reloj", ["grupo", "inbody"])
     assert b["llave"] == uid and b["liga"] is None and b["ocultar"] == "/avisos/ocultar"
     assert b["pasos"] == [{"id": "cuenta", "hecho": True, "url": None, "saltar": None},
                           {"id": "reloj", "hecho": False, "url": None, "saltar": "paso_reloj"},
-                          {"id": "plan", "hecho": False, "url": "/plan/nuevo", "saltar": "paso_plan"},
+                          {"id": "plan", "hecho": True, "url": "/plan/nuevo", "saltar": "paso_plan"},
                           {"id": "grupo", "hecho": False, "url": "/grupos", "saltar": "paso_grupo"},
                           {"id": "inbody", "hecho": False, "url": "/cuerpo", "saltar": "paso_inbody"}]
     assert "pasos" not in pi(cl) and "garmin" not in pi(cl)
@@ -109,12 +113,13 @@ def test_saltar_cada_uno_en_orden_hasta_cinco(web_ctx):
     con_tubo(web_ctx, uid)
     token = cl.get("/").text.split('data-csrf="')[1].split('"')[0]
     assert cl.post("/avisos/ocultar", data={"id": "paso_reloj", "huella": "0"}).status_code == 403   # sin CSRF
-    assert barras(cl)["hechos"] == 1 and token
+    poner_plan(web_ctx, uid)   # the five steps are for who has a running plan
+    assert barras(cl)["hechos"] == 2 and token
     vistos = []
-    for aviso in ("paso_plan", "paso_reloj", "paso_grupo", "paso_inbody"):   # the plan first: skipping the watch first makes a walker (3 steps)
+    for aviso in ("paso_reloj", "paso_grupo", "paso_inbody"):
         saltar(cl, aviso)
         vistos.append(resumen(barras(cl)))
-    assert vistos == [("reloj", 2, "reloj", ["grupo", "inbody"]), ("compacta", 3, "grupo", []), ("compacta", 4, "inbody", []), ("completa", 5, None, [])]
+    assert vistos == [("compacta", 3, "grupo", []), ("compacta", 4, "inbody", []), ("completa", 5, None, [])]
     assert all(p["hecho"] for p in barras(cl)["pasos"])
 
 
@@ -122,14 +127,13 @@ def test_el_siguiente_es_el_primero_pendiente_y_cada_paso_se_cumple(web_ctx):
     uid, cl = nuevo(web_ctx)
     con_tubo(web_ctx, uid)
     poner_inbody(web_ctx, uid)
-    assert resumen(barras(cl)) == ("reloj", 2, "reloj", ["plan", "grupo"])
+    poner_plan(web_ctx, uid)
+    assert resumen(barras(cl)) == ("reloj", 3, "reloj", ["grupo"])
     cambiar(web_ctx, uid, repo_id=5)   # the copy connected does not fulfil the phone step
-    assert resumen(barras(cl)) == ("reloj", 2, "reloj", ["plan", "grupo"])
+    assert resumen(barras(cl)) == ("reloj", 3, "reloj", ["grupo"])
     with web_ctx.sesiones() as db:   # data from the phone does, tube or not
         db.add(SourceDiagnostic(usuario_id=uid, fuente="hc", datos={"permisos": 3}))
         db.commit()
-    assert resumen(barras(cl)) == ("compacta", 3, "plan", [])
-    poner_plan(web_ctx, uid)
     assert resumen(barras(cl)) == ("compacta", 4, "grupo", [])
     poner_grupo(web_ctx, uid)
     assert resumen(barras(cl)) == ("completa", 5, None, [])
@@ -141,7 +145,7 @@ def test_mientras_llega_el_historial_el_plan_espera(web_ctx):
     cambiar(web_ctx, uid, repo_id=5, historial_pendiente=True)
     assert resumen(barras(cl)) == ("historial", 1, None, ["reloj", "grupo", "inbody"])
     cambiar(web_ctx, uid, historial_pendiente=False)   # fuera de la caché: se ve al momento
-    assert resumen(barras(cl)) == ("reloj", 1, "reloj", ["plan", "grupo", "inbody"])
+    assert resumen(barras(cl)) == ("reloj", 0, "reloj", ["viaje", "notif"])   # no plan arrived: the three steps
 
 
 def test_cuenta_que_ya_existia_con_pendientes_ve_la_compacta(web_ctx):
@@ -162,7 +166,7 @@ def test_reloj_saltado_y_luego_conectado_vuelve_a_esperar_si_faltan_pasos(web_ct
     saltar(cl, "paso_reloj")
     assert barras(cl)["vista"] == "compacta"
     cambiar(web_ctx, uid, repo_id=5, historial_pendiente=True)
-    assert resumen(barras(cl))[:2] == ("historial", 1)   # a walker: three steps, the watch one skipped
+    assert resumen(barras(cl))[:2] == ("historial", 2)   # a plan is being built: the five steps, the watch one skipped
 
 
 def test_coach_ve_la_lista_sin_barras(web_ctx):
@@ -205,8 +209,8 @@ def test_discreto_es_si_la_persona_tiene_garmin(web_ctx):
 def test_sin_tubo_el_primer_paso_es_el_reloj(web_ctx):
     uid, cl = nuevo(web_ctx)
     b = barras(cl)
-    assert resumen(b) == ("reloj", 1, "reloj", ["plan", "grupo", "inbody"])
-    assert [p["id"] for p in b["pasos"]] == ["cuenta", "reloj", "plan", "grupo", "inbody"]
+    assert resumen(b) == ("reloj", 0, "reloj", ["viaje", "notif"])
+    assert [p["id"] for p in b["pasos"]] == ["reloj", "viaje", "notif"]
     assert {"id": "reloj", "hecho": False, "url": None, "saltar": "paso_reloj"} in b["pasos"]
     assert "/bienvenida" not in json.dumps(cl.get("/data.json").json()["ui"])   # nowhere in Hoy (bars, empty states)
     assert b["meses"] is None
@@ -217,7 +221,7 @@ def test_sin_tubo_se_cumple_con_datos_del_telefono_o_se_salta(web_ctx):
     with web_ctx.sesiones() as db:
         db.add(SourceDiagnostic(usuario_id=uid, fuente="hc", datos={"permisos": 3}))
         db.commit()
-    assert resumen(barras(cl)) == ("compacta", 2, "plan", [])
+    assert resumen(barras(cl)) == ("compacta", 1, "viaje", [])
     with web_ctx.sesiones() as db:
         db.query(SourceDiagnostic).delete()
         db.commit()
@@ -225,7 +229,7 @@ def test_sin_tubo_se_cumple_con_datos_del_telefono_o_se_salta(web_ctx):
     with web_ctx.sesiones() as db:
         db.add(ActividadManual(usuario_id=uid, origen="apple", source_id="x1", fecha=date(2026, 11, 20), tipo="correr", duracion_s=1800))
         db.commit()
-    assert resumen(barras(cl))[:2] == ("compacta", 2)
+    assert resumen(barras(cl))[:2] == ("compacta", 1)
     uid2, cl2 = nuevo(web_ctx, "otro@x.com")
     saltar(cl2, "paso_reloj")
     assert resumen(barras(cl2)) == ("compacta", 1, "viaje", [])   # «No tengo reloj»: a walker, three steps
@@ -234,13 +238,13 @@ def test_sin_tubo_se_cumple_con_datos_del_telefono_o_se_salta(web_ctx):
 def test_quien_tiene_o_tuvo_el_tubo_recibe_el_paso_del_reloj(web_ctx):
     uid, cl = nuevo(web_ctx)
     cambiar(web_ctx, uid, repo_id=5)
-    assert resumen(barras(cl))[:3] == ("reloj", 1, "reloj")
+    assert resumen(barras(cl))[:3] == ("reloj", 0, "reloj")
     assert all(p["id"] != "garmin" for p in barras(cl)["pasos"])
     uid2, cl2 = nuevo(web_ctx, "viejo@x.com")
     with web_ctx.sesiones() as db:   # connected Garmin before (data in the base), tube since dropped
         db.add(DatoGarmin(usuario_id=uid2, tipo="dia", clave="2026-11-24", contenido={"calendarDate": "2026-11-24"}))
         db.commit()
-    assert resumen(barras(cl2))[:3] == ("reloj", 1, "reloj")
+    assert resumen(barras(cl2))[:3] == ("reloj", 0, "reloj")
 
 
 def test_ajustes_solo_muestra_garmin_a_quien_sigue_conectado(web_ctx):
@@ -272,7 +276,8 @@ def test_sin_tubo_no_hay_barra_de_sincronizacion(web_ctx):
 
 def test_who_walks_gets_three_steps_and_the_checklist_completes_without_a_plan(web_ctx):
     uid, cl = nuevo(web_ctx)
-    assert barras(cl)["total"] == 5 and len(barras(cl)["pasos"]) == 5   # nobody has said anything yet: the five steps
+    b = barras(cl)
+    assert b["total"] == 3 and len(b["pasos"]) == 3   # nobody has said anything yet: no running plan, the three steps
     saltar(cl, "paso_reloj")   # «No tengo reloj»
     b = barras(cl)
     assert b["total"] == 3 and [p["id"] for p in b["pasos"]] == ["reloj", "viaje", "notif"] and "plan" not in json.dumps(b["pasos"])

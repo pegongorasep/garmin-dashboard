@@ -134,15 +134,15 @@ def _barras(db: Session, u: Usuario, hechos: Hechos) -> dict:
     incompleta). `siguiente`: el paso del botón, en el orden de SALTOS.
     `lista`: los demás pendientes que enlistan las vistas grandes. El plan espera mientras falte el historial.
     `llave`: con qué recuerda el teléfono cuántos sellos vio de esta cuenta.
-    Someone without a plan who answered «No tengo reloj» or only walks gets THREE steps (`_pasos_caminante`, `total` = 3) and no plan step.
+    Someone with no running plan (none, and none being built while the history arrives) gets THREE steps (`_pasos_caminante`, `total` = 3) and no plan step.
     `total` is how many steps there are (5 for everybody else)."""
     saltados = hechos.saltados
     cumplidos, espera = _cumplidos(hechos), esperando_historial(u)
     urls = {"reloj": None, "plan": "/plan/nuevo", "grupo": "/grupos", "inbody": "/cuerpo"}
     pasos = [{"id": "cuenta", "hecho": True, "url": None, "saltar": None},
              *({"id": p, "hecho": cumplidos[p] or aviso in saltados, "url": urls[p], "saltar": aviso} for p, aviso in SALTOS.items())]
-    caminante = not cumplidos["plan"] and "plan" not in saltados_ids(saltados) and (AVISO_RELOJ in saltados or (hechos.actividad and not entreno(db, u, False)))
-    if caminante:   # who walks (no running plan, said «No tengo reloj» or only walks): three steps instead of five
+    caminante = not cumplidos["plan"] and not espera   # no running plan (and none being built): three steps instead of five
+    if caminante:
         pasos = _pasos_caminante(db, u, hechos)
     hechos = sum(p["hecho"] for p in pasos)
     pendientes = [p["id"] for p in pasos if not p["hecho"] and not (espera and p["id"] == "plan")]
