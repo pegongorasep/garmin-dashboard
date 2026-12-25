@@ -203,11 +203,17 @@ def juntar_bailes(db: Session, gid: int, filas: list[ChatMensaje], idioma: str, 
     if activos is None:
         activos = {u for (u,) in db.execute(select(MiembroGrupo.usuario_id).where(MiembroGrupo.grupo_id == gid, MiembroGrupo.pausado.is_(False)))}
     por_baile: dict[tuple, list[ChatMensaje]] = {}
+    mudos_de: dict[int, set] = {}
+    salida: dict = {}
     for m in filas:
         d = m.dato if isinstance(m.dato, dict) else {}
+        if m.tipo == "auto" and not m.borrado and d.get("tipo") == "premio" and d.get("clave") in ("mascota", "oro") and m.autor_id:
+            if m.autor_id not in mudos_de:   # a pet or gold stamp won by a trip where they put in 0 km is not announced (also old lines)
+                mudos_de[m.autor_id] = premios.silenciados(db, m.autor_id)[0]
+            if (d.get("zona"), d.get("clave")) in mudos_de[m.autor_id]:
+                salida[m.id] = None
         if m.tipo == "auto" and not m.borrado and d.get("tipo") == "premio" and str(d.get("clave")).startswith("baile") and m.autor_id:
             por_baile.setdefault((d.get("zona"), d.get("clave")), []).append(m)
-    salida: dict = {}
     memo: dict[int, tuple[dict, set]] = {}
 
     def ganado_aqui(uid: int, zona: str, clave: str) -> bool:
