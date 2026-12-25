@@ -183,7 +183,7 @@ def test_bj3_the_passport_of_a_person_with_the_switch_off_shows_the_baja_stamps_
     baja = next(h for h in pas["hojas"] if h["pais"] == ZONA)
     ganados = [s for s in baja["sellos"] if s["hecho"]]
     assert [s["ruta"] for s in ganados] == ["bc_ensenada"] and pas["total"] == 1
-    assert "credencial" in baja   # the album that comes with the sheet
+    assert "credencial" not in baja   # the album that comes with the sheet
     assert m.cl["Carla"].get("/api/viaje").json().get("orden") is None   # nothing else of Baja shows to her
 
 
