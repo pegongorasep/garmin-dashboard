@@ -86,7 +86,7 @@ def test_impossible_walk_is_refused_naming_the_pace_and_unusual_asks_once(web_ct
     """J: 52 km in 62 min (1:12 per km) is a hard stop with the pace named, values kept, no confirm; 10 km in 37:30 (3:45/km) asks once."""
     uid, cl = listo(web_ctx)
     r = enviar(cl, dia="hoy", km="52", h="1", min="2")
-    assert r.status_code == 400 and "52 km en 1 h 02 min es demasiado rápido para ser real. Revisa los kilómetros o el tiempo." in r.text
+    assert r.status_code == 400 and "52 km en 1 h 02 min: ese ritmo parece un error de dedo. Revisa los km o el tiempo." in r.text
     assert 'name="confirmar"' not in r.text and 'value="52"' in r.text and filas(web_ctx, uid) == []
     assert "serían" not in r.text   # plain words, no pace per km
     r = enviar(cl, dia="hoy", km="10", h="0", min="38")   # 3:48/km: unusual
@@ -108,7 +108,7 @@ def test_editing_a_walk_corrects_it_in_place_without_a_duplicate(web_ctx):
     r = cl.get(f"/actividad/{fila_id}")
     assert r.status_code == 200
     r = cl.post(f"/actividad/{fila_id}", data={"csrf": csrf_de(r.text), "tipo": "caminar", "fecha": "2026-11-25", "distancia": "52", "tiempo": "1:02:00"})
-    assert r.status_code == 400 and "es demasiado rápido para ser real" in r.text
+    assert r.status_code == 400 and "ese ritmo parece un error de dedo" in r.text
     r = cl.post(f"/actividad/{fila_id}", data={"csrf": csrf_de(r.text), "tipo": "caminar", "fecha": "2026-11-25", "distancia": "5.2", "tiempo": "1:02:00"})
     assert r.status_code == 303
     assert filas(web_ctx, uid) == [("caminar", HOY, 5200, 3720)]
