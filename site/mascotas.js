@@ -307,8 +307,13 @@ const MASCOTAS = (() => {
     const CLARO = "var(--mascota-zorro-claro)";
     const legSpec = [[-5.5, 0.5 + 3.1, OSC], [5, 0.5, OSC], [-5.5, 3.1, GRIS], [5, 0, GRIS]];
     const legs = legSpec.map(([x, o, col]) => ({ x, o, set: pata(body, col, 2.2, HALO, 0.9) }));
-    const tail = pata(body, GRIS, 4.6, HALO, 0.9);
-    const tip = el("circle", { r: 2.3, fill: "var(--mascota-tinta)" }, body);
+    const tail = sh(body, "path", { fill: GRIS });   // bushy: thin at the base, full in the middle, rounded at the end
+    const tip = el("ellipse", { rx: 1.9, ry: 3.1, fill: "var(--mascota-tinta)" }, body);
+    const bushy = (from, to) => {
+      const dx = to[0] - from[0], dy = to[1] - from[1], len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len;
+      const at = (t, w) => pt([from[0] + dx * t + nx * w, from[1] + dy * t + ny * w]);
+      return `M${at(0, 1.6)}C${at(0.35, 3.6)} ${at(0.8, 3.9)} ${at(1.04, 0)}C${at(0.8, -3.9)} ${at(0.35, -3.6)} ${at(0, -1.6)}Z`;
+    };
     sh(body, "ellipse", { cx: 0, cy: -12, rx: 8, ry: 4.2, fill: GRIS });
     el("ellipse", { cx: 1, cy: -9.8, rx: 6, ry: 1.9, fill: CLARO }, body);
     const head = el("g", {}, body);
@@ -329,10 +334,11 @@ const MASCOTAS = (() => {
       });
       const pounce = 12 * Math.abs(Math.sin(u * Math.PI * 2)) * c;
       body.setAttribute("transform", `translate(0 ${(-pounce - Math.abs(Math.sin(ph)) * 0.9 * run).toFixed(2)})`);
-      const tp = mas([-7.5, -13], -(1.7 + 0.25 * Math.sin(ph * 2) * run - 0.5 * c + 0.3 * Math.sin(u * 30) * c), 9);
-      tail([[-7.5, -13], tp]);
-      tip.setAttribute("cx", tp[0].toFixed(2));
-      tip.setAttribute("cy", tp[1].toFixed(2));
+      const tp = mas([-7.5, -13], -(1.7 + 0.25 * Math.sin(ph * 2) * run - 0.5 * c + 0.3 * Math.sin(u * 30) * c), 11);
+      tail.setAttribute("d", bushy([-7.5, -13], tp));
+      const tipAt = [tp[0] * 0.9 - 7.5 * 0.1, tp[1] * 0.9 - 13 * 0.1];   // the dark end sits on the last part of the tail
+      const turn = (Math.atan2(tp[1] + 13, tp[0] + 7.5) * 180) / Math.PI;
+      tip.setAttribute("transform", `translate(${pt(tipAt)}) rotate(${turn.toFixed(1)})`);
       head.setAttribute("transform", `translate(8 ${(-17 + Math.sin(ph * 2) * 0.5 * run).toFixed(1)}) rotate(${(-8 * c).toFixed(1)})`);
     }
     return { g, pose };
