@@ -5,7 +5,7 @@
 // variables of tokens.css. Asked for with Tu viaje, after escenas.js; if it does not arrive, the generic scene plays.
 (() => {
   const { el, pon, entre, tramo, suave } = ESCENAS.util;
-  const col = (name) => "var(--viaje-esc-" + name + ")";
+  const col = (name) => "var(--" + "viaje-esc-" + name + ")";
   const WIDTH = 400;
   const GROUND = 346;
 

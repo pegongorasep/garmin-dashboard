@@ -91,6 +91,41 @@ def test_passport_page_of_baja_with_goal_medal_and_album(web_ctx):
     assert any(f"{ZONA}/bc_ensenada/p" == x for x in pas["orden"])
 
 
+def test_the_sticker_of_the_start_has_the_day_the_trip_really_began_also_from_another_trip(web_ctx):
+    """An older trip never dates it, and going to another trip does not take it away."""
+    from web.modelos import Viaje, ViajeTramo
+    uid, cl = listo(web_ctx)
+    baja_con(web_ctx, uid, ["bc_ensenada"], ["ensenada"])
+    with web_ctx.sesiones() as db:
+        v = Viaje(usuario_id=uid, pais="yucatan", ruta=None, desde=dia(90), abandonado=True)
+        db.add(v)
+        db.flush()
+        db.add(ViajeTramo(viaje_id=v.id, ruta="progreso", usuario_id=uid, desde=dia(90), abierto=dia(90), km_fijo=5.0, cerrado=True))
+        db.add(ViajeTramo(viaje_id=v.id, ruta="bc_ensenada", usuario_id=uid, desde=dia(90), abierto=dia(25), km_fijo=36.0, cerrado=True))
+        db.commit()
+    for zona in ("yucatan", ZONA):
+        with web_ctx.sesiones() as db:
+            db.query(Viaje).filter_by(usuario_id=uid).one().pais = zona
+            db.commit()
+        salida = next(h for h in pasaporte(cl)["hojas"] if h["pais"] == ZONA)["credencial"]["casillas"][0]
+        assert salida["nombre"] == "Tijuana" and salida["fecha"] == "31 oct", (zona, salida)
+
+
+def test_the_credential_of_the_camino_dates_oviedo_by_its_own_routes(web_ctx):
+    """The same mistake in today's Camino: a person who came from Yucatán got the day of that trip in Oviedo."""
+    from web.modelos import Viaje, ViajeTramo
+    uid, cl = listo(web_ctx)
+    with web_ctx.sesiones() as db:
+        v = Viaje(usuario_id=uid, pais="camino_primitivo", ruta=None, desde=dia(90), abandonado=True)
+        db.add(v)
+        db.flush()
+        db.add(ViajeTramo(viaje_id=v.id, ruta="progreso", usuario_id=uid, desde=dia(90), abierto=dia(90), km_fijo=30.0, cerrado=True))
+        db.add(ViajeTramo(viaje_id=v.id, ruta="salas", usuario_id=uid, desde=dia(90), abierto=dia(25), km_fijo=20.0, cerrado=True))
+        db.commit()
+    oviedo = next(h for h in pasaporte(cl)["hojas"] if h["pais"] == "camino_primitivo")["credencial"]["casillas"][0]
+    assert oviedo["nombre"] == "Oviedo" and oviedo["fecha"] == "31 oct"
+
+
 def test_passport_has_no_baja_with_the_switch_off(web_ctx):
     uid, cl = listo(web_ctx)
     baja_con(web_ctx, uid, ["bc_ensenada"], ["ensenada"], encendido=False)

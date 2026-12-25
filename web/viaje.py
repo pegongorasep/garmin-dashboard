@@ -271,11 +271,18 @@ def _casillas(request: Request, lugares: list, fechas_: list) -> list[dict]:
     return casillas
 
 
+def _dia_de_salida(db: Session, usuario: Usuario, rutas: list) -> date | None:
+    """The day the person first set out on any of `rutas` (either version), alone or in a group. By route and not by `Viaje.pais`, which only says where
+    the trip is now: a person who came from another zone would get the day of that one, and lose the date when moving on."""
+    ids = {x for r in rutas for x in (r, r + datos_viaje.SUFIJO_CAMINATA)}
+    return db.scalar(select(func.min(func.coalesce(ViajeTramo.abierto, ViajeTramo.desde))).where(
+        ViajeTramo.usuario_id == usuario.id, ViajeTramo.ruta.in_(ids)))
+
+
 def _album(db: Session, request: Request, usuario: Usuario, pid: str, pais: dict, fechas: dict) -> dict:
     """The sticker album of an ordered trip (the credential idea, generic): one sticker per place of the trip, the start included, in the order of the
     road: {titulo, cuenta, casillas}. The start's date is the day the person began the trip; the others, the day they got there (`pasos_lugar`)."""
-    desde = db.execute(select(func.min(ViajeTramo.desde)).join(Viaje, Viaje.id == ViajeTramo.viaje_id).where(
-        ViajeTramo.usuario_id == usuario.id, Viaje.pais == pid)).scalar()
+    desde = _dia_de_salida(db, usuario, orden.stage_ids(pid))
     sitios = [(pais["inicio"]["nombre"], pais["inicio"]["dibujo"], desde)]
     for r in pais["rutas"]:
         sitios += [(p["nombre"], p["dibujo"], fechas.get(p["id"])) for p in r["paradas"]]
@@ -288,8 +295,7 @@ def _credencial(db: Session, request: Request, usuario: Usuario, pid: str, pais:
     """La credencial del peregrino (Camino): una casilla por lugar de la ruta más larga, Oviedo incluido: {cuenta, casillas[{nombre, corto, fecha,
     dice, figura, tinta}], desde}. La fecha de Oviedo es el día en que la persona empezó el Camino (su primer tramo, personal o de grupo); la de
     cada pueblo, `pasos_lugar` (sin fecha = sin sello). Sin ids de lugar. Una consulta (el primer tramo); devuelve también ese día."""
-    desde = db.execute(select(func.min(ViajeTramo.desde)).join(Viaje, Viaje.id == ViajeTramo.viaje_id).where(
-        ViajeTramo.usuario_id == usuario.id, Viaje.pais == pid)).scalar()
+    desde = _dia_de_salida(db, usuario, [r["id"] for r in pais["rutas"] + pais["grupo"]])
     larga = max(pais["rutas"], key=lambda r: len(r["paradas"]))
     lugares = [(pais["inicio"]["id"], pais["inicio"]["nombre"], pais["inicio"]["dibujo"], desde)] + [
         (p["id"], p["nombre"], p["dibujo"], fechas.get(p["id"])) for p in larga["paradas"]]

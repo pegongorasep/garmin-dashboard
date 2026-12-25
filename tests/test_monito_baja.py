@@ -1,7 +1,6 @@
 """B4 (docs/PLAN_VIAJES_EN_ORDEN.md): Baja California in «Mi monito» and in the package of the native app (`GET /api/app/monito`), only for who has the switch on."""
 from datetime import date, timedelta
 
-import sqlalchemy as sa
 
 import viaje as datos_viaje
 from dashboard import premios as motor

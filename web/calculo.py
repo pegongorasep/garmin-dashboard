@@ -17,7 +17,6 @@ from dashboard import i18n
 from dashboard import validar
 from dashboard.ajustes import normalizar_config
 from dashboard.fechas import ZONA_DEFAULT
-from viaje import orden
 
 from . import pendientes as pendientes_hoy
 from . import cambios, datos, hora, logros, manual, mientras, plan_vivo, premios, primer_inicio, tube_farewell, tubo, viaje_estado, viaje_grupo, viaje_llegada, viajes_en_orden

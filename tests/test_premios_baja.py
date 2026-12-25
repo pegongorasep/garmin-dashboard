@@ -9,7 +9,7 @@ from dashboard import premios as motor
 from dashboard import vestuario as motor_vestuario
 from viaje import orden
 from web import premios, vestuario, viajes_en_orden
-from web.modelos import Premio, Sello, Usuario
+from web.modelos import Sello, Usuario
 
 ZONA = "baja_california"
 ETAPAS = orden.stage_ids(ZONA)
