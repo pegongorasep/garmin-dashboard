@@ -45,3 +45,13 @@ const c = (x) => CELEBRA_HOY.contenidoViajes([], {}, [x]).lineas;
 console.log(JSON.stringify([c(ll({ meta: true, href_viaje: "#viaje/mio" })), c(ll({ meta: true, fin: true, href_viaje: "#viaje/mio" }))]));
 """)
     assert r == [["meta_linea"], ["fin_linea"]]
+
+
+def test_short_sticker_names_of_baja_are_distinct_and_say_something():
+    """The album stickers of Baja: «Ciudad Insurgentes» and «Ciudad Constitución» both became «Ciudad»; «Santa Rosalía» became «Santa»."""
+    from web.viaje import _corto
+    names = ["Ciudad Insurgentes", "Ciudad Constitución", "Santa Rosalía", "Punta Prieta", "Guerrero Negro", "San Quintín", "Todos Santos"]
+    cortos = [_corto(n) for n in names]
+    assert cortos == ["Insurgentes", "Constitución", "Rosalía", "Prieta", "Guerrero", "San Quintín", "Todos"]
+    assert len(set(cortos)) == len(cortos)
+    assert _corto("San Romao da Retorta") == "San Romao" and _corto("Grandas de Salime") == "Grandas"   # the Camino is unchanged

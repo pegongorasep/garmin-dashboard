@@ -507,11 +507,26 @@ const EMBLEMAS = {
     const borde = oval ? '<ellipse rx="30" ry="22" fill="none" stroke="currentColor" stroke-width="2"/>'
       : '<circle r="27" fill="none" stroke="currentColor" stroke-width="2.2"/>'
         + '<circle r="23" fill="none" stroke="currentColor" stroke-width=".8"/>';
+    const lines = nameLines(c.corto);
+    const two = lines.length > 1;
+    const baseline = oval ? 13 : 15;
+    const texts = lines.map((line, k) => nameText(line, two ? baseline - 7 + 7 * k : baseline, two ? 7 : 7.5)).join("");
     return '<svg viewBox="0 0 80 80" aria-hidden="true">'
       + `<g transform="translate(40 40) rotate(${GIRO_SELLO[i % 6]})" style="color:${TINTAS[c.tinta % 4]}" opacity=".9">`
-      + `${borde}<g transform="translate(0 -4)">${FIG[c.figura] || FIG.concha}</g>`
-      + `<text y="${oval ? 13 : 15}" text-anchor="middle" font-size="7.5" font-weight="700" letter-spacing=".4" `
-      + `fill="currentColor">${escSvg(c.corto.toUpperCase())}</text></g></svg>`;
+      + `${borde}<g transform="translate(0 ${two ? -9 : -4})">${FIG[c.figura] || FIG.concha}</g>${texts}</g></svg>`;
+  }
+  /** The name on a sticker: two words go on two lines («SAN» / «QUINTÍN»), so a long name never runs over the ring. */
+  const nameLines = (name) => {
+    const words = String(name).toUpperCase().split(" ");
+    return words.length === 2 && name.length > 8 ? words : [words.join(" ")];
+  };
+  const MAX_NAME_WIDTH = 40;   // the chord of the ring at the baseline of the name, in the 80-unit sticker
+  /** One line of the name; squeezed to the ring when it would be wider (about 5.2 units per letter at this size). */
+  function nameText(line, y, size) {
+    const tooWide = line.length * 5.2 * (size / 7.5) > MAX_NAME_WIDTH;
+    const fit = tooWide ? ` textLength="${MAX_NAME_WIDTH}" lengthAdjust="spacingAndGlyphs"` : "";
+    const look = `text-anchor="middle" font-size="${size}" font-weight="700" letter-spacing=".4"`;
+    return `<text y="${y}" ${look}${fit} fill="currentColor">${escSvg(line)}</text>`;
   }
   /** La credencial: una casilla por lugar; tocar una escribe su `dice` en un renglón de altura fija. */
   function credencialNodo(c) {

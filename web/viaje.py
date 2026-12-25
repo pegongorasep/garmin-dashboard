@@ -251,11 +251,16 @@ FIGURAS = {"catedral": "catedral", "torre": "torre", "faro": "torre", "iglesia":
            "metal_church": "torre", "mission": "mision", "farm_fields": "espiga", "sailboat": "vela", "sea_arch": "arco"}
 
 
+GENERICAS = ("Ciudad", "Punta", "Santa", "Santo", "Puerto", "Cabo")   # first words that say nothing on a small stamp
+
+
 def _corto(nombre: str) -> str:
     """El nombre en el sello de la credencial: «San Romao da Retorta» -> «San Romao», «Grandas de Salime» -> «Grandas»."""
     if len(nombre) <= 11:
         return nombre
     pal = [w for w in nombre.split() if w[:1].isupper()]
+    if len(pal) > 1 and pal[0] in GENERICAS:   # «Santa Rosalía» -> «Rosalía»; two stamps never both say «Ciudad»
+        pal = pal[1:]
     return " ".join(pal[:2] if len(pal[0]) <= 4 and len(pal) > 1 else pal[:1]) if pal else nombre
 
 
