@@ -163,7 +163,7 @@ def _volumen(semanas):
     src = (SITE / "vista_progreso.js").read_text(encoding="utf-8")
     fuente = src[src.index("function graficaVolumen("):src.index("function graficaKm(")]
     js = """
-const U={dist:(x)=>x,pace:(x)=>x,label:()=>"km",paceLabel:()=>"/km"}; const T=(k,v)=>k+(v&&v.n!==undefined?"="+v.n:v&&v.p!==undefined?v.p:""); const fmt=(v)=>v; const fechaLarga=(x)=>x; const textoEntrenos=()=>"";
+const U={dist:(x)=>x,pace:(x)=>x,label:()=>"km",paceLabel:()=>"/km"}; const T=(k,v)=>k+(v&&v.n!==undefined?"="+v.n:v&&v.p!==undefined?v.p:""); const Tm=T; const fmt=(v)=>v; const fechaLarga=(x)=>x; const textoEntrenos=()=>"";
 const COLOR_CLASE={s1:"s1",s2:"s2",walk:"walk"}; const ventanaSemanas=(s)=>s; const DS={estadoVacio:(o)=>o};
 let g; const barChart=(c)=>{g={clases:c.clases,valores:c.semanas.map((b)=>b.valores),texto:c.texto(c.semanas[0])};return null;};
 const leyendaIconos=(s,base)=>base.map(([,n])=>n); const tablaDatos=(cols,filas)=>({cols,filas}); const h=(t,a,...x)=>x;
