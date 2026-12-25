@@ -551,3 +551,96 @@ process.exit(0);
     result = _node(script, files=("viaje_dibujos.js", "mapa_vida.js", *ART))
     assert '"n":0' in result["antes"] and '"n":1' in result["mismoTelefono"] and '"n":0' in result["otraCuenta"]
     assert result["guardado"] == '["yucatan|Pájaro toh"]'
+
+
+# ── touch drag on the zoomed map: past the vertical limit and a dead margin, the page takes the scroll ──
+STEP = """
+const step = (state, dy, overshoot, can = true) => VIAJE_MAPA.handoffStep(state, { dy, overshoot, canScroll: () => can });
+const fresh = { sign: 0, spent: 0, handed: false };
+"""
+
+
+@con_node
+def test_handoff_waits_for_the_dead_margin_then_vibrates_once_and_follows_the_finger():
+    out = _node(STEP + """
+let r = step(fresh, 20, 20);
+const first = [r.scroll, r.vibrate];
+r = step(r.state, 25, 25);   // 45 px past the limit: 5 px over the 40 margin
+const handed = [r.scroll, r.vibrate, r.state.handed];
+r = step(r.state, 30, 0);
+const follows = [r.scroll, r.vibrate];
+r = step(r.state, -12, 0);   // the other way, same gesture: the page still follows
+console.log(JSON.stringify({ first, handed, follows, back: [r.scroll, r.vibrate] }));
+""")
+    assert out["first"] == [0, False] and out["handed"] == [-5, True, True]
+    assert out["follows"] == [-30, False] and out["back"] == [12, False]
+
+
+@con_node
+def test_handoff_resets_when_the_finger_turns_back_or_the_map_follows_again_and_never_without_room():
+    out = _node(STEP + """
+let r = step(fresh, 30, 30);
+const turned = step(r.state, -30, -30);   // the other direction restarts the count
+const followed = step(r.state, 10, 0);   // the map moved again
+const full = step(step(fresh, 30, 30).state, 30, 30, false);   // the page cannot scroll that way
+const sideways = step(fresh, 0, 0);
+console.log(JSON.stringify({ turned: turned.state.spent, followed: followed.state.spent,
+  full: [full.scroll, full.vibrate, full.state.handed], sideways: sideways.state }));
+""")
+    assert out["turned"] == 30 and out["followed"] == 0
+    assert out["full"] == [0, False, False] and out["sideways"] == {"sign": 0, "spent": 0, "handed": False}
+
+
+PAGE = """
+globalThis.window = { scrollY: 300, innerHeight: 600, scrolled: 0, scrollBy(x, y) { this.scrolled += y; this.scrollY += y; } };
+globalThis.document = { documentElement: { scrollHeight: 2000 } };
+Object.defineProperty(globalThis, "navigator", { configurable: true, writable: true,
+  value: { vibrate: () => { globalThis.buzzed = (globalThis.buzzed || 0) + 1; } } });
+globalThis.requestAnimationFrame = () => 1;
+globalThis.cancelAnimationFrame = () => {};
+"""
+TOUCH = """
+const touchDown = () => handlers.pointerdown({ button: 0, clientX: 0, clientY: 0, pointerId: 1 });
+const touchTo = (dx, dy, type = "touch") => handlers.pointermove({ clientX: dx, clientY: dy, pointerId: 1, pointerType: type });
+"""
+
+
+@con_node
+def test_a_touch_drag_past_the_map_limit_hands_the_scroll_to_the_page_but_a_mouse_never_does():
+    out = _drag("camino_primitivo", "santiago", "ida", PAGE + TOUCH + """
+const pull = (type) => {
+  window.scrolled = 0; globalThis.buzzed = 0;
+  touchDown();
+  let y = 0;
+  for (let n = 0; n < 400; n++) { y += 4; touchTo(0, y, type); }   // a long drag down: the map hits its top
+  handlers.pointerup({ pointerId: 1 });
+  return [window.scrolled, globalThis.buzzed];
+};
+const touched = pull("touch");
+const mouse = pull("mouse");
+console.log(JSON.stringify({ touched, mouse }));
+""")
+    scrolled, buzzed = out["touched"]
+    assert scrolled < -100 and buzzed == 1   # the page goes back up, one vibration
+    assert out["mouse"] == [0, 0]
+
+
+@con_node
+def test_no_handoff_nor_vibration_when_the_page_is_already_at_that_end():
+    out = _drag("camino_primitivo", "santiago", "ida", PAGE + TOUCH + """
+window.scrollY = 0;   // at the top: a finger moving down would pull the page up
+touchDown();
+for (let n = 1; n <= 400; n++) touchTo(0, n * 4);
+console.log(JSON.stringify([window.scrolled, globalThis.buzzed || 0]));
+""")
+    assert out == [0, 0]
+
+
+@con_node
+def test_a_sideways_touch_drag_never_hands_off():
+    out = _drag("camino_primitivo", "santiago", "ida", PAGE + TOUCH + """
+touchDown();
+for (let n = 1; n <= 400; n++) touchTo(n * 4, 0);
+console.log(JSON.stringify([window.scrolled, globalThis.buzzed || 0]));
+""")
+    assert out == [0, 0]

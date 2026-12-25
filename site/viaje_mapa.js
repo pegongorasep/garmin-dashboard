@@ -994,12 +994,73 @@ const VIAJE_MAPA = (() => {
     });
   }
 
+  const HANDOFF_MARGIN_PX = 40;   // finger travel past the map's vertical limit that does nothing, before the page takes over
+  const PAGE_TOP_PX = 1;   // the Android pull-to-refresh nudge leaves the page 1 px down: that still counts as the top
+  const INERTIA_FRICTION = 0.95;   // per 16 ms frame
+  const INERTIA_MIN_SPEED = 0.02;   // px per ms: below it the glide stops
+  const INERTIA_MAX_MS = 1200;
+
+  /** One vertical step of a touch drag on the zoomed map, as a pure decision. `step.dy` = how far the finger went up or down
+   *  (px, down is positive), `step.overshoot` = the part of it that the map did not follow because the window was clamped,
+   *  `step.canScroll(sign)` = whether the page can scroll that way. `state` = {sign, spent, handed}. Returns the new state,
+   *  `scroll` (px for `window.scrollBy`, 0 for none) and `vibrate`. Before the handoff only the overshoot in one direction adds
+   *  up (turning back or following the map again resets it); after it the page follows the finger 1:1 for the rest of the gesture. */
+  function handoffStep(state, step) {
+    if (state.handed) return { state, scroll: -step.dy, vibrate: false };
+    const sign = Math.sign(step.overshoot);
+    if (!sign) return { state: { sign: 0, spent: 0, handed: false }, scroll: 0, vibrate: false };
+    const spent = (sign === state.sign ? state.spent : 0) + Math.abs(step.overshoot);
+    if (spent < HANDOFF_MARGIN_PX || !step.canScroll(sign)) return { state: { sign, spent, handed: false }, scroll: 0, vibrate: false };
+    const excess = (spent - HANDOFF_MARGIN_PX) * sign;
+    return { state: { sign, spent, handed: true }, scroll: -excess, vibrate: true };
+  }
+
+  /** Whether the page can scroll under a finger moving `sign` (down = 1 pulls the page back up). */
+  function pageCanScroll(sign) {
+    const root = document.documentElement;
+    const room = (root.scrollHeight || 0) - (window.innerHeight || 0);
+    if (sign > 0) return window.scrollY > PAGE_TOP_PX;
+    return window.scrollY < room - 1;
+  }
+
+  /** A short vibration where the browser has one (none on iOS Safari) and the haptic of the native apps; never throws. */
+  function vibrateHandoff() {
+    try {
+      if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") navigator.vibrate(15);
+    } catch (x) { /* no vibration */ }
+    if (typeof vibrarApp === "function") vibrarApp("toque");
+  }
+
+  /** After the finger lifts from a handoff: the page keeps going a little, slowing down; `stop()` cancels it (a new touch). */
+  function glidePage(speed) {
+    let frame = 0;
+    let last = performance.now();
+    const began = last;
+    let current = speed;
+    const tick = (now) => {
+      const elapsed = Math.min(now - last, 50);
+      last = now;
+      window.scrollBy(0, current * elapsed);
+      current *= Math.pow(INERTIA_FRICTION, elapsed / 16);
+      const alive = Math.abs(current) > INERTIA_MIN_SPEED && now - began < INERTIA_MAX_MS;
+      frame = alive ? requestAnimationFrame(tick) : 0;
+    };
+    frame = requestAnimationFrame(tick);
+    return () => { if (frame) cancelAnimationFrame(frame); frame = 0; };
+  }
+
   /** Dragging the zoomed map with a finger (pointer events): any direction, near the route and inside the map frame (`ponerVB`). Each
-   *  move starts from where the window is, so it slides along the limit without jumping. A short tap does not move it. */
+   *  move starts from where the window is, so it slides along the limit without jumping. A short tap does not move it.
+   *  With a touch, past the map's vertical limit and a dead margin the page takes the scroll (`handoffStep`). */
   function arrastre(svg, g) {
     let start = null;
+    let stopGlide = null;
+    const forget = () => { start = null; };
     svg.addEventListener("pointerdown", (e) => {
-      if (!e.button) start = { x: e.clientX, y: e.clientY, id: e.pointerId, moving: false };
+      if (stopGlide) stopGlide();
+      stopGlide = null;
+      const handoff = { sign: 0, spent: 0, handed: false };
+      if (!e.button) start = { x: e.clientX, y: e.clientY, id: e.pointerId, moving: false, handoff, speed: 0, at: e.timeStamp || 0 };
     });
     svg.addEventListener("pointermove", (e) => {
       if (!start || e.pointerId !== start.id) return;
@@ -1016,14 +1077,41 @@ const VIAJE_MAPA = (() => {
           } catch (x) { /* no capture: it goes on through the svg */ }
         }
       }
+      start.x = e.clientX;
+      start.y = e.clientY;
+      if (start.handoff.handed) {
+        followPage(e, dy);
+        return;
+      }
       const perPixel = g.vb.w / (svg.clientWidth || W);
       const cx = g.vb.x + g.vb.w / 2 - dx * perPixel;
       const cy = g.vb.y + (g.vb.h + (g.vb.bt || 0)) / 2 - dy * perPixel;
-      start.x = e.clientX;
-      start.y = e.clientY;
+      const before = g.vb.y;
       ponerVB(svg, g.vb, cx, cy);
+      if (e.pointerType === "touch") offerPage(e, dy, dy - (before - g.vb.y) / perPixel);
     });
-    ["pointerup", "pointercancel"].forEach((type) => svg.addEventListener(type, () => { start = null; }));
+    /** The part of this vertical step that the map did not follow goes to `handoffStep`; it only counts when it is the same way. */
+    function offerPage(e, dy, notFollowed) {
+      const overshoot = Math.abs(notFollowed) <= Math.abs(dy) && notFollowed * dy > 0 ? notFollowed : 0;
+      const result = handoffStep(start.handoff, { dy, overshoot, canScroll: pageCanScroll });
+      start.handoff = result.state;
+      if (result.vibrate) vibrateHandoff();
+      if (result.scroll) window.scrollBy(0, result.scroll);
+    }
+    function followPage(e, dy) {
+      const result = handoffStep(start.handoff, { dy, overshoot: 0, canScroll: pageCanScroll });
+      window.scrollBy(0, result.scroll);
+      const elapsed = (e.timeStamp || 0) - start.at;
+      start.at = e.timeStamp || 0;
+      if (elapsed > 0) start.speed = result.scroll / elapsed;
+    }
+    svg.addEventListener("pointerup", (e) => {
+      const done = start;
+      forget();
+      const glides = done && done.handoff.handed && e.pointerId === done.id && !sinMovimiento();
+      if (glides && Math.abs(done.speed) > INERTIA_MIN_SPEED) stopGlide = glidePage(done.speed);
+    });
+    svg.addEventListener("pointercancel", forget);
   }
 
   const ANDROID_APP = /AhiLaLlevasApp\/\S+ \(android\)/;
@@ -1108,6 +1196,6 @@ const VIAJE_MAPA = (() => {
   });
 
   // used by viaje_pasaporte.js and viaje.js
-  return { W, arrastre, camino, cuerpoDe, deSentido, desdeDe, esc, holdGesture, leerKm, llaveKm, lugarLibre, mapaSVG, piesDe, ponerCorredor,
-    ponerVB, recenter, rutaAlReves, soltarCorredor, suave, toqueNombre, zoomDe };
+  return { W, arrastre, handoffStep, camino, cuerpoDe, deSentido, desdeDe, esc, holdGesture, leerKm, llaveKm, lugarLibre, mapaSVG,
+    piesDe, ponerCorredor, ponerVB, recenter, rutaAlReves, soltarCorredor, suave, toqueNombre, zoomDe };
 })();
