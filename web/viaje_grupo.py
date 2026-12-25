@@ -27,7 +27,7 @@ from . import grupos, hora, perfil, premios, tubo, vestuario, viaje_km, viaje_la
 from .deps import actual, formulario, get_db
 from .moderation.hidden import hidden_for
 from .modelos import Ajustes, Grupo, MiembroGrupo, Sello, Viaje, ViajeTramo
-from .viaje import (SEMANAS_META, _lado, _num, _t, filas_viaje, id_de_version, pasaporte, respuesta_viaje, texto_zona_terminada, textos_viaje, version_de,
+from .viaje import (SEMANAS_META, _lado, _num, _t, filas_viaje, id_de_version, pasaporte, respuesta_viaje, texto_algo_mas_largo, texto_zona_terminada, textos_viaje, version_de,
                     version_pedida)
 from .viaje_estado import (AUTO_AVISO_DIAS, AUTO_CAMBIO_DIAS, AUTO_DIAS_GRUPO, auto_cambiable, marcar_nuevos, proxima_ruta, rutas_inscritas, sentido_de,
                            trae_de, vista_hoy)
@@ -542,10 +542,13 @@ def previa_cambio(db: Session, grupo_id: int, pais: str, ruta_id: str, hoy: date
             db.expire(obj)
 
 
-def recomendada_de_grupo(pendientes: list, ritmo_defecto: float, ritmo_real: float) -> str:
+def recomendada_de_grupo(pendientes: list, ritmo_defecto: float, ritmo_real: float, tras_llegar: bool = False) -> str:
     """The route marked «Recomendada» for a group. Today's rule (closest to `SEMANAS_META` weeks at the group's pace with defaults), except
     for a group whose REAL recent pace (`ritmo_real`, km a week of the last 28 days; 0 = no data, keep the rule) would need more than
-    `SEMANAS_META` weeks for it: then the shortest pending route."""
+    `SEMANAS_META` weeks for it: then the shortest pending route. After an arrival (`tras_llegar`) with real pace data: the LONGEST pending
+    route that pace finishes in `SEMANAS_META` weeks (the shortest when none fits); `auto_iniciar` starts that same route."""
+    if tras_llegar and ritmo_real > 0:
+        return v.mas_larga_que_cabe(pendientes, ritmo_real, SEMANAS_META)
     recomendada = v.recomendada(pendientes, ritmo_defecto, SEMANAS_META)
     km = next(r["km"] for r in pendientes if r["id"] == recomendada)
     if ritmo_real > 0 and km / ritmo_real > SEMANAS_META + 1e-9:
@@ -569,7 +572,8 @@ def auto_iniciar(db: Session, grupo_id: int, hoy: date) -> bool:
     caminar = version_de(d.tramos[-1].ruta) == "caminar"
     anterior = (ruta_de(viaje.pais, d.tramos[-1].ruta), ruta_de(viaje.pais, d.tramos[-1].ruta, "en"))
     hechas = _terminadas(d.tramos, "ida") | _terminadas(d.tramos, "regreso")
-    ritmo = v.ritmo_de_grupo([v.ritmo_semanal(d.acts.get(u.id, []), hoy) for m, u in d.miembros if not m.pausado])   # same scale as the recommendation
+    ritmos = [v.ritmo_semanal(d.acts.get(u.id, []), hoy) for m, u in d.miembros if not m.pausado]
+    ritmo = v.ritmo_de_grupo(ritmos)   # same scale as the recommendation
     ultimos = {t.usuario_id: t for t in d.tramos if t.usuario_id is not None}   # each member's last tramo: what they walked since is carried in
     # the same arithmetic as the tramos `elegir` will open: the last tramo's discount plus what it fixed (`siguiente_tramo`), and only km from
     # this week on (what is left after an arrival counts from the current Monday)
@@ -579,7 +583,7 @@ def auto_iniciar(db: Session, grupo_id: int, hoy: date) -> bool:
                  if f >= desde_lunes)
     abiertos = viaje_niveles.abiertos(db, grupo_id=grupo_id)   # only a level the group has open can start by itself
     pais, ruta = proxima_ruta(viaje.pais, lambda p: viaje_niveles.solo_abiertas(_rutas_del_pais(p, "es", caminar, max(1, len(d.miembros))), abiertos),
-                              hechas, ritmo, traido, corta=True)
+                              hechas, ritmo, traido, corta=True, ritmo_real=sum(ritmos))
     try:
         elegir(db, grupo_id, pais, ruta, hoy)
     except ValueError:
@@ -986,9 +990,9 @@ def armar(db: Session, request: Request, usuario, grupo: Grupo, admin: bool, pai
     para_empezar = viaje_niveles.solo_abiertas(rutas, abiertos)   # the recommendation is always a route that can be started
     pendientes = [r for r in para_empezar if r["id"] not in hechas] or para_empezar
     ritmos = [v.ritmo_semanal(acts, hoy) for acts in activas]
-    recomendada = recomendada_de_grupo(pendientes, v.ritmo_de_grupo(ritmos), sum(ritmos))
     terminada = d.tramos[-1].ruta if viaje is not None and en_curso is None and not suelto and d.tramos else None
     estado = "sin_empezar" if viaje is None else "en_camino" if en_curso else "sin_ruta" if suelto else "llego"
+    recomendada = recomendada_de_grupo(pendientes, v.ritmo_de_grupo(ritmos), sum(ritmos), estado == "llego")
     sentido = sentido_de(viaje) if en_curso else sentido_de(d.tramos[-1]) if terminada else "ida"
     _viste_de(db, d, pais_id if estado in ("en_camino", "llego") else None)   # lo que lleva cada quien en la zona que se mira; sin ruta, sin nada
     ruta = ruta_de(pais_id, en_curso or terminada, idioma) if viaje is not None else None
@@ -1013,6 +1017,10 @@ def armar(db: Session, request: Request, usuario, grupo: Grupo, admin: bool, pai
             request, pais_id, pais, lambda p: viaje_niveles.solo_abiertas(_rutas_del_pais(p, idioma, version == "caminar", max(1, len(d.miembros))), abiertos),
             hechas, True)
         llego = f"{zona} {llego}" if zona else llego
+        largo = texto_algo_mas_largo(
+            request, pais_id, lambda p: viaje_niveles.solo_abiertas(_rutas_del_pais(p, idioma, version == "caminar", max(1, len(d.miembros))), abiertos),
+            hechas, pendientes, recomendada, ruta, sum(ritmos), True)
+        llego = f"{llego} {largo}" if largo else llego
     textos = textos_viaje(request, pais=pais, ruta=ruta, pv=pv, rv=rv, av=av, estado=estado, sentido=sentido, ritmo=ritmo_texto, siguiente=siguiente,
                           previa=previa, mirando=mirando, g=True, ritmo_llego=llego, ritmo_previa=llego,
                           ritmo_empezar=_t(request, "viaje.g_empezar_admin" if admin else "viaje.g_empezar_miembro"), cambio=cambio)
