@@ -1,8 +1,8 @@
 # Plan: viajes en orden (y Baja California)
 
-Platicado con Pedro el 2026-12-25. **Falta su visto bueno; no hay nada construido.** Muestras: los cuatro mapas
+Platicado con Pedro el 2026-12-25. **Reglas y distancias acordadas; se construye apagado para todos.** Muestras: los cuatro mapas
 (https://claude.ai/artifact/HkDLJxUxpnwijUpnQjg84g) y Baja a detalle (https://claude.ai/artifact/SVcdL729C664aVB41PnJrQ).
-Reemplaza el desbloqueo por niveles de `docs/PLAN_NIVELES_RUTAS.md` (reglas 4 y 5); sus km por persona siguen.
+Reemplaza a `docs/PLAN_NIVELES_RUTAS.md`: ni niveles ni km por persona × integrantes.
 
 ## Problema
 
@@ -44,11 +44,21 @@ Reemplaza el desbloqueo por niveles de `docs/PLAN_NIVELES_RUTAS.md` (reglas 4 y 
 
 ## Los cuatro viajes
 
-Km corriendo. En grupo, los de Yucatán, Holanda y Camino son **por persona** y crecen con los integrantes, como hoy. Baja mide lo mismo para todos.
+Decidido por Pedro el 2026-12-25: **una distancia de equipo para cada viaje, igual para 2 que para 6; solo, un tercio; caminando, la mitad** (solo y
+caminando, un sexto). Nada se multiplica por integrantes ni cambia si alguien entra o sale.
 
-- **Yucatán** (circuito, 460): Progreso 30, Izamal 40, Chichén Itzá 50, Cancún 70, Bacalar 80, Campeche 90, Mérida 100.
-- **Holanda** (circuito, 460): Kinderdijk 30, Maastricht 40, Giethoorn 50, Groninga 70, Ámsterdam 80, Keukenhof 90, La Haya 100.
-- **Camino** (400): Salas 47, Pola de Allande 47, Grandas 37, Lugo 81, Santiago 101, Fisterra 87. En grupo, por persona: 15, 15, 12, 26, 32, 28.
+| Viaje | Equipo corriendo | Solo corriendo | Equipo caminando | Solo caminando |
+|---|---|---|---|---|
+| Yucatán | 1,380 | 460 | 690 | 230 |
+| Holanda | 1,380 | 460 | 690 | 230 |
+| Camino | 1,200 | 400 | 600 | 200 |
+| Baja | 1,640 | 547 | 820 | 273 |
+
+Km de equipo corriendo por etapa (las otras tres columnas salen de aquí; se muestran sin decimales):
+
+- **Yucatán** (circuito desde Mérida): Progreso 90, Izamal 120, Chichén Itzá 150, Cancún 210, Bacalar 240, Campeche 270, Mérida 300.
+- **Holanda** (circuito desde La Haya): Kinderdijk 90, Maastricht 120, Giethoorn 150, Groninga 210, Ámsterdam 240, Keukenhof 270, La Haya 300.
+- **Camino** (desde Oviedo): Salas 141, Pola de Allande 141, Grandas 111, Lugo 243, Santiago 303, Fisterra 261.
 - **Baja California** (1,640):
 
 | # | Etapa | Km | Pueblos | Premio al juntar ese número de sellos |
@@ -68,19 +78,35 @@ pasados a km y redondeados a 5. Falta verificar en B1 las posiciones de los pueb
 
 ## Caminar
 
-- **Todo viaje tiene su versión caminando**, con los mismos lugares y premios y unos ¼ de los km: Yucatán y Holanda 115, Camino 100, Baja 410.
+- **Todo viaje tiene su versión caminando**, con los mismos lugares y premios y la mitad de los km (hoy es ¼; los viajes en curso no cambian).
 - Correr y caminar suman km en las dos versiones, como hoy; la versión solo cambia el largo.
 - Se elige al empezar el viaje (la app sugiere una según lo que haces) y sigue igual en cada etapa. Se puede cambiar al empezar cualquier etapa.
 - Una etapa hecha de una forma **cuenta como hecha**: abre la siguiente y no se repite sola. El sello dice cómo se hizo; repetirla de la otra forma da
   el otro sello, sin premios nuevos.
 - En grupo la versión es una para todos.
 
-## Cuántos son en el grupo
+## Solo o en equipo
 
-- Yucatán, Holanda y Camino: km por persona × integrantes, como hoy, **calculado al empezar cada etapa**. Si entra alguien, la etapa en curso solo crece antes del
-  primer pueblo (como hoy) y la siguiente ya lo cuenta.
-- Baja: no se multiplica, ni corriendo ni caminando.
-- Descartado: elegir una ruta Normal, Doble o Triple. El único «×2» es la marca del sello al repetir.
+- El grupo es lo principal: su viaje sale primero en Hoy. Quien va solo ve una invitación a formar equipo, sin que le estorbe.
+- Se anima a ser 3 o más: «Son 2. Con una persona más a su ritmo llegarían unas 5 semanas antes», con el ritmo real y solo si hay datos.
+- Una etapa hecha solo o en equipo es la misma etapa: cuenta como hecha en las dos.
+- No va: elegir Normal, Doble o Triple. El único «×2» es la marca del sello al repetir.
+
+### Cuánto se tardarían (simulación, meses; semanas flojas y 1 de cada 6 sin salir)
+
+| Quiénes | Km por semana | Yucatán u Holanda | Camino | Baja |
+|---|---|---|---|---|
+| Solo | 10 | 10.6 | 9.2 | 12.7 |
+| Solo | 20 | 5.3 | 4.6 | 6.4 |
+| Solo | 40 | 2.8 | 2.3 | 3.2 |
+| Equipo de 2 | 20 cada quien | 8.1 | 6.9 | 9.4 |
+| Equipo de 3 | 20 cada quien | 5.4 | 4.6 | 6.4 |
+| Equipo de 4 | 20 cada quien | 4.1 | 3.5 | 4.8 |
+| Equipo de 6 | 20 cada quien | 2.8 | 2.3 | 3.2 |
+| Equipo de 6 | 40 cada quien | 1.4 | 1.2 | 1.6 |
+| Familia de 6 | 30, 20, 10, 10, 5 y 0 | 4.4 | 3.7 | 5.1 |
+| Solo caminando | 10 | 5.3 | 4.8 | 6.4 |
+| Equipo de 3 caminando | 10 cada quien | 5.4 | 4.6 | 6.4 |
 
 ## Lo que ya existe no se pierde
 
@@ -114,7 +140,7 @@ Decidido por Pedro el 2026-12-25: lo nuevo vive junto a lo de hoy y solo lo ve q
 - **O2 Interruptor**: migración, `/admin`, y pruebas de que apagado nada cambia y de que prender y apagar no pierde nada.
 - **B1 Datos de Baja**: `viaje/baja_california.yaml`, costa, dibujos, textos es/en, y las listas fijas de zonas (`viaje/__init__.py`, `dashboard/premios.py`,
   `dashboard/validar.py`, `site/mascotas.js`).
-- **B2 Baja en la web** con el orden nuevo, personal y grupo, distancia fija, y la actividad mínima para sello y pueblos.
+- **B2 Baja en la web** con el orden nuevo, personal y grupo, con las distancias de equipo, solo y caminando, y la actividad mínima para sello y pueblos.
 - **B3 Pantalla**: mapa grande con etapas, mapa chico, Hoy; «Hacer esta etapa» y «Repetir»; al entrar a un grupo, «Van en la etapa 5 de 9; si llegas con ellos, ganas ese sello».
 - **B4 Premios de Baja**: tres bailes, correcaminos y las prendas; escenas de llegada.
 - → **Publicar apagado y prender a Pedro** (con su permiso en ese momento). Prueba Baja mientras sigue lo demás.
