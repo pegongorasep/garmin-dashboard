@@ -152,3 +152,16 @@ def test_validator_accepts_the_baja_prize_globito():
         paso = {"cosa": f"premio_baja_california_{clave}", "titulo": "t", "dato": "d", "zona": "baja_california"}
         assert validar._premio_vale(paso), clave
     assert not validar._premio_vale({"cosa": "premio_baja_california_x", "titulo": "t", "dato": "d", "zona": "baja_california"})
+
+
+def test_a_stamp_won_alone_says_the_km_of_who_goes_alone(web_ctx):
+    """The catalogue has the team length: alone it is a third, and half of that walking."""
+    from dashboard import etapas
+    from viaje import orden
+    uid, cl = listo(web_ctx)
+    baja_con(web_ctx, uid, ["bc_ensenada", "bc_san_quintin__caminata"], ["ensenada"])
+    equipo = {s["id"]: s["km"] for s in orden.load(ZONA)["stages"]}
+    km = {s["ruta"]: s["km"] for s in next(h for h in pasaporte(cl)["hojas"] if h["pais"] == ZONA)["sellos"]}
+    assert km["bc_ensenada"] == round(etapas.stage_km(equipo["bc_ensenada"], alone=True))
+    assert km["bc_san_quintin__caminata"] == round(etapas.stage_km(equipo["bc_san_quintin"], alone=True, walking=True))
+    assert km["bc_catavina"] == round(etapas.stage_km(equipo["bc_catavina"], alone=True))   # and the holes too

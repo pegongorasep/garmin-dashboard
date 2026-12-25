@@ -166,7 +166,7 @@ return { hecha, aqui, pregunta, registro: registro.map((r) => r[1].replace(/^csr
 q('.vo-fila[data-etapa="bc_ensenada"]')[0].click(); await asentar(5);
 return { botones: q("dialog.vo-hoja button").map((b) => b.textContent), quien: texto("dialog.vo-hoja .vo-quien"), version: q("#vo-version").length };
 """)
-    assert mi["errores"] == [] and mi["guion"]["botones"] == ["×", "▶"] and mi["guion"]["version"] == 0
+    assert mi["errores"] == [] and mi["guion"]["botones"] == ["×", "▶ Ver la llegada a Ensenada"] and mi["guion"]["version"] == 0
     assert mi["guion"]["quien"] == "Solo quien administra el grupo puede cambiar de etapa. Pídeselo a Ana Prueba."
 
 

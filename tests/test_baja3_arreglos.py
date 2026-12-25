@@ -33,9 +33,7 @@ def test_the_arrival_at_the_last_goal_of_the_trip_says_so(web_ctx):
 
 def test_celebra_hoy_last_goal_line_node():
     """The Hoy festejo of the last goal uses `fin_linea` (another trip or another lap), the others `meta_linea`."""
-    import json
     import shutil
-    import subprocess
     if shutil.which("node") is None:
         return
     from test_sitio_celebra_hoy import _node
@@ -52,6 +50,6 @@ def test_short_sticker_names_of_baja_are_distinct_and_say_something():
     from web.viaje import _corto
     names = ["Ciudad Insurgentes", "Ciudad Constitución", "Santa Rosalía", "Punta Prieta", "Guerrero Negro", "San Quintín", "Todos Santos"]
     cortos = [_corto(n) for n in names]
-    assert cortos == ["Insurgentes", "Constitución", "Rosalía", "Prieta", "Guerrero", "San Quintín", "Todos"]
+    assert cortos == ["Insurgentes", "Constitución", "Rosalía", "Punta Prieta", "Guerrero", "San Quintín", "Todos Santos"]
     assert len(set(cortos)) == len(cortos)
     assert _corto("San Romao da Retorta") == "San Romao" and _corto("Grandas de Salime") == "Grandas"   # the Camino is unchanged

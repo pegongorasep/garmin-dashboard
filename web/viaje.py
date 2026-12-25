@@ -11,7 +11,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 import viaje as datos_viaje
-from dashboard import i18n
+from dashboard import etapas, i18n
 from dashboard import vestuario as vestuario_motor
 from dashboard import viaje as v
 
@@ -194,6 +194,10 @@ def _sello(request: Request, pais: dict, ruta: dict | None, ruta_id: str, fila: 
     nombre = ruta["nombre"] if ruta else ruta_id
     km = ruta["km"] if ruta else 0
     hecho = fila is not None
+    if ruta and not grupo and pais["pais"] in orden.TRIPS:   # the catalogue has the team length; a stamp of one's own says what one person does
+        km = etapas.stage_km(next(e["km"] for e in orden.load(pais["pais"])["stages"] if e["id"] == datos_viaje.ruta_base(ruta_id)), alone=True,
+                             walking=datos_viaje.es_caminata(ruta_id))
+        km = round(km) if km >= 10 else round(km, 1)
     if hecho and km_hecho:
         km = km_hecho   # a group stamp says the length of the trip the group really did (km per person x people), not the catalog route
     grupo_nombre = (nombre_grupo or fila.grupo_nombre or "") if fila is not None and grupo else ""   # the group's current name wins over the copy
@@ -256,7 +260,7 @@ GENERICAS = ("Ciudad", "Punta", "Santa", "Santo", "Puerto", "Cabo")   # first wo
 
 def _corto(nombre: str) -> str:
     """El nombre en el sello de la credencial: «San Romao da Retorta» -> «San Romao», «Grandas de Salime» -> «Grandas»."""
-    if len(nombre) <= 11:
+    if len(nombre) <= 12:
         return nombre
     pal = [w for w in nombre.split() if w[:1].isupper()]
     if len(pal) > 1 and pal[0] in GENERICAS:   # «Santa Rosalía» -> «Rosalía»; two stamps never both say «Ciudad»
@@ -408,7 +412,7 @@ def pasaporte(db: Session, request: Request, usuario: Usuario, *, hoy: date, ins
         for gid, grupo_nombre, de_pais, rid in en_grupo:
             r = (datos_viaje.ruta_de(pid, rid, grupo=True, idioma=idioma) or datos_viaje.ruta_de(pid, rid, idioma=idioma)) if de_pais == pid else None
             if r is not None:
-                camino.append({**_sello(request, pais, r, rid, None, hoy, inscrita=True, viste=viste), "id": f"{pid}/{rid}/g{gid}/camino",
+                camino.append({**_sello(request, pais, r, rid, None, hoy, grupo=True, inscrita=True, viste=viste), "id": f"{pid}/{rid}/g{gid}/camino",
                                "grupo": True, "grupo_nombre": grupo_nombre})
         con_grupo = {x["ruta"] for x in camino}
         slots = [x for x in slots if not (x["estado"] == "candado" and x["ruta"] in con_grupo)] + camino
