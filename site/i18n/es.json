@@ -1236,6 +1236,8 @@
 "sitio.viaje.cambiar": "Cambiar de viaje",
 "sitio.viaje.cambiar_a_esta": "Cambiar a este viaje",
 "sitio.viaje.cambiar_grupo": "Cambiar el viaje del grupo",
+"sitio.viaje.cambiar_hacer_ida": "Cambiar: hacer la ida a {ruta}",
+"sitio.viaje.cambiar_hacer_regreso": "Cambiar: hacer el regreso de {ruta}",
 "sitio.viaje.cambiar_mio": "Cambiar mi viaje",
 "sitio.viaje.cargando": "Preparando tu mapa…",
 "sitio.viaje.center_group": "Volver al grupo",

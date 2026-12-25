@@ -1236,6 +1236,8 @@
 "sitio.viaje.cambiar": "Change trip",
 "sitio.viaje.cambiar_a_esta": "Switch to this trip",
 "sitio.viaje.cambiar_grupo": "Change the group's trip",
+"sitio.viaje.cambiar_hacer_ida": "Change: head out to {ruta}",
+"sitio.viaje.cambiar_hacer_regreso": "Change: head back from {ruta}",
 "sitio.viaje.cambiar_mio": "Change my trip",
 "sitio.viaje.cargando": "Getting your map ready…",
 "sitio.viaje.center_group": "Back to the group",

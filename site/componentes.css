@@ -1015,7 +1015,8 @@ a.cb-auto:focus-visible, .cb-mas:focus-visible { outline: 2px solid var(--focus)
 @keyframes vf-entra { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .vf { animation: none; } }
 .cc-pie { display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); min-height: 1.2em; }   /* above the composer row: the reserved error/count line no longer pads the bottom */
-.cc-error.cc-ok { color: var(--muted); }
+.cc-pie { position: relative; }
+.cc-error.cc-ok { position: absolute; left: 0; right: 0; bottom: 100%; padding-bottom: var(--space-4); background: var(--page); color: var(--muted); }
 .cc-error { margin: 0; min-width: 0; color: var(--bad-texto); font: 400 var(--text-xs)/1.2em var(--font-sans); }
 .cc-cuenta { flex: none; min-width: 7ch; text-align: right; color: var(--muted); font: 400 var(--text-xs)/1.2em var(--font-sans); font-variant-numeric: tabular-nums; }
 /* Chat chiquito (DS.chatChico): bloque aparte con encabezado; cuatro renglones reservados siempre (0 a 4 mensajes no cambian la altura); abierto («Ver más») mide doce renglones con scroll propio */

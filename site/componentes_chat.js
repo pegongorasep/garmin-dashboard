@@ -399,7 +399,14 @@
       previa, h("div", { class: "cc-fila" }, h("div", { class: "cc-pastilla" }, campo, adjuntar), enviar, archivo),
       h("div", { class: "cc-pie" }, error, cuenta));
     form.error = (t) => decir(t);
-    form.aviso = (t) => { decir(t); error.classList.add("cc-ok"); };   // a calm note in the same one-line slot (no height change)
+    // a calm note in the error slot: it floats over the end of the list (never pushes the layout) and goes away by itself
+    let apaga = 0;
+    form.aviso = (t) => {
+      decir(t);
+      error.classList.add("cc-ok");
+      clearTimeout(apaga);
+      apaga = setTimeout(() => { if (error.classList.contains("cc-ok")) decir(""); }, 6000);
+    };
     form.foco = () => campo.focus();
     form.valor = () => campo.value;
     return form;

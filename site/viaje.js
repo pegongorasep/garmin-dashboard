@@ -259,8 +259,10 @@ const VIAJE = (() => {
       opciones: ["correr", "caminar"].map((id) => ({ id, texto: T("sitio.viaje.version_" + id) })),
     }) : null;
     const accion = o.boton && !solo ? DS.boton("", { id: "v-accion", onclick: () => o.boton(elegida()).alTocar(accion) }) : null;
+    // change window: the same buttons say it is a change of route
+    const textoHacer = (sentido, x) => T((d.cambio ? "sitio.viaje.cambiar_hacer_" : "sitio.viaje.hacer_") + sentido, { ruta: x.nombre });
     const dos = accion && d.rutas.some((x) => x.puede_regreso) ? ["ida", "regreso"].map((s) => {
-      const texto = T("sitio.viaje.hacer_" + s, { ruta: elegida().nombre });
+      const texto = textoHacer(s, elegida());
       const b = DS.boton(texto, { id: "v-hacer-" + s, onclick: () => o.boton(elegida(), s).alTocar(b) });
       return b;
     }) : [];
@@ -405,7 +407,7 @@ const VIAJE = (() => {
         accion.disabled = !!x.locked || !!o.boton(x).quieta;   // a closed level can be looked at (its line says why), never chosen
         dos.forEach((b, k) => {
           b.hidden = !x.puede_regreso;
-          b.textContent = T("sitio.viaje.hacer_" + ["ida", "regreso"][k], { ruta: x.nombre });
+          b.textContent = textoHacer(["ida", "regreso"][k], x);
         });
       }
       ponerVersion();

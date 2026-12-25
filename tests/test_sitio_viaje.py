@@ -1841,3 +1841,29 @@ console.log(JSON.stringify({ filas, confirma: txt(document.body.hijos.at(-1)) })
     assert len(km) == 3 and "Beto" in km[0] and "Tú" not in km[0] and "g_tu" in km[1] and "g_otros" in km[2]   # the stub T keeps the key
     assert not any("pct" in f or "%" in f for f in km)
     assert 'g_elegir_lleva{"km":"22.5"}' in r["confirma"]
+
+
+@con_node
+def test_the_group_list_paints_every_row_with_six_and_with_seven_rows():
+    """Sim6 F1 (E1): the dump of a phone showed 5 of 6 rows (only what was on screen); the list itself never drops or caps a row."""
+    for n, otros_km in ((6, 0), (6, 2), (9, 2)):
+        gente = [{"nombre": f"P{i}", "color": i % 12 + 1, "km": 20 - i, "pct": 1, "yo": i == 2, "foto": None, "puesto": i + 1} for i in range(n)]
+        vista = {"km": 50, "pct": 40, "resumen": "r", "linea": "l", "mini": "m", "mapa_alt": "a", "personas": gente, "otros": {"km": otros_km, "pct": 0}}
+        r = _pantalla("""
+VIAJE.pintarGrupo(raiz, { ...d, rutas: d.rutas.map((x) => ({ ...x, vista: VISTA })) }, {});
+console.log(JSON.stringify({ filas: raiz.querySelectorAll("li").length }));
+""".replace("VISTA", json.dumps(vista)))
+        assert r["filas"] >= n + (1 if otros_km else 0)
+
+
+@con_node
+def test_in_the_change_window_the_buttons_of_a_done_route_say_they_change_the_route():
+    """Sim6 F1 (E2): a done route offers «Hacer la ida / el regreso» (the server allows choosing it); in the window they say «Cambiar: …»."""
+    def botones(cambio):
+        return _pantalla("""
+const rutas = d.rutas.map((x) => ({ ...x, puede_regreso: true }));
+VIAJE.pintarGrupo(raiz, { ...d, estado: "sin_ruta", ruta: null, cambio: CAMBIO, puede_elegir: true, rutas }, { url: "/api/grupos/3/viaje/elegir", csrf: "c" });
+console.log(JSON.stringify([el("v-hacer-ida").textContent, el("v-hacer-regreso").textContent]));
+""".replace("CAMBIO", cambio))
+    assert [t.split("{")[0] for t in botones("false")] == ["hacer_ida", "hacer_regreso"]
+    assert [t.split("{")[0] for t in botones("true")] == ["cambiar_hacer_ida", "cambiar_hacer_regreso"]
