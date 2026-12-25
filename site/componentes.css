@@ -944,10 +944,10 @@ html:not(.js) dialog.dialogo-autorizar:not([open]) { display: none; }
 .vr-late { animation: vr-late 0.7s ease-in-out 4; }
 @keyframes vr-brinca { 35% { transform: translateY(-7px); } 65% { transform: translateY(0); } 80% { transform: translateY(-3px); } }
 @keyframes vr-late { 50% { transform: scale(1.4); } }
-.vr-pie { font: 400 var(--text-xs)/17px var(--font-sans); font-variant-numeric: tabular-nums; min-height: 17px; }
+.vr-pie { font: 400 var(--text-xs)/17px var(--font-sans); font-variant-numeric: tabular-nums; min-height: 17px; align-items: flex-start; }
 .vr-aviso { display: block; font: 400 var(--text-xs)/17px var(--font-sans); color: var(--ink-2); }
 .vr-cambiar { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; margin-top: var(--space-6); }
-.vr-falta { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vr-falta { min-width: 0; overflow-wrap: anywhere; }   /* long «Tu parte» sentence wraps instead of being cut */
 .vr-km { white-space: nowrap; color: var(--muted); }
 @media (prefers-reduced-motion: reduce) { .vr-brinca, .vr-late { animation: none; } .vr-lugar, .vr-globo, .vr-con, .vr-sin, .vr-sin > svg { transition: none; } }
 
