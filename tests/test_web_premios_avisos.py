@@ -251,3 +251,24 @@ def test_every_member_winning_the_same_dance_is_one_line(web_ctx):
         assert textos == {filas[0].id: None, filas[1].id: "Todos ganaron un baile nuevo: Jarana 1"}
         assert chat.juntar_bailes(db, g.id, filas, "en", todos)[filas[1].id] == "Everyone won a new dance: Jarana 1"
         assert chat.juntar_bailes(db, g.id, filas[:1], "es", todos) == {}   # one of two: that person's own line
+
+
+def test_a_prize_earned_through_one_group_is_announced_only_in_that_group(web_ctx):
+    """Sim6 B4: Ana is in two groups; the baile came from group one's arrival, so group two's chat must not hear about it."""
+    with web_ctx.sesiones() as db:
+        ana, beto, g1 = mundo(db)
+        g2, _ = grupo(db, [ana], "yucatan", "izamal", date(2026, 11, 1))
+        premios.revisar_tras_actividad(db, ana, HOY)
+        donde = {m.grupo_id for m in db.scalars(sa.select(ChatMensaje).where(ChatMensaje.autor_id == ana, ChatMensaje.clave.like("%:premio:%")))}
+        assert donde == {g1.id}
+
+
+def test_a_purely_personal_prize_is_announced_in_no_chat(web_ctx):
+    with web_ctx.sesiones() as db:
+        ana = usuario(db, "Ana")
+        premios.revisar(db, ana, HOY)
+        grupo(db, [ana, usuario(db, "Beto")], "yucatan", "izamal", date(2026, 11, 1))
+        llega(db, ana, "cancun", clave="p")   # her own trip gives the first dance
+        premios.revisar_tras_actividad(db, ana, HOY)
+        assert premios.ganados_de(db, ana, "yucatan")["baile1"].avisado
+        assert avisos_de(db, ana) == []

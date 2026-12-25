@@ -6,7 +6,7 @@ from datetime import date
 import sqlalchemy as sa
 
 from web import chat, pendientes, premios
-from web.modelos import ChatMensaje, Premio
+from web.modelos import ChatMensaje, MiembroGrupo, Premio
 
 MUDOS = ({("yucatan", "mascota")}, set())
 
@@ -34,6 +34,8 @@ def test_silenced_pet_is_not_announced_in_the_chat(m, monkeypatch):  # noqa: F81
 def test_old_pet_line_of_a_silenced_member_is_hidden_on_render(m, monkeypatch):  # noqa: F811
     _gana_mascota(m, "Carla")
     with m.ctx.sesiones() as db:
+        gid = db.scalar(sa.select(MiembroGrupo.grupo_id).where(MiembroGrupo.usuario_id == m.ids["Carla"]))
+        monkeypatch.setattr(premios, "origenes_de_premios", lambda db, uid: {("yucatan", "mascota"): f"g{gid}"})   # earned through that group
         premios.avisar(db, m.ids["Carla"])   # unsilenced: the line is written (a line from before this rule)
         filas = [x for x in _lineas(m) if (x.dato or {}).get("clave") == "mascota"]
         assert filas

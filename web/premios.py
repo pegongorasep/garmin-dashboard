@@ -283,7 +283,8 @@ def revisar(db: Session, uid: int, hoy: date) -> list[Premio]:
 
 def avisar(db: Session, uid: int) -> int:
     """B7: one automatic group-chat notice per prize not yet handled (`avisado=False`), then marks it handled (also when there is nobody to tell:
-    not sharing, no groups or all paused). Silent backfill rows are born handled. The chat id `u<id>:premio:<zone>:<clave>` never repeats.
+    not sharing, no groups or all paused). The notice goes only to the group whose trip gave the prize (`origenes_de_premios`); a prize
+    earned on the person's own trip is announced in no chat. Silent backfill rows are born handled. The chat id `u<id>:premio:<zone>:<clave>` never repeats.
     Commits; never raises. Returns how many notices were written."""
     from . import chat   # inside: chat -> avisos -> premios
     try:
@@ -291,12 +292,15 @@ def avisar(db: Session, uid: int) -> int:
                                                        Premio.zona != MARCA_ZONA).order_by(Premio.id)).all()
         n = 0
         mudos = silenciados(db, uid)[0] if pendientes else set()   # won through a group trip where they put in 0 km: not announced
+        origenes = origenes_de_premios(db, uid) if pendientes else {}   # «g<id>» = earned through that group's trip, «p» = personal
         for p in pendientes:
             dato = {"tipo": "premio", "zona": p.zona, "clave": p.clave, "url": f"/#juntos/persona/{uid}"}
             if (p.zona, p.clave) in mudos and p.clave in ("mascota", "oro"):   # dances are hidden when rendering
                 p.avisado = True
                 continue
-            n += chat.auto(db, uid, None, dato, f"u{uid}:premio:{p.zona}:{p.clave}")
+            origen = origenes.get((p.zona, p.clave), "p")
+            if origen.startswith("g") and origen[1:].isdigit():   # only the group whose trip gave it; a personal prize is in no chat
+                n += chat.auto(db, uid, [int(origen[1:])], dato, f"u{uid}:premio:{p.zona}:{p.clave}")
             p.avisado = True
         db.commit()
         return n
