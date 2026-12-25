@@ -137,8 +137,9 @@ const VIAJE_HOY = (() => {
       const arrived = llego || v.estado === "llego";
       const sigue = arrived ? null : v.lugares.find((s) => s.km > k);   // once arrived there is no «faltan» of any place
       falta.textContent = estatico ? finales[1]
-        : letrero || (quieto ? finales[1] : sigue ? T("sitio.viaje.hoy_falta", { n: num(sigue.km - k), lugar: sigue.nombre }) : "");
-      kms.textContent = quieto || estatico ? finales[2] : T("sitio.viaje.hoy_km", { km: num(k), total: fmt(v.total, 0) });
+        : letrero || (quieto ? finales[1] : sigue ? T("sitio.viaje.hoy_falta", { n: num(U.dist(sigue.km - k, 1)), lugar: sigue.nombre })
+          : "");
+      kms.textContent = quieto || estatico ? finales[2] : T("sitio.viaje.hoy_km", { km: num(U.dist(k, 1)), total: U.total(v.total) });
       if (!corredor) return;
       const xk = corredor.x(k);
       hecho.setAttribute("x2", xk);
@@ -352,7 +353,8 @@ const VIAJE_HOY = (() => {
           if (!guardado) { guardado = true; guardar(llave, v.km); }
           if (f < 40 && festejo.meta) dc.late();
           fiesta = { ...festejo, f };
-          letrero = festejo.meta ? T("sitio.viaje.hoy_g_llegaron", { ruta: nombreDe(v) }) : T("sitio.viaje.hoy_g_avanzo", { n: num(v.km - desdeM) });
+          const avanzo = T("sitio.viaje.hoy_g_avanzo", { n: num(U.dist(v.km - desdeM, 1)) });
+          letrero = festejo.meta ? T("sitio.viaje.hoy_g_llegaron", { ruta: nombreDe(v) }) : avanzo;
         }
         if (f >= festejo.dura) dc.pinta(v.km, 0, false, null, null);
         else dc.pinta(k, ms, m > 0 && u < 1, fiesta, letrero);
@@ -406,7 +408,7 @@ const VIAJE_HOY = (() => {
         if (!festejando) { festejando = true; guardar(llave, v.km); if (festejo.meta) d.late(); }
         fiesta = { ...festejo, f };
         letrero = festejo.meta ? T(deGrupo ? "sitio.viaje.hoy_g_llegaron" : "sitio.viaje.hoy_llegaste", { ruta: nombreDe(v) })
-          : T(deGrupo ? "sitio.viaje.hoy_g_avanzo" : "sitio.viaje.hoy_avanzo", { n: num(v.km - desde) });
+          : T(deGrupo ? "sitio.viaje.hoy_g_avanzo" : "sitio.viaje.hoy_avanzo", { n: num(U.dist(v.km - desde, 1)) });
       }
       if (f >= festejo.dura) { d.pinta(v.km, 0, false, null, null); parar(); anunciar(repiteCosa); repiteCosa = false; return; }
       d.pinta(k, ms, u > 0 && u < 1, fiesta, letrero);

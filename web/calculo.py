@@ -334,6 +334,12 @@ def _novedades(db: Session, uid: int, hoy: date, idioma: str, filas_premios: lis
 
 
 def _ui_viaje(db: Session, usuario: Usuario, salida: dict, base: dict, cfg: dict, hechos, n_grupos: int, ahora_naive: datetime) -> None:
+    """`ui.viaje` and the lines around it, with every km text in the unit of the account."""
+    with i18n.usar_unidad(unidades.normalize(cfg.get("unidades"))):
+        _ui_viaje_en(db, usuario, salida, base, cfg, hechos, n_grupos, ahora_naive)
+
+
+def _ui_viaje_en(db: Session, usuario: Usuario, salida: dict, base: dict, cfg: dict, hechos, n_grupos: int, ahora_naive: datetime) -> None:
     """Tu viaje en Hoy (`ui.entreno`, `ui.viaje`, `ui.viajes_grupo`, `ui.sencillo`, `ui.hoy_linea`); solo la propia persona. Nunca tumba el data.json."""
     salida["ui"]["entreno"] = primer_inicio.entreno(db, usuario, hechos.plan)   # ¿hay Entreno (la otra pestaña)? solo la propia persona
     salida["ui"]["entreno_plan"] = hechos.plan

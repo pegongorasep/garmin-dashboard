@@ -206,13 +206,13 @@ def prepare(data: dict, config: dict, hoy: date) -> Prepared:
 
 def build(data: dict, plan: dict, config: dict, ahora: datetime) -> dict:
     """data.json de una persona. Los textos que arma el motor salen en `config["idioma"]` (es si no lo trae)."""
-    with i18n.usar(config.get("idioma")):
+    with i18n.usar(config.get("idioma")), i18n.usar_unidad(config.get("unidades")):
         return _build(data, plan, config, ahora)
 
 
 def activity_page(data: dict, plan: dict, config: dict, ahora: datetime, tipo: str, antes) -> dict:
     """A page of «my activities» (`pagina_actividades`) from the same data, plan and config as `build`."""
-    with i18n.usar(config.get("idioma")):
+    with i18n.usar(config.get("idioma")), i18n.usar_unidad(config.get("unidades")):
         ready = prepare(data, config, ahora.date())
         return pagina_actividades(ready.data, ready.config, plan, tipo, antes)
 

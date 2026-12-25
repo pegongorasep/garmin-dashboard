@@ -15,6 +15,7 @@ const TEXTOS_ERROR = {
 function T(clave, vars) {
   let t = TEXTOS[clave];
   if (t === undefined) t = clave;
+  if (t.includes("{u}") && !(vars && vars.u !== undefined)) t = t.replace(/\{u\}/g, U.label());   // a distance text: the person's unit
   return vars ? t.replace(/\{(\w+)\}/g, (m, k) => (vars[k] === undefined ? m : vars[k])) : t;
 }
 /* ---- Acciones que hablan con el servidor: espera visible, un solo toque a la vez y un resultado claro ----
@@ -220,6 +221,8 @@ const U = (() => {
     /** Km/h -> the person's unit per hour. */
     speed: (kmh) => (kmh === null || kmh === undefined || !mi() ? kmh : kmh / KM_PER_MI),
     label: () => unit(),
+    /** A trip total as text: whole km (50), a decimal in miles (31.1). */
+    total: (km) => fmt(km === null || km === undefined || !mi() ? km : Math.round((km / KM_PER_MI) * 10) / 10, mi() ? 1 : 0),
     paceLabel: () => `/${unit()}`,
     speedLabel: () => (mi() ? "mph" : "km/h"),
   };

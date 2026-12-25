@@ -1,6 +1,7 @@
 """Pruebas, mejora, números, días y detalles."""
 from dashboard import semanal
 from dashboard.metricas import carga as mt_carga, carreras, comun as mt_comun, corridas as mt_corridas, zonas as mt_zonas
+from dashboard import i18n, unidades
 from dashboard.i18n import tt
 from datetime import date, timedelta
 from dashboard.construir.actividades import historial_corridas
@@ -69,7 +70,7 @@ def _cierre_carrera(a: dict, data: dict, config: dict) -> dict:
     out = {"fecha": mt_comun.day_of(a).isoformat(), "texto": tt("motor.fin.carrera", tiempo=_tiempo(a["duration"]),
            km=f"{km:.1f}".rstrip("0").rstrip(".") or "0"), "felicitacion": tt("motor.fin.felicitacion")}
     if km > 0 and a["duration"] > 0:
-        out["ritmo"] = tt("motor.fin.ritmo", ritmo=mt_corridas._mmss(round(a["duration"] / km)))
+        out["ritmo"] = tt("motor.fin.ritmo", ritmo=mt_corridas._mmss(round(unidades.pace(a["duration"] / km, i18n.unidad()))))
     marca = carreras.marca_de_distancia(km) if km > 0 else None
     if marca:
         otras = [b["duration"] for b in data["activities"] if b is not a and mt_comun.classify(b, config) == "run" and b.get("duration")

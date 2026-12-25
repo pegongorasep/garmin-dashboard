@@ -249,6 +249,12 @@ def juntar_actividades(items: list[dict], idioma: str, hoy) -> dict:
 
 
 def _armar(db: Session, request: Request, usuario: Usuario, gid: int, admin: bool, filas: list[ChatMensaje], ocultos: Hidden | None = None) -> list[dict]:
+    """The lines of the chat for `usuario`: the km stored in each automatic line come out in the viewer's unit."""
+    with i18n.usar_unidad(usuario.unidades):
+        return _armar_en(db, request, usuario, gid, admin, filas, ocultos)
+
+
+def _armar_en(db: Session, request: Request, usuario: Usuario, gid: int, admin: bool, filas: list[ChatMensaje], ocultos: Hidden | None = None) -> list[dict]:
     ocultos = ocultos or hidden_for(db, usuario.id)   # what this person reported or blocked: gone for them only
     ids_autor = {m.autor_id for m in filas if m.autor_id is not None}
     autores = {u.id: u for u in db.scalars(select(Usuario).where(Usuario.id.in_(ids_autor), Usuario.borrado.is_(None)))} if ids_autor else {}

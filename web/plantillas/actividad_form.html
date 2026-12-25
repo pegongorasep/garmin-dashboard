@@ -24,7 +24,7 @@
 .act-ritmo { margin: 0; font: 600 13.5px/19px var(--font-sans); }
 </style>
 <form class="pila" method="post" action="{{ pref }}/actividad/{{ fila.id if editando else 'nueva' }}" id="act-form"
-      data-km="{{ t('web.manual.unidad_km') }}" data-m="{{ t('web.manual.unidad_m') }}">
+      data-km="{{ t('web.manual.unidad_mi') if unidad_dist == 'mi' else t('web.manual.unidad_km') }}" data-m="{{ t('web.manual.unidad_m') }}">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   {% if pregunta %}<input type="hidden" name="confirmar" value="{{ firma }}">{% endif %}
   {% if repetida %}<input type="hidden" name="confirmar_igual" value="{{ firma }}">{% endif %}
@@ -47,7 +47,7 @@
   {{ campo(t("web.manual.fecha"), "fecha", tipo="date", valor=v.get('fecha', ''), requerido=True, error=t(errores.fecha) if errores.fecha else None) }}
   <div class="act-ranura{% if unidad == 'oculta' %} oculta{% endif %}" id="act-dist">
     <label class="campo{% if errores.distancia %} error{% endif %}">
-      <span class="campo-t">{{ t("web.manual.distancia") }} (<span id="act-unidad">{{ t('web.manual.unidad_m') if unidad == 'm' else t('web.manual.unidad_km') }}</span>)</span>
+      <span class="campo-t">{{ t("web.manual.distancia") }} (<span id="act-unidad">{{ t('web.manual.unidad_m') if unidad == 'm' else (t('web.manual.unidad_mi') if unidad_dist == 'mi' else t('web.manual.unidad_km')) }}</span>)</span>
       <input type="text" name="distancia" value="{{ v.get('distancia', '') }}" inputmode="decimal" autocomplete="off">
       {% if errores.distancia %}<span class="error-t" role="alert"><span class="badge bad">✕</span>{{ t(errores.distancia) }}</span>{% endif %}
     </label>

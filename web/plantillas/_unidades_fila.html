@@ -8,5 +8,4 @@
     <button type="submit" name="unidades" value="mi" aria-pressed="{{ 'true' if unidad_cuenta == 'mi' else 'false' }}">{{ t("unidades.mi") }}</button>
   </div>
 </form>
-<p class="pag-s">{{ t("unidades.nota") }}</p>
 {% if ok == "unidades" %}{% call aviso("ok") %}{{ t("unidades.guardado") }}{% endcall %}{% endif %}

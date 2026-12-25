@@ -4,6 +4,7 @@
 {% block contenido %}
 {% include "_nav.html" %}
 <h1 class="pag-t">{{ t("nav.ajustes") }}</h1>
+{% if pista_millas %}<p class="pag-s">{{ t("ajustes.pista_millas") }} <a href="/ajustes">{{ t("ajustes.pista_millas_liga") }}</a></p>{% endif %}
 {% for g in grupos %}
 <h2 class="aj-grupo">{{ t("ajustes.grupo." ~ g.id) }}</h2>
 <ul class="aj-filas card">

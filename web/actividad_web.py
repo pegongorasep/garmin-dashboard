@@ -50,8 +50,8 @@ def pantalla(request, db, usuario, atleta, valores, errores=None, fila=None, sta
     return render(request, "actividad_form.html", status=status, atleta=atleta, pref=prefijo(usuario, atleta),
                   v=valores, errores=errores or {}, fila=fila, pregunta=pregunta, firma=firma, imposible=imposible, repetida=repetida, grupo=grupo, otro=tipo if tipo in OTROS else "otra",
                   principales=PRINCIPALES, otros=OTROS, unidades=_tipos(), opciones=opciones,
-                  ritmo=manual.ritmo(fila) if fila else None,
-                  unidad_ritmo=manual.unidad_ritmo(fila.tipo) if fila else "km")
+                  unidad_dist=unidades_mod.normalize(atleta.unidades), ritmo=manual.ritmo(fila, atleta.unidades) if fila else None,
+                  unidad_ritmo=manual.unidad_ritmo(fila.tipo, atleta.unidades) if fila else "km")
 
 def propia(db, atleta, actividad_id):
     fila = db.get(ActividadManual, actividad_id)
@@ -65,7 +65,7 @@ def ver(request, usuario, db, atleta_id, actividad_id=None):
         return redir
     if actividad_id is not None:
         fila = propia(db, atleta, actividad_id)
-        return pantalla(request, db, usuario, atleta, manual.valores_de(fila), fila=fila)
+        return pantalla(request, db, usuario, atleta, manual.valores_de(fila, unidades_mod.normalize(atleta.unidades)), fila=fila)
     hoy = hora.hoy_de(request.app.state.reloj, crudo_de(db, atleta))
     q = request.query_params
     tipo = q.get("tipo") if q.get("tipo") in manual.TIPOS else "correr"
@@ -81,7 +81,7 @@ def guardar(request, form, usuario, db, atleta_id, actividad_id=None):
     if campos.get("tipo") == "otra":   # «Otra» abre la lista con los demás tipos
         campos["tipo"] = campos.get("otro") or "otra"
     hoy = hora.hoy_de(request.app.state.reloj, crudo_de(db, atleta))
-    datos, errores = manual.validar(campos, hoy, opciones_de(db, atleta, hoy))
+    datos, errores = manual.validar(campos, hoy, opciones_de(db, atleta, hoy), unidades_mod.normalize(atleta.unidades))
     if errores:
         return pantalla(request, db, usuario, atleta, campos, errores, fila, status=400)
     unidades = unidades_mod.normalize(atleta.unidades)

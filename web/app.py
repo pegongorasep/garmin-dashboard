@@ -62,8 +62,9 @@ async def _idioma_de_la_peticion(request: Request, call_next):
     elegido = senal or i18n.DEFECTO
     request.state.idioma = elegido
     request.state.idioma_elegido = senal
-    request.state.t = lambda clave, **vars: i18n.t(clave, elegido, **vars)
-    request.state.tn = lambda base, n, **vars: i18n.t(f"{base}_{'1' if n == 1 else 'n'}", elegido, n=n, **vars)   # plural: base_1 / base_n
+    unidad = lambda: getattr(request.state, "unidad", None) or "km"   # noqa: E731 - set by `actual` when the page knows the person
+    request.state.t = lambda clave, **vars: i18n.t(clave, elegido, **({"u": unidad()} | vars))   # the numbers a page prints are already in the unit
+    request.state.tn = lambda base, n, **vars: i18n.t(f"{base}_{'1' if n == 1 else 'n'}", elegido, n=n, **({"u": unidad()} | vars))   # plural: base_1 / base_n
     return await call_next(request)
 
 

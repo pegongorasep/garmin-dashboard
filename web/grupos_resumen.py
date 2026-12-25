@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from dashboard import semanal
+from dashboard import unidades
 from dashboard.i18n import t as tr
 
 from . import calculo, semana_plan
@@ -232,7 +233,7 @@ def tarjetas(db: Session, miembros: list[tuple[MiembroGrupo, Usuario]], ahora_ut
 CATEGORIAS_NOMBRE = ("crossfit", "hiit", "fuerza", "gym", "pesas", "bici", "cardio", "nado", "natacion", "caminata", "walking", "caminar", "movilidad", "yoga", "otra")
 
 
-def semana_monitos(miembros: list[tuple[MiembroGrupo, Usuario]], tarjetas: dict, idioma: str, nombres: dict) -> dict[int, dict]:
+def semana_monitos(miembros: list[tuple[MiembroGrupo, Usuario]], tarjetas: dict, idioma: str, nombres: dict, unidad: str = "km") -> dict[int, dict]:
     """Lo que lleva cada monito de la tarjeta de Viajes al abrir al grupo: {usuario_id: {km, ses, orden}} ya con texto y traducido.
     `km` «14.2 km» (vacío si no corrió), `ses` «3 sesiones» (corridas más otras actividades de la semana). Sin nada: `km` «Aún nada esta semana»;
     en pausa: `km` «En pausa». Quien no comparte actividades sale sin líneas (privacidad). `orden`: más km, más sesiones, nombre."""
@@ -250,7 +251,7 @@ def semana_monitos(miembros: list[tuple[MiembroGrupo, Usuario]], tarjetas: dict,
         elif km <= 0 and n <= 0:
             linea = {"km": tr("grupos.cada.nada", idioma), "ses": ""}
         else:
-            linea = {"km": tr("grupos.cada.km", idioma, km=f"{km:.1f}") if km > 0 else "",
+            linea = {"km": tr("grupos.cada.km", idioma, km=unidades.text(km, unidad), u=unidades.label(unidad)) if km > 0 else "",
                      "ses": tr("grupos.cada.ses_uno" if n == 1 else "grupos.cada.ses_otras", idioma, n=n) if n > 0 else ""}
         filas.append(((-km, -n, nombres[u.id].casefold(), u.id), u.id, linea))
     filas.sort(key=lambda x: x[0])

@@ -35,3 +35,9 @@ def pace(s_per_km: float, u) -> float:
 def to_meters(value: float, u) -> float:
     """A distance typed in the person's unit -> meters."""
     return value * _factor(u) * 1000
+
+
+def text(km: float, u, dec: int = 1) -> str:
+    """Kilometers -> the person's unit as text for a sentence: no decimals when it is a whole number."""
+    x = distance(km, u, dec)
+    return str(int(x)) if float(x).is_integer() else f"{x:.{dec}f}"

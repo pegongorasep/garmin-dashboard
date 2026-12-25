@@ -408,7 +408,8 @@ def _preparar(db, settings, a: Aviso):
         except IntegrityError:
             db.commit()
             return None
-    titulo, cuerpo = a.texto_de(idioma)
+    with i18n.usar_unidad(usuario.unidades):   # the distances of the text come out in the unit of whoever receives it
+        titulo, cuerpo = a.texto_de(idioma)
     payload = con_tipo(armar_payload(titulo, cuerpo, a.url, a.tag), a.tipo)
     db.commit()   # se suelta la transacción antes de tocar la red
 

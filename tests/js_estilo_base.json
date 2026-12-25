@@ -1,6 +1,6 @@
 {
   "actualizar.js": 6,
-  "app.js": 78,
+  "app.js": 77,
   "arte.js": 5,
   "base.js": 14,
   "catalogo.js": 164,
@@ -15,7 +15,7 @@
   "notif.js": 5,
   "sw.js": 10,
   "uso.js": 2,
-  "viaje_hoy.js": 54,
+  "viaje_hoy.js": 53,
   "vista_chat.js": 35,
   "vista_comun.js": 7,
   "vista_feed.js": 41,
