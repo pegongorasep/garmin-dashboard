@@ -1268,7 +1268,7 @@
 "sitio.viaje.esc_salida_t": "Salida: {ruta}",
 "sitio.viaje.esc_ver_mapa": "Ver mi mapa",
 "sitio.viaje.esc_ya_t": "¡Ya saliste!",
-"sitio.viaje.esc_ya_x": "Cada km que corras o camines te acerca a {lugar}. Al llegar verás la llegada y ganarás tu sello.",
+"sitio.viaje.esc_ya_x": "Todo lo que corras o camines te acerca a {lugar}. Al llegar verás la llegada y ganarás tu sello.",
 "sitio.viaje.fallo": "No se pudo guardar. Intenta otra vez.",
 "sitio.viaje.fister_leyenda": "Recuerdo de la app. La Fisterrana oficial se pide en Fisterra o Muxía.",
 "sitio.viaje.fister_t": "FISTERRANA",
