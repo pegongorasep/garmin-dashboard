@@ -527,6 +527,10 @@ const VIAJE = (() => {
         },
       });
       caja.querySelectorAll("button").forEach((b) => { b.id = "v-pais-" + b.dataset.id; });
+      Promise.resolve().then(() => {   // with four chips the active one may be off the screen: bring it in view
+        const activo = caja.querySelector('[aria-pressed="true"]');
+        if (activo && activo.scrollIntoView) activo.scrollIntoView({ block: "nearest", inline: "center" });
+      });
       return caja;
     };
     const avisa = (nuevo) => {
@@ -536,13 +540,50 @@ const VIAJE = (() => {
       }
       window.dispatchEvent(new CustomEvent("viaje:cambio", { detail: { llegada: !!nuevo.llegada_ahora } }));
     };
+    if (!est.nivel) est.nivel = "mapa";
+    const quienes = () => (grupo ? { lista: [{}], resto: 0 }
+      : { lista: [{ foto: d.foto, reloj: d.reloj, viste: d.viste, mascota: d.mascota }], resto: 0 });
+    /** Mapa | Pasaporte, the same two tabs as the other zones (only when there is a passport). */
+    const nivel = () => {
+      const caja = DS.segmento({
+        id: "v-nivel", etiqueta: T("sitio.viaje.nivel_etq"), activo: est.nivel, clase: "ancha",
+        opciones: [{ id: "mapa", texto: T("sitio.viaje.nivel_mapa") }, { id: "pasaporte", texto: T("sitio.viaje.nivel_pas") }],
+        onCambio: (id) => {
+          est.nivel = id;
+          if (id === "pasaporte" && window.usoPantalla) window.usoPantalla("pasaporte");
+          repintar(d);
+        },
+      });
+      caja.querySelectorAll("button").forEach((b) => { b.id = "v-nivel-" + (b.dataset.id === "mapa" ? "mapa" : "pas"); });
+      return caja;
+    };
+    const pasaporte = () => pasaporteNodo(d.pasaporte, est, {
+      quien: quienes().lista[0],
+      repetir: (t, q, x, volver) => verEscena(t, x, { quien: grupo ? q.id.split("/")[2] : "p", grupo: !!q.grupo, ...quienes(), volver }),
+    });
+    /** The trips this person (or group) can pick, with where they left each one: Python decided every line. */
+    const viajes = () => {
+      const clave = (x) => `sitio.viaje.orden.otro${grupo ? "_g" : ""}_${x}`;
+      const dondeOrden = (x) => (x.activo ? T(clave("aqui")) : x.completo ? T(clave("listo"))
+        : x.retoma ? VIAJE_ORDEN.textoIbas(x, { grupo }) : T(clave("sin_empezar")));
+      return [...(d.paises || []).map((x) => ({ id: x.id, nombre: x.corto, aqui: false, linea: T("sitio.viaje.orden.otro_clasico") })),
+        ...d.orden.viajes.map((x) => ({ id: x.pais, nombre: x.nombre, aqui: !!x.activo, linea: dondeOrden(x) }))];
+    };
+    const irAViaje = (id) => {
+      if (d.orden.viajes.some((x) => x.pais === id)) {
+        est.zona = id;
+        repintar(d);
+        return;
+      }
+      aPais(id).catch(() => {});
+    };
     VIAJE_ORDEN.pintar(raiz, trip, {
       grupo, csrf: ops.csrf, url: ops.url || "/api/viaje/elegir", puedeElegir: grupo ? !!trip.puede_elegir : true,
       adminNombre: d.admin_nombre, personas: d.n_personas, entraste: trip.entraste, mensaje: ops.mensaje,
       corredor: grupo ? {} : { foto: d.foto, reloj: d.reloj, viste: d.viste, mascota: d.mascota },
       pedir: pedirViaje, confirmar: dialogoConfirma, repintar, selector, alElegir: avisa,
-      otroViaje: () => { if ((d.paises || [])[0]) aPais(d.paises[0].id).catch(() => {}); },
-      estado: est.orden || (est.orden = {}),
+      nivel: d.pasaporte ? nivel : null, pasaporte: d.pasaporte ? pasaporte : null, viajes, irAViaje,
+      estado: Object.assign(est.orden || (est.orden = {}), { nivel: est.nivel }),
     });
   }
   /** From the Hoy notice's «Cambiar mi viaje» (`window.VIAJE_CAMBIAR` = tap time, valid 15 s): opens the picker at once. */

@@ -346,7 +346,7 @@ def caso_s(web_ctx):
     m.corre(uid, 24, 12.0, "b1")
     return m, cl, ["#hoy", "#viaje", "#viaje/mio", "#progreso/viaje"], {
         "#viaje": {"tarjeta": ".viaje-ruta .vr-dib"},
-        "#viaje/mio": {"mapa_grande": ".vo-mapa", "etapas": ".vo-etapas .vo-fila", "selector": "#v-pais", "hueco": ".vo-hueco"}}
+        "#viaje/mio": {"mapa_grande": ".vo-mapa", "etapas": ".vo-etapas .vo-fila", "selector": "#v-pais", "titulo": ".vo-meta"}}
 
 
 def caso_t(web_ctx):

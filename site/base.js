@@ -225,6 +225,11 @@ const U = (() => {
     /** Km/h -> the person's unit per hour. */
     speed: (kmh) => (kmh === null || kmh === undefined || !mi() ? kmh : kmh / KM_PER_MI),
     label: () => unit(),
+    /** A distance as text, the same everywhere: whole from 10 on (36), one decimal below (9.4); in the person's unit. */
+    cuanto: (km) => {
+      const valor = km === null || km === undefined || !mi() ? km : km / KM_PER_MI;
+      return fmt(valor, Math.abs(valor) >= 10 ? 0 : 1);
+    },
     /** A trip total as text: whole km (50), a decimal in miles (31.1). */
     total: (km) => fmt(km === null || km === undefined || !mi() ? km : Math.round((km / KM_PER_MI) * 10) / 10, mi() ? 1 : 0),
     paceLabel: () => `/${unit()}`,

@@ -1,19 +1,16 @@
 // Tu viaje en orden (Baja California; docs/PLAN_VIAJES_EN_ORDEN.md, B3): el mapa grande de todo el viaje, el mapa del pedazo en que vas,
 // la lista de etapas en orden y la acción de la etapa que se toca (hacer, repetir o terminar la anterior). Python decide todo
-// (`orden.viajes[]` de GET /api/viaje y /api/grupos/<id>/viaje); aquí solo se dibuja. Se pide con Tu viaje, después de viaje_pasaporte.js.
+// (`orden.viajes[]` de GET /api/viaje y /api/grupos/<id>/viaje); aquí solo se dibuja. Se pide con Tu viaje, tras viaje_pasaporte.js.
 // Cada etapa se cuenta por su forma además de su color: hecha (palomita), en curso (anillo con punto), abierta (círculo vacío),
 // cerrada (cuadrito).
 const VIAJE_ORDEN = (() => {
   const ANCHO = 360;
+  const HIT = 24;   // half the side of the tappable area of a stage: 48 px, more than the 44 px of a finger
   const ALTO_GRANDE = 440;
   const ALTO_PIEZA = 280;
   const TRAZOS = ["var(--viaje-camino)", "var(--viaje-g2)", "var(--viaje-g5)", "var(--viaje-rosa)"];
   const DIRECCIONES = [[1, 0], [-1, 0], [0, -1], [0, 1], [0.7, -0.8], [-0.7, -0.8], [0.7, 0.8], [-0.7, 0.8]];
-  const num = (n) => {
-    const r = Math.round(n * 10) / 10;
-    return fmt(r, r % 1 ? 1 : 0);
-  };
-  const km = (n) => num(U.dist(n, 1));
+  const km = (n) => U.cuanto(n);
   const ultimo = (lista) => lista[lista.length - 1];
   const nombreMeta = (e) => ultimo(e.pueblos).nombre;
 
@@ -51,8 +48,8 @@ const VIAJE_ORDEN = (() => {
 
   /** Letreros sin encimarse: para cada punto prueba posiciones alrededor y se queda con la más barata (fuera del mapa, sobre otro letrero,
    *  sobre un punto o sobre la línea cuestan; lejos cuesta un poco). */
-  function colocarLetreros(svg, puntos, lineas, ancho, alto, tam) {
-    const ocupado = puntos.map((p) => [p.x - p.r - 2, p.y - p.r - 2, p.x + p.r + 2, p.y + p.r + 2]);
+  function colocarLetreros(svg, puntos, lineas, ancho, alto, tam, estorbos = []) {
+    const ocupado = [...puntos.map((p) => [p.x - p.r - 2, p.y - p.r - 2, p.x + p.r + 2, p.y + p.r + 2]), ...estorbos];
     const cruce = (a, b, i) => Math.max(0, Math.min(a[i + 2], b[i + 2]) - Math.max(a[i], b[i]));
     const traslape = (a, b) => cruce(a, b, 0) * cruce(a, b, 1);
     const muestrasDe = (linea) => linea.slice(1).flatMap((q, i) => Array.from({ length: 24 }, (_, k) =>
@@ -111,7 +108,8 @@ const VIAJE_ORDEN = (() => {
   const estadoTexto = (e) => T(`sitio.viaje.orden.estado_${e.estado}`);
   const etiquetaEtapa = (e) => `${e.nombre}, ${estadoTexto(e)}${e.meta ? `, ${T("sitio.viaje.orden.es_meta")}` : ""}`;
 
-  /** El mapa de todo el viaje (`pieza` null) o de un pedazo. Devuelve {svg}; tocar una etapa llama `ops.tocar(id)`. */
+  /** El mapa de todo el viaje (`pieza` null) o de un pedazo. Devuelve {svg}; tocar una etapa llama `ops.tocar(id)`. Los botones de las
+   *  etapas van al final (encima de todo: nada los tapa) y el resto no recibe toques. */
   function mapa(trip, pieza, ops) {
     const alto = pieza === null ? ALTO_GRANDE : ALTO_PIEZA;
     const etapas = pieza === null ? trip.etapas : trip.etapas.filter((e) => e.pieza === pieza);
@@ -139,37 +137,42 @@ const VIAJE_ORDEN = (() => {
     const radioPueblo = pieza === null ? 2.5 : 4;
     etapas.forEach((e) => e.pueblos.slice(0, -1).forEach((p) => {
       const [x, y] = xy(p.lon, p.lat);
-      svg.append(sv("circle", { cx: x, cy: y, r: radioPueblo, fill: "var(--surface)", stroke: "var(--ink)", "stroke-width": 1.5 }));
+      const relleno = p.pasado ? "var(--accent)" : "var(--surface)";   // a town already passed looks passed
+      svg.append(sv("circle", { cx: x, cy: y, r: radioPueblo, fill: relleno, stroke: "var(--ink)", "stroke-width": 1.5 }));
       puntos.push({ x, y, r: radioPueblo + 1, texto: pieza === null ? "" : p.nombre, fuerte: false });
     }));
     const [sx, sy] = xy(etapas[0].salida.lon, etapas[0].salida.lat);
     svg.append(sv("circle", { cx: sx, cy: sy, r: 5, fill: "var(--surface)", stroke: "var(--ink)", "stroke-width": 2 }));
     puntos.push({ x: sx, y: sy, r: 6, texto: etapas[0].salida.nombre, fuerte: true });
+    const botones = [];
     etapas.forEach((e) => {
       const fin = ultimo(e.pueblos);
       const [x, y] = xy(fin.lon, fin.lat);
       const r = e.meta ? 9 : 7;
       const marca = e.id === ops.estado.sel ? sv("circle", { r: r + 8, fill: "none", stroke: "var(--focus)", "stroke-width": 2.5 }) : null;
+      const foco = sv("circle", { r: r + 8, fill: "none", class: "vo-foco" });   // round, and only for the keyboard (CSS: :focus-visible)
       const boton = sv("g", { transform: `translate(${x.toFixed(1)} ${y.toFixed(1)})`, role: "button", tabindex: "0", class: "vo-nodo",
         "data-etapa": e.id, "aria-label": etiquetaEtapa(e), "aria-pressed": String(e.id === ops.estado.sel) },
-      sv("circle", { r: 26, fill: "transparent" }), marca, ...glifoDe(e, r));
-      boton.addEventListener("click", () => ops.tocar(e.id));
+      sv("circle", { r: HIT, fill: "transparent" }), marca, foco, ...glifoDe(e, r));
+      boton.addEventListener("click", () => ops.tocar(e.id, false, ".vo-nodo"));
       boton.addEventListener("keydown", (ev) => {
         if (ev.key !== "Enter" && ev.key !== " ") return;
         ev.preventDefault();
-        ops.tocar(e.id);
+        ops.tocar(e.id, false, ".vo-nodo");
       });
-      svg.append(boton);
+      botones.push(boton);
       puntos.push({ x, y, r: r + 4, texto: fin.nombre, fuerte: true });
     });
-    colocarLetreros(svg, puntos, puntosXY, ANCHO, alto, pieza === null ? 13 : 12.5);
     const aqui = etapas.find((e) => e.id === trip.ruta_actual);
-    if (aqui && typeof CORREDOR !== "undefined") {
-      const [x, y] = aXY(ultimo(hastaKm(lineaDe(aqui), Math.min(aqui.km_hechos, aqui.km))));
+    const donde = aqui ? aXY(ultimo(hastaKm(lineaDe(aqui), Math.min(aqui.km_hechos, aqui.km)))) : null;
+    const estorbos = donde ? [[donde[0] - 14, donde[1] - 42, donde[0] + 14, donde[1] + 4]] : [];   // the monito never covers a name
+    colocarLetreros(svg, puntos, puntosXY, ANCHO, alto, pieza === null ? 13 : 12.5, estorbos);
+    if (donde && typeof CORREDOR !== "undefined") {
       const mono = CORREDOR.monito(svg, ops.corredor || {});
-      mono.coloca(x, y - 3, pieza === null ? 0.4 : 0.5, 1);
+      mono.coloca(donde[0], donde[1] - 3, pieza === null ? 0.4 : 0.5, 1);
       mono.pose("quieto", 0);
     }
+    svg.append(...botones);
     return { svg };
   }
 
@@ -198,7 +201,13 @@ const VIAJE_ORDEN = (() => {
   const largoEn = (e, version) => (e.version_etapa === version ? e.km : e.largos[version]);
 
   /** La línea de largo: «Entre todos: 109 km» (grupo) o «Solo: 36 km». */
-  const lineaLargo = (grupo, largo) => T(grupo ? "sitio.viaje.orden.entre_todos" : "sitio.viaje.orden.solo", { km: U.total(largo) });
+  const lineaLargo = (grupo, largo) => T(grupo ? "sitio.viaje.orden.entre_todos" : "sitio.viaje.orden.solo", { km: km(largo) });
+
+  /** The same line saying what the length is of: «Primera etapa, solo: 36 km» (`etapa` null) or «Loreto, solo: 33 km». */
+  function lineaLargoDe(grupo, etapa, largo) {
+    const clave = `sitio.viaje.orden.largo_${etapa ? "etapa" : "primera"}_${grupo ? "todos" : "solo"}`;
+    return T(clave, { etapa: etapa ? etapa.nombre : "", km: km(largo) });
+  }
 
   /** The arrival scene of a stage that is done (`e.escena`): the place and the stamp (bigger, with a gold edge, when the stage is a goal).
    *  false if it cannot open. */
@@ -242,87 +251,73 @@ const VIAJE_ORDEN = (() => {
     abrirLlegada(trip, e, null);
   }
 
-  /** Los dos botones de la llegada a una meta (siempre ya hay otra etapa en marcha: nada se bloquea). */
-  function llegadaNodo(trip, ops) {
-    const sigue = trip.siguiente_meta;
-    const botones = ops.puedeElegir ? h("div", { class: "vo-botones" },
-      DS.boton(T("sitio.viaje.orden.seguir_a", { meta: sigue.nombre }), { id: "vo-seguir",
-        onclick: () => ops.elegir(trip.ruta_actual, trip.version) }),
-      DS.boton(T("sitio.viaje.orden.otro_viaje"), { id: "vo-otro", variante: "sec", onclick: () => ops.otroViaje() })) : quienElige(ops);
-    return h("div", { class: "vo-llego", role: "status" },
-      h("h3", {}, T("sitio.viaje.orden.llegaste", { meta: trip.ultima_llegada.nombre })),
-      h("p", {}, T("sitio.viaje.orden.siguiente_meta", { meta: sigue.nombre, n: num(U.dist(sigue.faltan, 1)) })),
-      botones);
-  }
-
   /** Quien no puede elegir ve quién sí (un grupo: quien administra; la primera semana de una etapa, cualquiera). */
   const quienElige = (ops) => h("p", { class: "vo-quien" }, ops.adminNombre
     ? T("sitio.viaje.orden.pide_a", { nombre: ops.adminNombre }) : T("sitio.viaje.orden.pide_admin"));
 
-  /** El hueco de abajo del mapa (altura fija): la etapa tocada con su acción, la llegada a una meta, o la pista. */
-  function accionNodo(trip, ops) {
-    const e = trip.etapas.find((x) => x.id === ops.estado.sel);
-    if (!e) {
-      if (trip.llego_meta) return llegadaNodo(trip, ops);
-      return h("p", { class: "vo-pista" }, T("sitio.viaje.orden.pista"));
-    }
-    const acc = accionDe(trip, e);
-    const version = ops.estado.version || trip.version;
-    const detalle = [T(`sitio.viaje.orden.estado_${e.estado}`), lineaLargo(ops.grupo, largoEn(e, version))];
-    if (e.veces > 1) detalle.push(T("sitio.viaje.orden.veces", { n: e.veces }));
-    const quitar = h("button", { type: "button", class: "vo-quitar", "aria-label": T("sitio.viaje.orden.quitar"),
-      onclick: () => ops.tocar(e.id, false, ".vo-fila") }, "×");
-    const etiquetaVer = T("sitio.viaje.orden.ver_llegada", { lugar: nombreMeta(e) });
-    const ver = e.escena && typeof ESCENAS !== "undefined"
-      ? h("button", { type: "button", class: "vo-quitar vo-ver", "aria-label": etiquetaVer,
-        onclick: (ev) => abrirLlegada(trip, e, ev.currentTarget) }, "▶")
-      : null;
-    const titulo = h("div", { class: "vo-et-cab" }, h("h3", {}, e.nombre), ver, quitar);
-    const dato = h("p", { class: "vo-dato" }, e.dato);
-    const accion = accionBoton(trip, e, acc, ops);
-    return h("div", { class: "vo-et" }, titulo, h("p", { class: "vo-detalle" }, detalle.join(" · ")), dato, accion);
+  /** The goal card (inline, at the top of the page, only as tall as it needs): the arrival at a goal and its two choices; at the end of the
+   *  whole trip it says so, offers the other trips and tells that another lap goes on by itself. */
+  function llegadaNodo(trip, ops) {
+    const sigue = trip.siguiente_meta;
+    const fin = trip.completo;
+    const aqui = trip.etapas.find((e) => e.id === trip.ruta_actual);
+    const titulo = fin ? T(ops.grupo ? "sitio.viaje.orden.terminaron" : "sitio.viaje.orden.terminaste", { viaje: trip.nombre })
+      : T(ops.grupo ? "sitio.viaje.orden.llegaron" : "sitio.viaje.orden.llegaste", { meta: trip.ultima_llegada.nombre });
+    const claveX = ops.grupo ? "sitio.viaje.orden.terminaron_x" : "sitio.viaje.orden.terminaste_x";
+    const texto = fin ? T(claveX, { n: trip.etapas.length, etapa: aqui ? aqui.nombre : "" })
+      : sigue ? T("sitio.viaje.orden.siguiente_meta", { meta: sigue.nombre, n: km(sigue.faltan) }) : "";
+    const seguir = fin ? T("sitio.viaje.orden.otra_vuelta") : T("sitio.viaje.orden.seguir_a", { meta: sigue ? sigue.nombre : "" });
+    const otro = DS.boton(T("sitio.viaje.orden.otro_viaje"), { id: "vo-otro", variante: fin ? undefined : "sec",
+      onclick: () => ops.otroViaje() });
+    const sigueBoton = DS.boton(seguir, { id: "vo-seguir", variante: fin ? "sec" : undefined,
+      onclick: () => ops.elegir(trip.ruta_actual, trip.version) });
+    const orden = fin ? [otro, sigueBoton] : [sigueBoton, otro];
+    const botones = ops.puedeElegir ? h("div", { class: "vo-botones" }, ...orden) : quienElige(ops);
+    return h("div", { class: "vo-llego", role: "status" }, h("h3", {}, titulo), texto ? h("p", {}, texto) : null, botones);
   }
 
-  function accionBoton(trip, e, acc, ops) {
-    if (acc.que === "aqui") return h("p", { class: "vo-aqui" }, acc.texto);
-    if (!ops.puedeElegir) return quienElige(ops);
-    if (acc.que === "cerrada") {
-      const cerrada = DS.boton(acc.texto, { id: "vo-accion", variante: "sec", "aria-disabled": "true",
-        onclick: () => ops.tocar(e.terminar_primero.id, true, ".vo-fila") });
-      return h("div", { class: "vo-botones" }, cerrada);
-    }
-    const hacer = DS.boton(acc.texto, { id: "vo-accion", onclick: () => ops.cambiarEtapa(trip, e) });
-    return h("div", { class: "vo-botones" }, hacer, versionNodo(trip, ops));
+  /** The stage under way in the page: name, state and the length it has (the sheet and the list say the rest). */
+  function textoRepite(trip, ops) {
+    const r = trip.repite;
+    const clave = ops.grupo ? "sitio.viaje.orden.g_repite" : "sitio.viaje.orden.repite";
+    return T(clave, { etapa: r.nombre, n: km(r.km_hechos), total: km(r.km) });
   }
+  const textoTeEspera = (trip, ops) => T(ops.grupo ? "sitio.viaje.orden.g_te_espera" : "sitio.viaje.orden.te_espera",
+    { meta: trip.siguiente_meta.nombre, n: km(trip.hoy.km), total: km(trip.hoy.total) });
+  const textoIbas = (trip, ops) => {
+    const r = trip.retoma;
+    if (!(r.km_hechos > 0)) return T("sitio.viaje.orden.sigue_etapa", { etapa: r.nombre, total: km(r.km) });
+    return T(ops.grupo ? "sitio.viaje.orden.g_ibas" : "sitio.viaje.orden.ibas", { etapa: r.nombre, n: km(r.km_hechos), total: km(r.km) });
+  };
 
   /** Correr | Caminar de la etapa que se va a hacer (siempre el mismo segmento: no cambia el alto). */
-  function versionNodo(trip, ops) {
+  function versionNodo(trip, ops, alCambiar) {
     return DS.segmento({
       id: "vo-version", etiqueta: T("sitio.viaje.version_etq"), activo: ops.estado.version || trip.version, clase: "vo-version",
       modo: "grupo",
       opciones: [{ id: "correr", texto: T("sitio.viaje.version_correr") }, { id: "caminar", texto: T("sitio.viaje.version_caminar") }],
       onCambio: (id) => {
         ops.estado.version = id;
-        ops.dibujar("vo-version");
+        alCambiar("vo-version");
       },
     });
   }
 
-  /** La lista de etapas en orden: cada fila es un botón que toca la etapa (lo mismo que tocarla en el mapa). */
-  function lista(trip, ops) {
-    const filas = trip.etapas.map((e, i) => {
+  /** La lista de etapas: cada fila es un botón que toca la etapa (lo mismo que tocarla en el mapa). `desde` = su lugar en el viaje. */
+  function lista(trip, etapas, ops, etiqueta) {
+    const filas = etapas.map((e) => {
       const dibujo = h("span", { class: "vo-dib", "aria-hidden": "true" });
       dibujo.innerHTML = `<svg viewBox="-30 -52 60 60" focusable="false">${DIBUJOS.dib(ultimo(e.pueblos).dibujo)}</svg>`;
       const linea2 = [km(e.km) + " " + U.label(), T(`sitio.viaje.orden.estado_${e.estado}`), e.meta ? T("sitio.viaje.orden.es_meta") : ""];
       const boton = h("button", {
         type: "button", class: `vo-fila vo-${e.estado}${e.meta ? " vo-es-meta" : ""}`, "data-etapa": e.id,
         "aria-pressed": String(e.id === ops.estado.sel), "aria-label": etiquetaEtapa(e), onclick: () => ops.tocar(e.id, false, ".vo-fila"),
-      }, h("i", { class: "vo-num" }, String(i + 1)), dibujo,
+      }, h("i", { class: "vo-num" }, String(trip.etapas.indexOf(e) + 1)), dibujo,
       h("span", { class: "vo-nom" }, h("b", {}, e.nombre), h("small", {}, linea2.filter(Boolean).join(" · "))),
       h("span", { class: "vo-glifo", "aria-hidden": "true" }, glifoSvg(e)));
       return h("li", {}, boton);
     });
-    return h("ol", { class: "vo-etapas", "aria-label": T("sitio.viaje.orden.lista") }, filas);
+    return h("ol", { class: "vo-etapas", "aria-label": etiqueta }, filas);
   }
   function glifoSvg(e) {
     const caja = sv("svg", { viewBox: "-14 -14 28 28", class: "vo-forma" });
@@ -330,32 +325,44 @@ const VIAJE_ORDEN = (() => {
     return caja;
   }
 
-  /** El arranque (todavía no va en este viaje): la versión, el largo de la primera etapa y un solo botón. */
+  /** El arranque (todavía no va en este viaje): lo que dejó (o el largo de la primera etapa), la versión y un solo botón. */
   function arrancarNodo(trip, ops) {
-    const primera = trip.etapas.find((e) => e.id === trip.ruta_actual) || trip.etapas[0];
+    const reanuda = trip.retoma ? trip.etapas.find((e) => e.id === trip.retoma.id) : null;
+    const primera = reanuda || trip.etapas[0];
     const version = ops.estado.version || trip.version;
-    const empezado = trip.etapas.some((e) => e.hecha || e.km_hechos > 0);
-    const clave = empezado ? "sitio.viaje.orden.seguir_viaje" : "sitio.viaje.orden.empezar";
-    const largo = h("p", { class: "vo-detalle" }, lineaLargo(ops.grupo, largoEn(primera, version)));
+    const clave = trip.retoma ? "sitio.viaje.orden.seguir_viaje" : "sitio.viaje.orden.empezar";
+    const texto = T(ops.grupo ? `${clave}_g` : clave);
+    const largo = h("p", { class: "vo-detalle" }, lineaLargoDe(ops.grupo, reanuda, largoEn(primera, version)));
     if (!ops.puedeElegir) return h("div", { class: "vo-et" }, largo, quienElige(ops));
     return h("div", { class: "vo-et" }, largo,
-      h("div", { class: "vo-botones" },
-        DS.boton(T(clave), { id: "vo-empezar", onclick: () => ops.elegir("", version) }), versionNodo(trip, ops)));
+      h("div", { class: "vo-botones" }, DS.boton(texto, { id: "vo-empezar", onclick: () => ops.elegir("", version) }),
+        versionNodo(trip, ops, (foco) => ops.dibujar(foco))));
   }
 
   /** Pinta el viaje en orden `trip` (un elemento de `d.orden.viajes`) en `raiz`.
    *  `ops`: { grupo, csrf, url, puedeElegir, adminNombre, personas, pedir(url, csrf, campos), confirmar(...), repintar(json), otroViaje(),
-   *  selector(), corredor?, estado (persiste entre pintadas: {sel, version}), alElegir(json), mensaje, entraste } */
+   *  selector(), nivel()?, pasaporte()? (Mapa | Pasaporte), viajes() (los viajes que se pueden elegir), irAViaje(id), corredor?,
+   *  estado (persiste entre pintadas: {sel, version, todas, nivel}), alElegir(json), mensaje, entraste } */
   function pintar(raiz, trip, ops) {
-    const puedeElegir = ops.puedeElegir;
+    document.querySelectorAll("dialog.vo-hoja").forEach((viejo) => {
+      viejo.dataset.muerta = "1";
+      viejo.close();
+      viejo.remove();
+    });
     const aviso = h("p", { class: ops.mensaje ? "v-aviso v-ok" : "v-aviso", role: "alert" }, ops.mensaje || "");
+    const estado = ops.estado;
+    estado.sel = null;
     let enviando = false;
-    const dibujar = (foco) => {
-      raiz.replaceChildren(contenido());
-      const meta = foco ? raiz.querySelector(foco) : null;
+    const hoja = h("dialog", { class: "dialogo vo-hoja", "aria-label": trip.nombre });
+    const enfocar = (selector) => {
+      const meta = selector ? document.querySelector(selector) : null;
       if (meta) meta.focus({ preventScroll: true });
     };
-    async function mandar(ruta, version, boton) {
+    const dibujar = (foco) => {
+      raiz.replaceChildren(contenido());
+      enfocar(foco ? `#${foco}, ${foco}` : null);
+    };
+    async function mandar(ruta, version) {
       if (enviando) return;
       enviando = true;
       aviso.textContent = "";
@@ -364,78 +371,180 @@ const VIAJE_ORDEN = (() => {
         const nuevo = await ops.pedir(ops.url, ops.csrf, { pais: trip.pais, ruta, version });
         enviando = false;
         raiz.classList.remove("ocupado");
-        ops.estado.sel = null;
-        ops.estado.version = null;
+        estado.sel = null;
+        estado.version = null;
         ops.alElegir(nuevo);
         ops.repintar(nuevo);
       } catch (e) {
         enviando = false;
         raiz.classList.remove("ocupado");
         aviso.textContent = e && e.status === 400 ? T("sitio.viaje.no_se_puede") : textoError(e, "sitio.viaje.fallo");
-        if (boton) boton.focus();
+        if (hoja.open) hoja.close();
       }
     }
+
+    // ---- the sheet: the stage tapped (name, length, fact, state, the one action) or the list of trips ----
+    const cerrarHoja = () => {
+      if (hoja.open) hoja.close();
+    };
+    function cuerpoEtapa(e) {
+      const acc = accionDe(trip, e);
+      const version = estado.version || trip.version;
+      const detalle = [T(`sitio.viaje.orden.estado_${e.estado}`), lineaLargo(ops.grupo, largoEn(e, version))];
+      if (e.veces > 1) detalle.push(T("sitio.viaje.orden.veces", { n: e.veces }));
+      const etiquetaVer = T("sitio.viaje.orden.ver_llegada", { lugar: nombreMeta(e) });
+      const ver = e.escena && typeof ESCENAS !== "undefined"
+        ? h("button", { type: "button", class: "vo-quitar vo-ver", "aria-label": etiquetaVer,
+          onclick: (ev) => abrirLlegada(trip, e, ev.currentTarget) }, "▶") : null;
+      return [h("p", { class: "vo-detalle" }, detalle.join(" · ")), h("p", { class: "vo-dato" }, e.dato), ver,
+        accionBoton(e, acc)].filter(Boolean);
+    }
+    function accionBoton(e, acc) {
+      if (acc.que === "aqui") return h("p", { class: "vo-aqui" }, acc.texto);
+      if (!ops.puedeElegir) return quienElige(ops);
+      if (acc.que === "cerrada") {
+        const cerrada = DS.boton(acc.texto, { id: "vo-accion", variante: "sec", "aria-disabled": "true",
+          onclick: () => opsPantalla.tocar(e.terminar_primero.id, true) });
+        return h("div", { class: "vo-botones" }, cerrada);
+      }
+      const hacer = DS.boton(acc.texto, { id: "vo-accion", onclick: () => cambiar(e) });
+      return h("div", { class: "vo-botones" }, hacer, versionNodo(trip, ops, () => llenarHoja()));
+    }
+    function cuerpoViajes() {
+      const filas = ops.viajes().map((x) => h("li", {}, h("button", { type: "button", class: "vo-viaje", "data-viaje": x.id,
+        "aria-current": x.aqui ? "true" : null, onclick: () => { hoja.dataset.muerta = "1"; hoja.close(); ops.irAViaje(x.id); } },
+      h("b", {}, x.nombre), h("small", {}, x.linea || ""))));
+      return [h("ul", { class: "vo-viajes" }, filas)];
+    }
+    function llenarHoja() {
+      const e = trip.etapas.find((x) => x.id === estado.sel);
+      const lista = estado.hoja === "viajes";
+      const titulo = lista ? T("sitio.viaje.orden.otro_t") : e ? e.nombre : "";
+      const cerrar = h("button", { type: "button", class: "vo-quitar", "aria-label": T("sitio.viaje.orden.hoja_cerrar"),
+        onclick: cerrarHoja }, "×");
+      hoja.setAttribute("aria-label", titulo);
+      hoja.replaceChildren(h("div", { class: "vo-et" }, h("div", { class: "vo-et-cab" }, h("h3", {}, titulo), cerrar),
+        ...(lista ? cuerpoViajes() : e ? cuerpoEtapa(e) : [])));
+    }
+    function abrirHoja() {
+      llenarHoja();
+      if (!hoja.open) hoja.showModal();
+    }
+    hoja.addEventListener("click", (ev) => { if (ev.target === hoja) cerrarHoja(); });
+    hoja.addEventListener("close", () => {
+      if (hoja.dataset.muerta) return;
+      const origen = estado.origen;
+      const eraViajes = estado.hoja === "viajes";
+      estado.sel = null;
+      estado.hoja = null;
+      dibujar(null);
+      enfocar(eraViajes ? "#vo-otro" : origen);
+    });
+    window.addEventListener("hashchange", () => {
+      hoja.dataset.muerta = "1";
+      cerrarHoja();
+    }, { once: true });
+    document.body.append(hoja);
+
     const opsPantalla = {
       ...ops,
-      puedeElegir,
       dibujar,
       tocar: (id, soloVer, desde = ".vo-nodo") => {
-        if (!trip.activo) return;   // before starting there is nothing to do with a stage: the start panel is the only action
-        ops.estado.sel = !soloVer && ops.estado.sel === id ? null : id;
-        dibujar(`${desde}[data-etapa="${id}"]`);
+        if (!trip.activo) return;   // before starting there is nothing to do with a stage: the start block is the only action
+        const mismo = estado.sel === id && hoja.open;
+        estado.sel = mismo && !soloVer ? null : id;
+        estado.hoja = null;
+        if (!soloVer) estado.origen = `${desde}[data-etapa="${id}"]`;
+        if (estado.sel === null) {
+          cerrarHoja();
+          return;
+        }
+        dibujar(null);
+        abrirHoja();
       },
-      elegir: (id, version) => mandar(id, version, null),
-      cambiarEtapa: (t, e) => cambiar(t, e),
+      elegir: (id, version) => mandar(id, version),
+      otroViaje: () => {
+        estado.hoja = "viajes";
+        estado.sel = null;
+        abrirHoja();
+      },
     };
-    const enfocar = (selector) => {
-      const meta = raiz.querySelector(selector);
-      if (meta) meta.focus({ preventScroll: true });
-    };
-    function cambiar(t, e) {
-      const version = ops.estado.version || t.version;
-      const quien = t.etapas.find((x) => x.id === t.ruta_actual);
-      if (!ops.grupo || !quien || !ops.personas || ops.personas < 2) return mandar(e.id, version, null);
+    function cambiar(e) {
+      const version = estado.version || trip.version;
+      const quien = trip.etapas.find((x) => x.id === trip.ruta_actual);
+      if (!ops.grupo || !quien || !ops.personas || ops.personas < 2) return mandar(e.id, version);
       const llevan = quien.km_hechos >= 0.1 ? km(quien.km_hechos) : null;
+      const sigue = e.km_hechos >= 0.1 && e.estado === "a_medias";
       const guarda = llevan ? "sitio.viaje.orden.confirma_guarda" : "sitio.viaje.orden.confirma_nada";
-      const claves = t.mueve ? "sitio.viaje.orden.confirma_mueve" : guarda;
-      const texto = T(claves, { km: llevan, de: quien.nombre, a: e.nombre, n: ops.personas });
+      const sigueClave = `sitio.viaje.orden.confirma_sigue${llevan ? "" : "_nada"}`;
+      const claves = trip.mueve ? "sitio.viaje.orden.confirma_mueve" : sigue ? sigueClave : guarda;
+      const texto = T(claves, { km: llevan, de: quien.nombre, a: e.nombre, n: ops.personas, km_a: km(e.km_hechos) });
       let confirmado = false;
       ops.confirmar(T("sitio.viaje.orden.confirma_t"), texto, T("sitio.viaje.orden.confirma_si"), T("sitio.viaje.abandonar_no"),
-        () => { confirmado = true; mandar(e.id, version, null); }, () => { if (!confirmado) enfocar("#vo-accion"); });
+        () => { confirmado = true; mandar(e.id, version); }, () => { if (!confirmado) enfocar("#vo-accion"); });
+    }
+
+    // ---- the page: the title and the goal, the goal card, the piece map, its stages, the whole trip ----
+    function metaNodos() {
+      const aqui = trip.etapas.find((e) => e.id === trip.ruta_actual);
+      const meta = trip.siguiente_meta;
+      const textoMeta = (m) => T("sitio.viaje.orden.meta_faltan", { lugar: m.nombre, n: km(m.faltan) });
+      const textoEntraste = (x) => T("sitio.viaje.orden.entraste", { n: x.etapa, de: x.de, destino: x.destino });
+      const textoEtapa = (e) => T("sitio.viaje.orden.etapa_n", { n: trip.etapas.indexOf(e) + 1, de: trip.etapas.length, nombre: e.nombre });
+      if (trip.activo && aqui && trip.repite) {
+        return [h("p", { class: "vo-meta", id: "vo-meta" }, textoRepite(trip, ops)),
+          h("p", { class: "vo-sub" }, textoTeEspera(trip, ops))];
+      }
+      if (trip.activo && aqui) {
+        return [h("p", { class: "vo-meta", id: "vo-meta" }, meta ? textoMeta(meta) : ""),
+          h("p", { class: "vo-sub" }, ops.entraste ? textoEntraste(ops.entraste) : textoEtapa(aqui))];
+      }
+      if (trip.retoma) return [h("p", { class: "vo-meta" }, textoIbas(trip, ops))];
+      const version = estado.version || trip.version;
+      const total = trip.etapas.reduce((suma, e) => suma + largoEn(e, version), 0);
+      return [h("p", { class: "vo-meta" }, T("sitio.viaje.orden.resumen", { n: trip.etapas.length, km: U.total(total) })),
+        h("p", { class: "vo-sub" }, T(ops.grupo ? "sitio.viaje.orden.sin_empezar_g" : "sitio.viaje.orden.sin_empezar"))];
+    }
+    function etapasNodos() {
+      const pieza = trip.pieza_actual;
+      const deLaPieza = trip.etapas.filter((e) => e.pieza === pieza);
+      const resto = trip.etapas.filter((e) => e.pieza !== pieza);
+      const abierta = !!estado.todas;
+      const boton = h("button", { type: "button", class: "vo-ver-todas", id: "vo-todas", "aria-expanded": String(abierta),
+        "aria-controls": "vo-resto", onclick: () => {
+          estado.todas = !estado.todas;
+          dibujar("vo-todas");
+        } }, T("sitio.viaje.orden.ver_todas", { n: trip.etapas.length }));
+      const otras = h("div", { id: "vo-resto", hidden: abierta ? null : "hidden" },
+        h("h4", { class: "vo-h" }, T("sitio.viaje.orden.otras_etapas")), lista(trip, resto, opsPantalla, T("sitio.viaje.orden.lista")));
+      return [lista(trip, deLaPieza, opsPantalla, T("sitio.viaje.orden.lista")), resto.length ? boton : null, resto.length ? otras : null];
     }
     function contenido() {
-      const aqui = trip.etapas.find((e) => e.id === trip.ruta_actual);
+      if (ops.nivel && ops.pasaporte && estado.nivel === "pasaporte") {
+        return h("div", { class: "v-raiz vo-raiz" }, ops.nivel(), ops.pasaporte());
+      }
       const pieza = trip.pieza_actual;
       const grande = mapa(trip, null, opsPantalla);
       const chico = mapa(trip, pieza, opsPantalla);
-      const total = trip.etapas.reduce((suma, e) => suma + e.km, 0);
-      const meta = trip.siguiente_meta;
-      const textoMeta = (m) => T("sitio.viaje.orden.meta_faltan", { lugar: m.nombre, n: num(U.dist(m.faltan, 1)) });
-      const textoEntraste = (x) => T("sitio.viaje.orden.entraste", { n: x.etapa, de: x.de, destino: x.destino });
-      const textoEtapa = (e) => T("sitio.viaje.orden.etapa_n", { n: trip.etapas.indexOf(e) + 1, de: trip.etapas.length, nombre: e.nombre });
-      const lineas = trip.activo && aqui ? [
-        h("p", { class: "vo-meta", id: "vo-meta" }, meta ? textoMeta(meta) : ""),
-        h("p", { class: "vo-sub" }, ops.entraste ? textoEntraste(ops.entraste) : textoEtapa(aqui))] : [
-        h("p", { class: "vo-meta" }, T("sitio.viaje.orden.resumen", { n: trip.etapas.length, km: U.total(total) })),
-        h("p", { class: "vo-sub" }, T("sitio.viaje.orden.sin_empezar"))];
-      const hueco = h("div", { class: "vo-hueco" }, trip.activo ? accionNodo(trip, opsPantalla) : arrancarNodo(trip, opsPantalla));
       const piezaMeta = trip.piezas[pieza].meta.nombre;
+      const llego = trip.activo && trip.llego_meta ? llegadaNodo(trip, opsPantalla) : null;
       return h("div", { class: "v-raiz vo-raiz" },
+        ops.nivel ? ops.nivel() : null,
         ops.selector(),
         h("section", { class: "v-card vo-card" },
           h("h2", { class: "vo-t" }, trip.nombre),
-          ...lineas,
-          h("h3", { class: "vo-h" }, T("sitio.viaje.orden.mapa_grande_t", { n: trip.piezas.length })),
-          grande.svg, leyenda(), hueco, aviso,
+          ...metaNodos(),
+          llego,
+          trip.activo ? null : arrancarNodo(trip, opsPantalla),
           h("h3", { class: "vo-h" }, T("sitio.viaje.orden.pieza_t", { n: pieza + 1, de: trip.piezas.length, meta: piezaMeta })),
-          chico.svg,
-          h("h3", { class: "vo-h" }, T("sitio.viaje.orden.lista_t")),
-          lista(trip, opsPantalla)));
+          chico.svg, leyenda(),
+          ...etapasNodos(),
+          h("h3", { class: "vo-h" }, T("sitio.viaje.orden.mapa_grande_t", { n: trip.piezas.length })),
+          grande.svg, aviso));
     }
-    ops.estado.sel = ops.estado.sel || null;
     dibujar(null);
     llegadaSola(trip);
   }
 
-  return { pintar, mapa, proyeccion, hastaKm, colocarLetreros, glifoDe };
+  return { pintar, mapa, proyeccion, hastaKm, colocarLetreros, glifoDe, textoIbas };
 })();

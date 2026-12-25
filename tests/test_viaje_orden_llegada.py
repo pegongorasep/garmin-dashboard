@@ -10,14 +10,14 @@ def test_a_done_stage_opens_its_scene_and_a_goal_has_the_gold_edge(web_ctx):
 const abiertas = [];
 ESCENAS.abrir = (o) => { abiertas.push(o); return true; };
 localStorage.removeItem("viaje-orden-llegadas-baja_california");
-q(".vo-fila")[0].click(); await asentar(5);
+q('.vo-fila[data-etapa="bc_ensenada"]')[0].click(); await asentar(5);
 const boton = q(".vo-ver")[0];
 const etiqueta = boton.getAttribute("aria-label");
 boton.click();
-q(".vo-fila")[2].click(); await asentar(5);
+q('.vo-fila[data-etapa="bc_catavina"]')[0].click(); await asentar(5);
 q(".vo-ver")[0].click();
 return { etiqueta, ids: abiertas.map((o) => [o.llegada.id, o.llegada.meta, o.llegada.nombre, o.destino, o.desde]),
-  guardado: localStorage.getItem("viaje-orden-llegadas-baja_california"), cerrada: q(".vo-fila")[3].querySelector(".vo-ver") };
+  guardado: localStorage.getItem("viaje-orden-llegadas-baja_california"), cerrada: (q('.vo-fila[data-etapa="bc_santa_rosalia"]')[0].click(), await asentar(5), q(".vo-ver")[0] || null) };
 """)
     assert out["etiqueta"] == "Ver la llegada a Ensenada"
     assert out["ids"] == [["llegada-ensenada", False, "Ensenada", "Ensenada", "llegada"], ["llegada-catavina", True, "Cataviña", "Cataviña", "llegada"]]

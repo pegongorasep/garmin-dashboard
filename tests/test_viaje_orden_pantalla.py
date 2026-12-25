@@ -48,38 +48,39 @@ def abrir(m, cl, ruta, guion):
     return res["guion"]
 
 
-def test_tapping_a_stage_shows_one_action_and_the_closed_one_names_what_to_finish(web_ctx):
+def test_tapping_a_stage_opens_a_sheet_with_one_action_and_the_closed_one_names_what_to_finish(web_ctx):
     m, cl = persona_en_baja(web_ctx, km=40.0)   # stage 1 (36.3 km alone) done, 3.7 km into stage 2
     out = abrir(m, cl, "#viaje/mio", """
-const filas = () => q(".vo-fila");
-const dice = () => texto(".vo-hueco");
-const inicio = dice();
-filas()[0].click(); await asentar(5);
-const hecha = [dice(), q("#vo-accion").map((b) => b.textContent)];
-filas()[2].click(); await asentar(5);
+const fila = (id) => q(`.vo-fila[data-etapa="${id}"]`)[0];
+const hoja = () => q("dialog.vo-hoja")[0];
+const dice = () => hoja().textContent;
+const inicio = [hoja().open, q(".vo-hueco").length, q(".vo-pista").length];
+fila("bc_ensenada").click(); await asentar(5);
+const hecha = [dice(), q("#vo-accion").map((b) => b.textContent), hoja().open];
+fila("bc_catavina").click(); await asentar(5);
 const cerrada = [dice(), q("#vo-accion").map((b) => b.textContent), q("#vo-accion")[0].getAttribute("aria-disabled")];
-filas()[1].click(); await asentar(5);
+fila("bc_san_quintin").click(); await asentar(5);
 const aqui = dice();
-filas()[1].click(); await asentar(5);
-return { inicio, hecha, cerrada, aqui, vuelve: dice(), alto: q(".vo-hueco").length, meta: texto(".vo-meta"), sub: texto(".vo-sub") };
+fila("bc_san_quintin").click(); await asentar(5);
+return { inicio, hecha, cerrada, aqui, cierra: hoja().open, meta: texto(".vo-meta"), sub: texto(".vo-sub") };
 """)
-    assert out["inicio"] == "Toca una etapa del mapa o de la lista para verla."
-    assert out["hecha"][1] == ["Repetir"] and "Hecha" in out["hecha"][0] and "Solo: 36 km" in out["hecha"][0]
+    assert out["inicio"] == [False, 0, 0]   # no reserved box and no hint: the page only has what it says
+    assert out["hecha"][1] == ["Repetir"] and "Hecha" in out["hecha"][0] and "Solo: 36 km" in out["hecha"][0] and out["hecha"][2] is True
     assert out["cerrada"][1] == ["Termina primero San Quintín"] and out["cerrada"][2] == "true"
-    assert "Vas en esta etapa" in out["aqui"] and "Repetir" not in out["aqui"] and out["vuelve"] == out["inicio"] and out["alto"] == 1
+    assert "Vas en esta etapa" in out["aqui"] and "Repetir" not in out["aqui"] and out["cierra"] is False
     assert out["meta"].startswith("Tu meta: Cataviña, faltan ") and out["sub"] == "Etapa 2 de 9: San Quintín"
 
 
 def test_an_open_stage_offers_to_do_it_with_the_version_and_posts_the_choice(web_ctx):
     m, cl = persona_en_baja(web_ctx, km=40.0, repite=True)   # repeating stage 1: stage 2 is open, half done, not the current one
     out = abrir(m, cl, "#viaje/mio", """
-q(".vo-fila")[1].click(); await asentar(5);
+q('.vo-fila[data-etapa="bc_san_quintin"]')[0].click(); await asentar(5);
 const botones = q("#vo-accion").map((b) => b.textContent);
-const largo = texto(".vo-detalle");
+const largo = texto("dialog.vo-hoja .vo-detalle");
 q("#vo-version button").find((b) => b.dataset.id === "caminar").click(); await asentar(5);
-const caminando = texto(".vo-detalle");
+const caminando = texto("dialog.vo-hoja .vo-detalle");
 q("#vo-accion")[0].click(); await asentar(10);
-return { botones, largo, caminando, registro, estado: q(".vo-fila")[1].getAttribute("aria-label") };
+return { botones, largo, caminando, registro, estado: q('.vo-fila[data-etapa="bc_san_quintin"]')[0].getAttribute("aria-label") };
 """)
     assert out["botones"] == ["Hacer esta etapa"] and out["largo"].endswith("Solo: 64 km") and out["caminando"].endswith("Solo: 32 km")
     assert out["registro"] == [["/api/viaje/elegir", "csrf=" + out["registro"][0][1].split("=")[1].split("&")[0] + "&pais=baja_california&ruta=bc_san_quintin&version=caminar"]]
@@ -111,7 +112,7 @@ def test_another_trip_and_back_work_from_the_screen_and_baja_starts_from_the_sel
 const opciones = () => q("#v-pais button").map((b) => b.textContent);
 const clasico = [opciones(), q(".vo-mapa").length];
 q("#v-pais button").find((b) => b.textContent === "Baja California").click(); await asentar(10);
-const arranque = [q(".vo-mapa").length, texto(".vo-hueco"), q("#vo-empezar").map((b) => b.textContent), opciones()];
+const arranque = [q(".vo-mapa").length, texto(".vo-et .vo-detalle"), q("#vo-empezar").map((b) => b.textContent), opciones()];
 q("#v-pais button")[0].click(); await asentar(10);
 const otro = [q(".vo-mapa").length, opciones()];
 q("#v-pais button").find((b) => b.textContent === "Baja California").click(); await asentar(10);
@@ -122,7 +123,7 @@ return { clasico, arranque, otro, vuelve, registro };
     assert res["errores"] == [], res["errores"]
     out = res["guion"]
     assert out["clasico"][1] == 0 and out["clasico"][0][-1] == "Baja California"
-    assert out["arranque"][0] == 2 and out["arranque"][1].startswith("Solo: 36 km") and out["arranque"][2] == ["Empezar este viaje"]
+    assert out["arranque"][0] == 2 and out["arranque"][1] == "Primera etapa, solo: 36 km" and out["arranque"][2] == ["Empezar este viaje"]
     assert out["otro"][0] == 0 and out["vuelve"] == [2, 1]
     assert out["registro"][0][1].endswith("&pais=baja_california&ruta=&version=correr")
 
@@ -142,12 +143,12 @@ def test_a_group_member_sees_who_may_choose_and_the_admin_confirms_the_change(we
     m.capturar(cl)
     ruta = f"#juntos/{m.gid}/viaje"
     guion = """
-q(".vo-fila")[0].click(); await asentar(5);
-const hecha = [q("#vo-accion").map((b) => b.textContent), texto(".vo-detalle")];
-q(".vo-fila")[0].click(); await asentar(5);
-q(".vo-fila")[1].click(); await asentar(5);
-const aqui = texto(".vo-hueco");
-q(".vo-fila")[0].click(); await asentar(5);
+const fila = (id) => q(`.vo-fila[data-etapa="${id}"]`)[0];
+fila("bc_ensenada").click(); await asentar(5);
+const hecha = [q("#vo-accion").map((b) => b.textContent), texto("dialog.vo-hoja .vo-detalle")];
+fila("bc_san_quintin").click(); await asentar(5);
+const aqui = texto("dialog.vo-hoja");
+fila("bc_ensenada").click(); await asentar(5);
 q("#vo-accion")[0].click(); await asentar(5);
 const dialogo = q("dialog").at(-1);
 const pregunta = [dialogo.querySelector("h3").textContent, dialogo.querySelector("p").textContent,
@@ -162,11 +163,11 @@ return { hecha, aqui, pregunta, registro: registro.map((r) => r[1].replace(/^csr
     de_beto = m.capturar(cb)
     de_beto[f"/api/grupos/{m.gid}/viaje"]["orden"]["viajes"][0]["puede_elegir"] = False   # Python's call: the first days of the stage have passed
     mi = pintar(de_beto, [ruta], guion=GRABA_POST + """
-q(".vo-fila")[0].click(); await asentar(5);
-return { botones: q(".vo-hueco button").map((b) => b.textContent), quien: texto(".vo-quien"), version: q("#vo-version").length };
+q('.vo-fila[data-etapa="bc_ensenada"]')[0].click(); await asentar(5);
+return { botones: q("dialog.vo-hoja button").map((b) => b.textContent), quien: texto("dialog.vo-hoja .vo-quien"), version: q("#vo-version").length };
 """)
-    assert mi["errores"] == [] and mi["guion"]["botones"] == ["▶", "×"] and mi["guion"]["version"] == 0
-    assert mi["guion"]["quien"] == "Elige quien administra el grupo. Pídeselo a Ana Prueba."
+    assert mi["errores"] == [] and mi["guion"]["botones"] == ["×", "▶"] and mi["guion"]["version"] == 0
+    assert mi["guion"]["quien"] == "Solo quien administra el grupo puede cambiar de etapa. Pídeselo a Ana Prueba."
 
 
 def test_who_enters_a_group_mid_trip_reads_where_it_is(web_ctx):
