@@ -129,14 +129,18 @@ const CELEBRA_HOY = (() => {
     if (nuevas.length > 1) titulo = T("sitio.celebra.t_llegadas", { n: nuevas.length });
     else if (nuevas.length) {
       const ll = nuevas[0].llegada, grupo = nuevas[0].grupo || "", otra = ll.veces >= 2;   // a group arrival says whose it is
-      if (grupo && otra) titulo = T("sitio.celebra.g_t_otra_vez", { ruta: ll.ruta, n: ll.veces, grupo });
+      if (ll.meta && !otra) titulo = T(grupo ? "sitio.celebra.g_t_meta" : "sitio.celebra.t_meta", { ruta: ll.ruta, grupo });
+      else if (grupo && otra) titulo = T("sitio.celebra.g_t_otra_vez", { ruta: ll.ruta, n: ll.veces, grupo });
       else if (grupo) titulo = T("sitio.celebra.g_t_llegaste", { ruta: ll.ruta, grupo });
       else titulo = otra ? T("sitio.celebra.t_otra_vez", { ruta: ll.ruta, n: ll.veces }) : T("sitio.celebra.t_llegaste", { ruta: ll.ruta });
     } else if (resumen) titulo = resumen.nombre;
     else if (lista.length === 1) titulo = T("sitio.celebra.t_cosa", { nombre: nombreDe(primera) });
     else titulo = T("sitio.celebra.t_cosas", { n: filas.length });   // the number is the rows listed below
+    // the arrival at a goal is the big festejo and leads to the two choices, which wait at the top of the trip page
+    const alMeta = nuevas.length === 1 && nuevas[0].llegada.meta ? nuevas[0].llegada : null;
     return {
-      escena: "cosa", titulo, lineas, filas,
+      escena: "cosa", titulo, filas, lineas: alMeta ? [...lineas, T("sitio.celebra.meta_linea")] : lineas,
+      liga: alMeta ? { texto: T("sitio.celebra.meta_liga"), href: alMeta.href_viaje } : undefined,
       marcas: Object.fromEntries([...nuevas.map((x) => x.llegada.id), ...cosas.map((c) => c.id)].map((id) => [id, 1])),
       datos: { nuevas: cosas.map((c) => c.id), nombres: cosas.map((c) => c.nombre), viste: fuente.viste || [], foto: fuente.foto || null, reloj: !!fuente.reloj },
     };

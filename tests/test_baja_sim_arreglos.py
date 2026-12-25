@@ -191,3 +191,17 @@ def test_bj3_without_a_stamp_of_an_ordered_trip_the_switch_off_passport_has_no_b
     from ayudas import listo
     _, cl = listo(web_ctx, "bj3@x.com", con_plan=False)
     assert ZONA not in [h["pais"] for h in cl.get("/api/viaje").json()["pasaporte"]["hojas"]]
+
+
+def test_bj12_the_arrival_at_a_goal_on_hoy_leads_to_the_trip_page_and_a_stage_does_not(web_ctx):
+    from test_viaje_etapas import ORDEN, correr, persona, empezar, sembrar_sello
+    uid, cl = persona(web_ctx, "bj12@x.com")
+    empezar(web_ctx, uid)
+    with web_ctx.sesiones() as db:
+        correr(db, uid, "2026-11-25", 37)   # the first stage only (36.3 km alone)
+    ll = cl.get("/data.json").json()["ui"]["viaje"]["llegada"]
+    assert ll["ruta_id"] == ORDEN[0] and "meta" not in ll and "href_viaje" not in ll
+    with web_ctx.sesiones() as db:
+        correr(db, uid, "2026-11-25", 130)   # stages 2 and 3: the goal of the first piece
+    ll = cl.get("/data.json").json()["ui"]["viaje"]["llegada"]
+    assert ll["ruta_id"] == ORDEN[2] and ll["meta"] is True and ll["href_viaje"] == "#viaje/mio"

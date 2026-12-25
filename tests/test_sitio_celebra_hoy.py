@@ -807,3 +807,17 @@ console.log(JSON.stringify({ titulo: dos.titulo, filas: dos.filas.map((f) => f.t
     assert r["ocho"] == ['t_cosas{"n":8}', 8]   # the title count is the number of rows the carousel steps through
     es, en = i18n.cargar("es"), i18n.cargar("en")
     assert "{n}" in es["sitio.celebra.t_llegadas"] and "{n}" in en["sitio.celebra.t_llegadas"]
+
+
+@con_node
+def test_bj12_the_arrival_at_a_goal_is_the_big_festejo_with_a_link_to_the_two_choices():
+    r = _node("""
+const ll = (extra) => ({ llegada: { id: "p-bc_catavina-ida-1", ruta: "Cataviña", ruta_id: "bc_catavina", sentido: "ida", veces: 1, sello: {}, premios: [], ...extra }, fuente: {} });
+const c = (x) => { const r = CELEBRA_HOY.contenidoViajes([], {}, [x]); return { titulo: r.titulo, lineas: r.lineas, liga: r.liga ?? null }; };
+console.log(JSON.stringify([c(ll({})), c(ll({ meta: true, href_viaje: "#viaje/mio" })),
+  c({ ...ll({ meta: true, href_viaje: "#juntos/3/viaje" }), grupo: "Los Cirios" })]));
+""")
+    normal, meta, grupo = r
+    assert normal["liga"] is None and normal["lineas"] == [] and normal["titulo"].startswith("t_llegaste")
+    assert meta["titulo"].startswith("t_meta") and meta["lineas"] == ["meta_linea"] and meta["liga"] == {"texto": "meta_liga", "href": "#viaje/mio"}
+    assert grupo["titulo"].startswith("g_t_meta") and grupo["liga"]["href"] == "#juntos/3/viaje"
