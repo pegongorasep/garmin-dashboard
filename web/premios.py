@@ -290,8 +290,12 @@ def avisar(db: Session, uid: int) -> int:
         pendientes = db.scalars(sa.select(Premio).where(Premio.usuario_id == uid, Premio.avisado.is_(False), Premio.clave.in_(CLAVES_TODAS),
                                                        Premio.zona != MARCA_ZONA).order_by(Premio.id)).all()
         n = 0
+        mudos = silenciados(db, uid)[0] if pendientes else set()   # won through a group trip where they put in 0 km: not announced
         for p in pendientes:
             dato = {"tipo": "premio", "zona": p.zona, "clave": p.clave, "url": f"/#juntos/persona/{uid}"}
+            if (p.zona, p.clave) in mudos and p.clave in ("mascota", "oro"):   # dances are hidden when rendering
+                p.avisado = True
+                continue
             n += chat.auto(db, uid, None, dato, f"u{uid}:premio:{p.zona}:{p.clave}")
             p.avisado = True
         db.commit()

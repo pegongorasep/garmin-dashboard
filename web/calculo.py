@@ -384,7 +384,7 @@ def _ui_viaje_en(db: Session, usuario: Usuario, salida: dict, base: dict, cfg: d
             db.rollback()
     salida["ui"]["sencillo"] = viajes_orden.armar(db, usuario, hoy_viaje, estado_viaje, salida["ui"].get("viajes_grupo") or [], cfg["idioma"],
                                               unidades.normalize(cfg.get("unidades")))
-    if (pendiente := pendientes_hoy.de(db, usuario, hoy_viaje, cfg["idioma"], estado_viaje, salida["ui"]["sencillo"], unidades.normalize(cfg.get("unidades")), filas_premios)):
+    if (pendiente := pendientes_hoy.de(db, usuario, hoy_viaje, cfg["idioma"], estado_viaje, salida["ui"]["sencillo"], unidades.normalize(cfg.get("unidades")), filas_premios, callado[0])):
         salida["ui"]["pendiente"] = pendiente   # the one thing waiting on Hoy (web/pendientes.py)
     if hechos.plan:   # la línea de hoy de Viajes (V2); pura, nunca tumba el data.json
         try:

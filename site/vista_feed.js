@@ -92,7 +92,7 @@ function feedFila(it, aviso, conPerfil = true) {
   articulo = DS.filaActividad({ nombre, foto: it.foto, iniciales, color: it.usuario_id, cuando: feedCuando(it.fecha), emoji: it.emoji, tipo: it.tipo, resumen,
     esfuerzo: textoEsfuerzo(it), sesion: it.sesion ? T("sitio.gr.f.sesion", { sesion: it.sesion.nombre, n: it.sesion.n }) : null,
     detalle: [...feedDetalle(it), editarEnlace, conPerfil ? personaEnlace(it.usuario_id, it.nombre, it.mia) : null].filter(Boolean),
-    alPersona: conPerfil ? () => { location.hash = `#juntos/persona/${it.usuario_id}`; } : null, reacciones: fila, comentarios: panel, abierto: feedAbiertas.has(it.clave), etiquetaAbrir: T(it.mia ? "sitio.gr.f.ver_mio" : "sitio.gr.f.ver", { tipo: it.tipo, nombre }),
+    alPersona: conPerfil ? () => { location.hash = `#juntos/persona/${it.usuario_id}`; } : null, reacciones: fila, comentarios: panel, abierto: feedAbiertas.has(it.clave), etiquetaAbrir: T(it.mia ? "sitio.gr.f.ver_mio" : "sitio.gr.f.ver", { tipo: it.tipo, nombre, cuando: feedCuando(it.fecha) }),
     onAlternar: (on) => { if (on) { feedAbiertas.add(it.clave); panel.cargar(); } else feedAbiertas.delete(it.clave); } });
   if (feedAbiertas.has(it.clave)) panel.cargar();
   return articulo;

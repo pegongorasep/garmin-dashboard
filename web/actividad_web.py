@@ -7,6 +7,8 @@ from fastapi.responses import JSONResponse, RedirectResponse, Response
 from dashboard.metricas import carreras as mt_carreras
 from datetime import date
 
+import sqlalchemy as sa
+
 from dashboard import unidades as unidades_mod
 
 from .atleta import crudo_de, resolver, prefijo
@@ -68,7 +70,9 @@ def ver(request, usuario, db, atleta_id, actividad_id=None):
         return pantalla(request, db, usuario, atleta, manual.valores_de(fila, unidades_mod.normalize(atleta.unidades)), fila=fila)
     hoy = hora.hoy_de(request.app.state.reloj, crudo_de(db, atleta))
     q = request.query_params
-    tipo = q.get("tipo") if q.get("tipo") in manual.TIPOS else "correr"
+    ultimo = db.scalar(sa.select(ActividadManual.tipo).where(ActividadManual.usuario_id == atleta.id, ActividadManual.origen == "mano")
+                       .order_by(ActividadManual.id.desc()).limit(1))   # the form opens on the type they logged last
+    tipo = q.get("tipo") if q.get("tipo") in manual.TIPOS else (ultimo if ultimo in manual.TIPOS else "correr")
     fecha = q.get("fecha") or hoy.isoformat()
     return pantalla(request, db, usuario, atleta, {"tipo": tipo, "fecha": fecha})
 

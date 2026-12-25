@@ -15,19 +15,22 @@
     <div class="acciones">
       {{ avatar(u, u.id in fotos) }}
       <span class="card-t"><a href="/#juntos/persona/{{ u.id }}">{{ ((u.nombre or "") ~ " " ~ (u.apellido or ""))|trim or u.correo }}</a>{% set a = acciones[u.id] %}{% if a.rol == "creador" %} <small>({{ t("grupos.creador") }})</small>{% elif a.rol == "admin" %} <small>({{ t("grupos.admin") }})</small>{% endif %}{% if u.id == atleta.id %} <small>({{ t("grupos.tu") }})</small>{% endif %}</span>
+      {% set quien = ((u.nombre or '') ~ ' ' ~ (u.apellido or ''))|trim or u.correo %}
+      <span class="fila-acc">
       {% if a.hacer_admin or a.quitar_admin %}
-      <form method="post" action="/grupos/{{ grupo.id }}/admin/{{ u.id }}">
+      <form method="post" action="/grupos/{{ grupo.id }}/admin/{{ u.id }}"{% if a.hacer_admin %} data-confirmar="{{ t('grupos.hacer_admin_seguro', nombre=quien) }}"{% endif %}>
         <input type="hidden" name="csrf" value="{{ csrf }}">
         <input type="hidden" name="admin" value="{{ '0' if a.quitar_admin else '1' }}">
-        {{ boton(t("grupos.quitar_admin") if a.quitar_admin else t("grupos.hacer_admin"), "texto", chico=True, tipo="submit") }}
+        {{ boton(t("grupos.quitar_admin") if a.quitar_admin else t("grupos.hacer_admin"), "texto", chico=True, tipo="submit", etiqueta=t("grupos.quitar_admin_a" if a.quitar_admin else "grupos.hacer_admin_a", nombre=quien)) }}
       </form>
       {% endif %}
       {% if a.quitar %}
       <form method="post" action="/grupos/{{ grupo.id }}/quitar/{{ u.id }}" data-confirmar="{{ t('grupos.quitar_seguro', nombre=((u.nombre or '') ~ ' ' ~ (u.apellido or ''))|trim or u.correo, grupo=grupo.nombre) }}">
         <input type="hidden" name="csrf" value="{{ csrf }}">
-        {{ boton(t("grupos.quitar"), "texto", chico=True, tipo="submit") }}
+        {{ boton(t("grupos.quitar"), "texto", chico=True, tipo="submit", etiqueta=t("grupos.quitar_a", nombre=quien)) }}
       </form>
       {% endif %}
+      </span>
     </div>
     {% if c.estado == "pausa" %}<p class="pag-s">{{ t("grupos.pausado") }}</p>
     {% elif c.estado == "empieza" %}<p class="pag-s">{{ t("grupos.empieza", fecha=fdate(c.empieza)) }}</p>
@@ -56,7 +59,7 @@
 <form class="pila" method="post" action="/grupos/{{ grupo.id }}/nombre">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   {{ campo(t("grupos.nombre"), "nombre", valor=grupo.nombre, requerido=True, extra={"maxlength": 60}) }}
-  <div class="acciones">{{ boton(t("grupos.guardar_nombre"), "sec", tipo="submit") }}</div>
+  <div class="acciones">{{ boton(t("grupos.guardar_nombre"), "sec", tipo="submit") }}{% if guardado %}<span class="pag-s" role="status">{{ t("grupos.nombre_guardado") }}</span>{% endif %}</div>
 </form>
 {% endif %}
 <h2 class="pag-h">{{ t("grupos.compartir") }}</h2>
@@ -68,7 +71,8 @@
   {% else %}{{ boton(t("grupos.pausar"), "sec", tipo="submit") }}{% endif %}
 </form>
 <h2 class="pag-h">{{ t("grupos.invitar") }}</h2>
-{% if lleno %}<p role="status">{{ t("grupos.lleno_aviso", n=max_miembros) }}</p>{% else %}
+{% if lleno %}<p role="status">{{ t("grupos.lleno_aviso", n=max_miembros) }}</p>
+<p class="pag-s">{{ t("grupos.lleno_ayuda") }}</p>{% else %}
 <div class="inv-panel" id="inv-panel" data-grupo="{{ grupo.id }}" data-csrf="{{ csrf }}" data-enviada="{{ t('grupos.inv_enviada') }}" data-invitar="{{ t('grupos.inv_invitar') }}" data-ya="{{ t('grupos.inv_ya_esta') }}" data-enviada-x="{{ t('grupos.inv_enviada_x') }}" data-sin="{{ t('grupos.inv_sin_res') }}" data-error="{{ t('grupos.inv_error') }}" data-limite="{{ t('grupos.inv_limite') }}" data-lleno="{{ t('grupos.inv_lleno') }}">
   <label class="campo"><span class="campo-t">{{ t("grupos.inv_buscar_et") }}</span>
     <input type="search" id="inv-q" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="40" placeholder="{{ t('grupos.inv_buscar_ph') }}"></label>

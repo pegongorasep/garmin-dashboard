@@ -49,6 +49,8 @@ def _tiempo(texto) -> int | None:
     t = str(texto if texto is not None else "").strip()
     if not t:
         return None
+    if re.fullmatch(r"\d{1,3}", t):   # «29» = 29 minutes
+        return int(t) * 60
     if not re.fullmatch(r"\d{1,3}(:\d{1,2}){1,2}", t):
         raise ValueError(t)
     partes = [int(x) for x in t.split(":")]

@@ -480,7 +480,7 @@ function tuPasaporteNodo() {
     const mios = pas ? pas.orden.map((id) => ganados[id]).filter(Boolean).reverse().slice(0, 4) : [];
     if (!mios.length) { vacio(); return; }
     DS.sustituye(sellos, ...mios.map((q) => {
-      const a = h("a", { class: "tv-sello", href: "#viaje/mio/pasaporte", "aria-label": [q.nombre, q.fecha].filter(Boolean).join(". ") });
+      const a = h("a", { class: "tv-sello", href: "#viaje/mio/pasaporte", "aria-label": frases([q.nombre, q.fecha]) });
       a.innerHTML = VIAJE.sello(q, VIAJE.giro(q.id));
       return a;
     }));
@@ -563,7 +563,14 @@ function renderSencillo() {
     if (nueva) nueva.scrollLeft = despl;
     document.body.classList.toggle("con-selector", !!nueva);
     if (nueva) nueva.poner(elegida);   // la elegida a la vista
-    if (nueva) { medirBarraInferior(); setTimeout(medirBarraInferior, 400); }   // again once fonts and faces have settled
+    if (nueva) {
+      medirBarraInferior();
+      nueva.addEventListener("pointerdown", () => { nueva.dataset.tocada = "1"; }, { once: true });
+      setTimeout(() => {   // again once fonts and faces have settled; the active card back in view unless they already scrolled it
+        medirBarraInferior();
+        if (!nueva.dataset.tocada) nueva.poner(elegida);
+      }, 400);
+    }   // again once fonts and faces have settled
   }
   if (elegida) selectorGuardar(elegida);
   if (igual) {   // same inputs as what is on screen: keep it and only refresh the group data, the selector's dots and the invitations

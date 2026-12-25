@@ -261,11 +261,11 @@ def test_editing_the_typo_walk_updates_that_row_and_never_adds_one(web_ctx):
     uid, cl = listo(web_ctx)
     enviar(cl, "/actividad/nueva", datos(tipo="caminar", distancia="5.2", tiempo="1:02:00"))
     r = enviar(cl, "/actividad/nueva", datos(tipo="caminar", distancia="52", tiempo="1:02:00"))
-    assert r.status_code == 400 and "52 km en 1 h 02 min es demasiado rápido para ser real" in r.text and 'name="confirmar"' not in r.text
+    assert r.status_code == 400 and "52 km en 1 h 02 min: ese ritmo parece un error de dedo" in r.text and 'name="confirmar"' not in r.text
     antes = filas(web_ctx, uid)
     assert [f[2] for f in antes] == [5200]
     r = enviar(cl, f"/actividad/{antes[0][0]}", datos(tipo="caminar", distancia="52", tiempo="1:02:00"))   # same rule on edit
-    assert r.status_code == 400 and "es demasiado rápido para ser real" in r.text and filas(web_ctx, uid) == antes
+    assert r.status_code == 400 and "ese ritmo parece un error de dedo" in r.text and filas(web_ctx, uid) == antes
     r = enviar(cl, f"/actividad/{antes[0][0]}", datos(tipo="caminar", distancia="5.3", tiempo="1:02:00"))
     assert r.status_code == 303
     assert [(f[0], f[2]) for f in filas(web_ctx, uid)] == [(antes[0][0], 5300)]
@@ -276,7 +276,7 @@ def test_impossible_values_are_a_hard_stop_and_unusual_ones_ask_with_the_pace(we
     confirm step; unusual-but-possible (walk 3:30–4:00/km) asks «¿Seguro?» naming the pace; normal paces pass."""
     uid, cl = listo(web_ctx)
     r = enviar(cl, "/actividad/nueva", datos(tipo="correr", distancia="10", tiempo="20:00"))
-    assert r.status_code == 400 and "10 km en 20 min es demasiado rápido para ser real" in r.text and 'value="10"' in r.text and 'name="confirmar"' not in r.text
+    assert r.status_code == 400 and "10 km en 20 min: ese ritmo parece un error de dedo" in r.text and 'value="10"' in r.text and 'name="confirmar"' not in r.text
     r = enviar(cl, "/actividad/nueva", datos(tipo="caminar", distancia="350", tiempo="24:00:00"))
     assert r.status_code == 400 and "350 km" in r.text
     assert filas(web_ctx, uid) == []
@@ -355,3 +355,12 @@ def test_far_above_usual_manual_entry_asks_before_saving(web_ctx):
     r = enviar(cl2, "/actividad/nueva", datos(tipo="correr", distancia="35", tiempo="4:30:00", fecha="2026-11-23"))
     assert r.status_code == 200 and "mucho más" in r.text   # 35 > 30 and 35 > 3 x 10
     assert enviar(cl2, "/actividad/nueva", datos(tipo="correr", distancia="29", tiempo="3:30:00", fecha="2026-11-23")).status_code == 303   # under 30
+
+
+def test_form_opens_on_the_type_of_the_last_manual_activity(web_ctx):
+    uid, cl = listo(web_ctx)
+    assert 'value="correr" data-unidad="km" checked' in cl.get("/actividad/nueva").text   # no history: Correr
+    r = enviar(cl, "/actividad/nueva", datos(tipo="caminar", distancia="3", tiempo="40:00"))
+    assert r.status_code == 303
+    assert 'value="caminar" data-unidad="km" checked' in cl.get("/actividad/nueva").text
+    assert 'value="correr" data-unidad="km" checked' in cl.get("/actividad/nueva?tipo=correr").text   # an explicit type wins

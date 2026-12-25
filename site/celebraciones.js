@@ -256,6 +256,11 @@ const CELEBRA = (() => {
   /** The loose drawing of a thing (a garment) or, for a dance prize, a music note instead of the generic star; "" when there is none. */
   const dibujoDe = (id) => {
     const pieza = typeof CORREDOR !== "undefined" && typeof CORREDOR.pieza === "function" ? CORREDOR.pieza(id) : "";
+    if (/^premio_.*_mascota$/.test(String(id))) {   // a pet not chosen yet has no drawing: a neutral paw print, not the star
+      const toes = [[-8, -4], [-3, -9], [3, -9], [8, -4]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.6"/>`).join("");
+      const pad = '<path d="M0-2C5-2 8 3 8 6C8 9-3 9-8 6C-8 3-5-2 0-2Z"/>';
+      return `<svg viewBox="-12 -12 24 24" aria-hidden="true"><g fill="var(--viaje-dorado)">${toes}${pad}</g></svg>`;
+    }
     if (pieza || !/_baile\d/.test(String(id))) return pieza;
     const nota = "M-3-9L8-12V4A4 3 0 1 1 5 1V-6L-1-5V7A4 3 0 1 1-3 4Z";
     return `<svg viewBox="-12 -12 24 24" aria-hidden="true"><path d="${nota}" fill="var(--viaje-dorado)"/></svg>`;

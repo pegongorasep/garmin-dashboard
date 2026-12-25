@@ -239,7 +239,12 @@ def today_card(day: date, light: dict, status: list, activities: list, config: d
         nombre = cats[otra]["nombre"]
         return {"tipo": "otra", "categoria": nombre, "texto": tt("motor.hoy.otra", nombre=nombre), **{**base, "proxima_id": manana}}
     if hay_run:
-        return {"tipo": "hecha_hoy", "texto": tt("motor.hoy.hecha"), **{**base, "proxima_id": manana}}
+        # the run was shorter than the session it fills (below `done_ratio`): Entreno says «incompleta», so Hoy says «a medias», not «hecha»
+        hoy_iso = day.isoformat()
+        de_hoy = [e for e in status or [] if e.get("fecha") == hoy_iso]
+        a_medias = bool(de_hoy) and all(e["estado"] == "incompleta" for e in de_hoy)
+        return {"tipo": "hecha_hoy", "texto": tt("motor.hoy.a_medias" if a_medias else "motor.hoy.hecha"), "a_medias": a_medias,
+                **{**base, "proxima_id": manana}}
     if not status:
         return {"tipo": "sin_plan", "texto": tt("motor.hoy.sin_plan"), **base}
     sesion, aviso_larga = _elegir_pendiente(day, status)

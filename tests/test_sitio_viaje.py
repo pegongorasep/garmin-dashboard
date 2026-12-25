@@ -1782,3 +1782,16 @@ def test_sim6_b2_map_stop_labels_use_the_readers_unit():
     """Sim6 B2 #8: «Dzibilchaltún · 15» was a bare km number for a miles reader; the label converts and names the unit."""
     fuente = (SITE / "viaje_mapa.js").read_text(encoding="utf-8")
     assert "` · ${k}`" not in fuente and "U.dist(k, 1)" in fuente and "U.label()" in fuente
+
+
+def test_version_selector_has_a_fixed_note_under_it():
+    from pathlib import Path
+    site = Path(__file__).resolve().parent.parent / "site"
+    assert 'T("sitio.viaje.version_nota")' in (site / "viaje.js").read_text(encoding="utf-8")
+    assert ".v-version-nota" in (site / "viaje.css").read_text(encoding="utf-8")
+
+
+def test_map_hides_a_name_that_would_overlap_another_instead_of_drawing_it_on_top():
+    from pathlib import Path
+    mapa = (Path(__file__).resolve().parent.parent / "site" / "viaje_mapa.js").read_text(encoding="utf-8")
+    assert "if (spot && !big && idx !== 0 && clashes(" in mapa

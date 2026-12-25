@@ -12,6 +12,7 @@ body.pagina > .barra-coach { width: auto; margin-inline: calc(-1 * var(--space-1
 .pag-s { color: var(--muted); font-size: var(--text-s); line-height: 18px; }
 .texto { display: grid; gap: var(--space-8); }
 .texto ul, .texto ol, .pasos-lista { padding-left: var(--space-24); display: grid; gap: var(--space-8); margin: 0; }
+.fila-acc { display: flex; gap: var(--space-16); align-items: center; margin-inline-start: auto; }
 .acciones { display: flex; flex-wrap: wrap; gap: var(--space-8); align-items: center; }
 form.pila { display: grid; gap: var(--space-12); }
 .caja a:not(.boton) { color: var(--accent); }

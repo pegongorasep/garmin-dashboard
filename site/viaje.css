@@ -89,6 +89,7 @@
 .v-barra { height: 10px; border-radius: var(--radius-pill); background: var(--grid); overflow: hidden; }
 .v-barra i { display: block; height: 100%; background: var(--accent); border-radius: var(--radius-pill); }
 .v-sec, .v-mini { margin: 0; }
+.v-version-nota { grid-column: 1 / -1; margin: 0; color: var(--ink-2); font-size: var(--text-xs); }   /* one fixed line under the selector: it never changes with the pick */
 .v-version { margin: 0; color: var(--ink-2); font-size: var(--text-xs); min-height: 1.45em; }   /* «<ruta> · versión caminata»; always reserved, so picking a version never changes the height */
 .v-acciones > .segmento { grid-column: 1 / -1; }
 .v-sec { color: var(--ink-2); min-height: 2.9em; }

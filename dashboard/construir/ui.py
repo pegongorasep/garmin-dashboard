@@ -125,7 +125,7 @@ def titular_hoy(tarjeta: dict, sesiones: list, manana_id: str | None = None, hoy
         ses = por_id.get(tarjeta.get("sesion_id"))
         return tt("motor.titular.toca", sesion=etiqueta_sesion(ses, tarjeta.get("version") == "suave")) if ses else None
     if tipo == "hecha_hoy":
-        return manana(tt("motor.titular.hecha"))
+        return manana(tt("motor.titular.a_medias" if tarjeta.get("a_medias") else "motor.titular.hecha"))
     if tipo == "otra":
         return manana(tt("motor.titular.otra", cat=tarjeta.get("categoria")))
     if tipo == "completa":

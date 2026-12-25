@@ -2,12 +2,12 @@
    Uso: {% from "componentes.html" import boton, campo, aviso, tarjeta, pasos, confirmacion, pie %} #}
 
 {# Botón o liga con aspecto de botón. variante: "", "sec", "texto" o "peligro"; chico: bool; href: si viene, es <a>. #}
-{% macro boton(texto, variante="", chico=False, href=None, tipo="button", deshabilitado=False, nombre=None, valor=None) -%}
+{% macro boton(texto, variante="", chico=False, href=None, tipo="button", deshabilitado=False, nombre=None, valor=None, etiqueta=None) -%}
 {%- set clase = "boton" ~ (" " ~ variante if variante else "") ~ (" chico" if chico else "") -%}
 {%- if href -%}
 <a class="{{ clase }}" href="{{ href }}">{{ texto }}</a>
 {%- else -%}
-<button class="{{ clase }}" type="{{ tipo }}"{% if nombre %} name="{{ nombre }}"{% endif %}{% if valor is not none %} value="{{ valor }}"{% endif %}{% if deshabilitado %} disabled{% endif %}>{{ texto }}</button>
+<button class="{{ clase }}" type="{{ tipo }}"{% if etiqueta %} aria-label="{{ etiqueta }}"{% endif %}{% if nombre %} name="{{ nombre }}"{% endif %}{% if valor is not none %} value="{{ valor }}"{% endif %}{% if deshabilitado %} disabled{% endif %}>{{ texto }}</button>
 {%- endif -%}
 {%- endmacro %}
 

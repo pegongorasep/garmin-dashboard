@@ -17,11 +17,12 @@ log = logging.getLogger("ahi.pendientes")
 
 
 def de(db: Session, usuario: Usuario, hoy: date, idioma: str, viaje: dict | None, sencillo: dict | None, unidad: str = "km",
-       premios_filas: list | None = None) -> dict | None:
-    """`viaje` = `ui.viaje`, `sencillo` = `ui.sencillo` (already computed). `unidad`: km | mi. `premios_filas`: the person's `Premio` rows if read."""
+       premios_filas: list | None = None, mudos: set | frozenset = frozenset()) -> dict | None:
+    """`viaje` = `ui.viaje`, `sencillo` = `ui.sencillo` (already computed). `unidad`: km | mi. `premios_filas`: the person's `Premio` rows if read. `mudos`: {(zone, key)} silenced prizes (0 km in the trip that gave them)."""
     try:
         filas_p = premios.todos(db, usuario.id) if premios_filas is None else premios_filas
-        zona = next((p.zona for p in sorted(filas_p, key=lambda q: (q.fecha, q.id)) if p.clave == "mascota" and p.eleccion is None), None)
+        zona = next((p.zona for p in sorted(filas_p, key=lambda q: (q.fecha, q.id)) if p.clave == "mascota" and p.eleccion is None
+                     and (p.zona, p.clave) not in mudos), None)
         if zona in datos_viaje.PAISES:
             texto = i18n.t("pendiente.mascota", idioma, zona=datos_viaje.cargar(zona, idioma)["corto"])
             return {"tipo": "mascota", "texto": texto, "href": f"#monito/{zona}"}

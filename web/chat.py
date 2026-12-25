@@ -31,17 +31,23 @@ MAX_POR_MINUTO = 20
 MAX_FOTOS_DIA = 30       # fotos por persona en 24 h (cuentan aunque luego las borre)
 VISTO_CADA_S = 15        # cada cuánto el sondeo renueva `chat_leido.visto` (sin push a quien lo tuvo abierto hace < 30 s); `fuera=1` lo pone en nulo y la siguiente pregunta lo escribe de inmediato
 TIPOS_AUTO = ("corrida", "caminata", "ciudad", "llegada", "semana", "plan", "carrera", "record", "premio", "entro", "salio", "admin", "ruta", "ruta_auto",
-              "crece", "fijo")
+              "crece", "fijo", "volvio", "renombro")
 _SIN_AUTOR = ("ciudad", "llegada", "ruta_auto")   # avisos del grupo entero: no necesitan nombre
-MEMBRESIA = ("entro", "salio", "admin", "ruta", "crece", "fijo")   # «crece»/«fijo»: the trip grew with the person who joined / no longer changes. «ruta»: who chose the group route. Also who joined, left or became admin: about the group, not about activities (no sharing needed)
+MEMBRESIA = ("entro", "volvio", "renombro", "salio", "admin", "ruta", "crece", "fijo")   # «crece»/«fijo»: the trip grew with the person who joined / no longer changes. «ruta»: who chose the group route. Also who joined, left or became admin: about the group, not about activities (no sharing needed)
 
 
-def linea_de_membresia(db: Session, grupo_id: int, usuario_id: int, tipo: str) -> None:
+def linea_de_membresia(db: Session, grupo_id: int, usuario_id: int, tipo: str, extra: dict | None = None) -> None:
     """Adds the chat line «<name> joined / left the group / now manages the group». The caller commits. `usuario_id` is the person it is about
     (the row keeps only the id: the name is read when the chat is opened, and the line goes away with the account)."""
     if tipo not in MEMBRESIA:
         raise ValueError(tipo)
-    db.add(ChatMensaje(grupo_id=grupo_id, autor_id=usuario_id, tipo="auto", dato={"tipo": tipo}))
+    db.add(ChatMensaje(grupo_id=grupo_id, autor_id=usuario_id, tipo="auto", dato={"tipo": tipo, **(extra or {})}))
+
+
+def era_miembro(db: Session, grupo_id: int, usuario_id: int) -> bool:
+    """True if the person already left this group once (their «salió» line is still in its chat)."""
+    return any((m.dato or {}).get("tipo") == "salio" for m in db.scalars(
+        select(ChatMensaje).where(ChatMensaje.grupo_id == grupo_id, ChatMensaje.autor_id == usuario_id, ChatMensaje.tipo == "auto")))
 
 
 def linea_de_viaje(db: Session, grupo_id: int, usuario_id: int, dato: dict, clave: str) -> None:
@@ -79,7 +85,13 @@ def texto_auto(dato, idioma: str, nombre: str | None = None) -> str | None:
         # race day names the race, the distance and the time: «Daniela corrió su carrera: 10 km en 1:01:00»
         tiempo = f"{seg // 3600}:{seg % 3600 // 60:02d}:{seg % 60:02d}" if seg >= 3600 else f"{seg // 60}:{seg % 60:02d}"
         return i18n.t("chat.auto.carrera_tiempo", idioma, nombre=nombre, km=f"{round(dato['km'], 1):g}", tiempo=tiempo)
-    if tipo == "crece":   # {km: the new length of the trip, pp: km per person}
+    if tipo == "renombro":   # {nombre: the new group name}
+        vars["grupo"] = str(dato.get("nombre") or "")[:60]
+        if not vars["grupo"]:
+            return None
+    if tipo in ("crece", "fijo") and dato.get("vuelve"):   # someone who had left and is back: «<name> is back…»
+        tipo = f"{tipo}_vuelve"
+    if tipo == "crece_vuelve":   # {km: the new length of the trip, pp: km per person}
         try:
             vars["km"], vars["pp"] = f"{float(dato.get('km')):g}", f"{float(dato.get('pp')):g}"
         except (TypeError, ValueError):
@@ -203,11 +215,17 @@ def juntar_bailes(db: Session, gid: int, filas: list[ChatMensaje], idioma: str, 
     if activos is None:
         activos = {u for (u,) in db.execute(select(MiembroGrupo.usuario_id).where(MiembroGrupo.grupo_id == gid, MiembroGrupo.pausado.is_(False)))}
     por_baile: dict[tuple, list[ChatMensaje]] = {}
+    mudos_de: dict[int, set] = {}
+    salida: dict = {}
     for m in filas:
         d = m.dato if isinstance(m.dato, dict) else {}
+        if m.tipo == "auto" and not m.borrado and d.get("tipo") == "premio" and d.get("clave") in ("mascota", "oro") and m.autor_id:
+            if m.autor_id not in mudos_de:   # a pet or gold stamp won by a trip where they put in 0 km is not announced (also old lines)
+                mudos_de[m.autor_id] = premios.silenciados(db, m.autor_id)[0]
+            if (d.get("zona"), d.get("clave")) in mudos_de[m.autor_id]:
+                salida[m.id] = None
         if m.tipo == "auto" and not m.borrado and d.get("tipo") == "premio" and str(d.get("clave")).startswith("baile") and m.autor_id:
             por_baile.setdefault((d.get("zona"), d.get("clave")), []).append(m)
-    salida: dict = {}
     memo: dict[int, tuple[dict, set]] = {}
 
     def ganado_aqui(uid: int, zona: str, clave: str) -> bool:
@@ -234,7 +252,7 @@ def entradas_repetidas(filas: list[ChatMensaje]) -> set[int]:
     """Ids of the «<name> joined the group» lines that sit right beside the «joined: the trip now measures…» / «no longer changes» line of the
     same person (a join wrote both within the same second): the trip line already says «joined», so the plain one is not shown. Old rows too."""
     viaje = [m for m in filas if m.tipo == "auto" and isinstance(m.dato, dict) and m.dato.get("tipo") in ("crece", "fijo") and m.autor_id]
-    return {m.id for m in filas if m.tipo == "auto" and isinstance(m.dato, dict) and m.dato.get("tipo") == "entro" and m.autor_id
+    return {m.id for m in filas if m.tipo == "auto" and isinstance(m.dato, dict) and m.dato.get("tipo") in ("entro", "volvio") and m.autor_id
             and any(o.autor_id == m.autor_id and abs((o.creado - m.creado).total_seconds()) <= 60 for o in viaje)}
 
 

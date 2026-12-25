@@ -1211,3 +1211,16 @@ def test_assign_easy_run_fills_the_first_pending_easy_session_it_reached():
     assert [(s["id"], s["estado"]) for s in r] == [("z2a", "hecha"), ("z2b", "pendiente"), ("larga", "pendiente")]
     r = m_semana.assign_sessions(week, [corr(MIE, 31)], CFG)
     assert [(s["id"], s["estado"]) for s in r][:2] == [("z2a", "hecha"), ("z2b", "pendiente")]
+
+
+def test_today_card_a_run_shorter_than_the_session_is_half_done_not_done():
+    """Sim6 B3: 50 of 74 min is «incompleta» in Entreno, so Hoy must not say it is done."""
+    lun = date(2026, 11, 16)
+    a_medias = [{**ses("z2a", "z2", "incompleta"), "fecha": "2026-11-16"}, ses("z2b", "z2"), ses("larga", "larga")]
+    t = m_semana.today_card(lun, VERDE, a_medias, [act(2, "2026-11-16", "running")], CFG)
+    assert t["tipo"] == "hecha_hoy" and t["a_medias"] is True and t["texto"] == "Corrida de hoy a medias"
+    cumplida = [{**ses("z2a", "z2", "hecha"), "fecha": "2026-11-16"}, ses("z2b", "z2"), ses("larga", "larga")]
+    t = m_semana.today_card(lun, VERDE, cumplida, [act(2, "2026-11-16", "running")], CFG)
+    assert t["a_medias"] is False and t["texto"] == "Corrida de hoy hecha"
+    from dashboard.construir import ui
+    assert ui.titular_hoy({**t, "a_medias": True}, []) == "La hiciste a medias"

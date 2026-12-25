@@ -452,7 +452,7 @@ const VIAJE_MAPA = (() => {
     function add(nombre, [x, y], dibujo, k, on, big, idx, reaccion) {
       if (seen.has(nombre)) return "";
       seen.add(nombre);
-      const visible = !names || names.has(idx);   // no name in sight: dot and drawing; the name shows on tap (`v-tap`)
+      let visible = !names || names.has(idx);   // no name in sight: dot and drawing; the name shows on tap (`v-tap`)
       // a km reader sees the bare number (short names fit the map); another unit is always named
       const metric = typeof U === "undefined" || U.label() === "km";   // unidades: ok
       const dist = metric ? String(k) : `${U.dist(k, 1)} ${U.label()}`;
@@ -460,8 +460,11 @@ const VIAJE_MAPA = (() => {
       const width = text.length * 6.4 * u;
       const scale = drawingScale(big);
       // the name shown on tap goes above the drawing
+      const spot = visible ? bestSpot(nameSpots(x, y, width), width) : null;
+      // no spot without a clash left (a long route on a narrow phone): the name goes to the tap, except the start and the goal
+      if (spot && !big && idx !== 0 && clashes(spot[0], spot[1] - units(4), width)) visible = false;
       const [lx, ly] = visible
-        ? bestSpot(nameSpots(x, y, width), width)
+        ? spot
         : [Math.min(Math.max(x, width / 2 + 5), W - width / 2 - 5), y - units(11) - 51 * scale];
       if (visible) {
         boxes.push([lx, ly - units(4), width, 10]);

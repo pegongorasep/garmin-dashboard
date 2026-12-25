@@ -73,10 +73,11 @@ def test_cuenta_desde_que_entraste_solo_para_quien_entro_despues(web_ctx):
         ana = viaje_grupo._tarjeta_hoy(db, m.gid, m.ids["Ana"], D(2026, 11, 20), "es")
         carla = viaje_grupo._tarjeta_hoy(db, m.gid, m.ids["Carla"], D(2026, 11, 20), "es")
     assert "mi_tarde" not in ana and carla["mi_tarde"] is True
+    assert "mi_desde" not in ana and carla["mi_desde"] == "2026-11-20"   # the day their km start counting (Hoy card line)
 
 
 def test_los_textos_dicen_caminar_y_quienes_ya_no_estan():
     es = (RAIZ / "i18n" / "es.yaml").read_text()
-    assert 'sitio.viaje.esc_ya_x: "Cada km que corras o camines' in es
+    assert 'sitio.viaje.esc_ya_x: "Todo lo que corras o camines' in es
     assert 'sitio.viaje.g_otros: "Quienes salieron o están en pausa"' in es
     assert i18n.t("grupos.salida_salio", "en", grupo="X") == "You left X."
