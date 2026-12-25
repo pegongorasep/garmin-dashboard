@@ -1,6 +1,6 @@
 """Semanas del plan y de la vista: marcas, asignación, tarjetas de semana, resumen y retomar."""
 from dashboard import i18n, plan_i18n, semanal
-from dashboard.metricas import carga as mt_carga, carreras as mt_carreras, comun as mt_comun, semana as mt_semana
+from dashboard.metricas import carga as mt_carga, carreras as mt_carreras, comun as mt_comun, larga as mt_larga, semana as mt_semana
 from dashboard.i18n import tt
 from datetime import date, datetime, time, timedelta
 from dashboard.construir.actividades import actividades_del_dia, corrida_de_sesion, corrida_plana, historial_corridas, otras_del_dia
@@ -362,7 +362,9 @@ def tu_semana(hoy: date, data: dict, config: dict, plan: dict, semanas_hoy: list
     destacado = _record_semana(ini, fin, corridas)
     if not destacado:
         largas = [round((a.get("distance") or 0) / 1000, 1) for a in corridas_s]
-        if len(largas) >= 2 and max(largas) > 0:
+        if (km_record := mt_larga.de_semana(ini, fin, data, config)) is not None:   # the longest run ever (3+ before): told with one run too
+            destacado = {"tipo": "larga", "km": km_record, "record": True}
+        elif len(largas) >= 2 and max(largas) > 0:
             destacado = {"tipo": "larga", "km": max(largas)}
     if not destacado and total and p["hechas"] >= total:
         destacado = {"tipo": "completa"}

@@ -153,8 +153,9 @@ const nombreSesion = (estado, id) => ((estado || []).find((e) => e.id === id) ||
 function saludoHoy(d) {
   const nombre = ($("app") && $("app").dataset.nombre) || "";
   const titulo = h("h1", {}, nombre ? T("sitio.hoy.hola", { nombre }) : T("sitio.hoy.hola_sin"));
+  const masLarga = ((d.hoy && d.hoy.mas_larga) || []).map((m) => h("p", { class: "hoy-estado" }, textoMasLarga(m)));
   return h("header", { class: "hoy-saludo ancha" }, titulo,
-    h("p", { class: "hoy-estado" }, (d.hoy && d.hoy.titular) || "\u00a0"));
+    h("p", { class: "hoy-estado" }, (d.hoy && d.hoy.titular) || "\u00a0"), ...masLarga);
 }
 
 /** The one thing waiting for the person (`ui.pendiente`, decided in Python: a pet to choose, a trip to pick, a group without route).
@@ -466,7 +467,7 @@ function tarjetaTuSemana(d, enTuViaje = true) {
     : Tm("sitio.ts.carrera_km", { km: fmt(U.dist(carrera.distancia_km)), tiempo: carrera.tiempo });
   const titular = r.sesiones_total != null ? T("sitio.ts.sesiones", { a: r.sesiones_hechas, b: r.sesiones_total })
     : r.corridas ? Tn("sitio.corrida", r.corridas) : Tn("sitio.ts.dias", r.dias_activos || 0);
-  const logro = !d_ ? null : d_.tipo === "record" ? T("sitio.ts.record", { marca: d_.marca }) : d_.tipo === "larga" ? Tm("sitio.ts.larga", { km: fmt(U.dist(d_.km)) }) : T("sitio.ts.completa");
+  const logro = !d_ ? null : d_.tipo === "record" ? T("sitio.ts.record", { marca: d_.marca }) : d_.tipo === "larga" ? Tm(d_.record ? "sitio.ts.larga_record" : "sitio.ts.larga", { km: fmt(U.dist(d_.km)) }) : T("sitio.ts.completa");
   const verSemana = () => {
     semIdx = idx;
     if ($("hoy-semana")) pintarSemana(d);

@@ -17,6 +17,7 @@ from dashboard import i18n  # noqa: E402
 from dashboard.metricas import carreras as m_carreras
 from dashboard.metricas import corridas as m_corridas
 from dashboard.metricas import inbody as m_inbody
+from dashboard.metricas import larga as m_larga
 from dashboard.metricas import recuperacion as m_recuperacion
 from dashboard.metricas import semana as m_semana
 from dashboard.metricas import zonas as m_zonas
@@ -287,6 +288,7 @@ def _build(data: dict, plan: dict, config: dict, ahora: datetime) -> dict:
     corridas_l = list(corridas_todas(data, config).values())
     tu_sem = tu_semana(hoy, data, config, plan, semanas_hoy, corridas_l, carreras_json)
     tu_mes_ = tu_mes(hoy, data, config)
+    mas_larga = m_larga.de_hoy(hoy, data, config)
     salida = {
         "generado": ahora.isoformat(timespec="minutes"),
         "datos_al": datos_al,
@@ -299,6 +301,7 @@ def _build(data: dict, plan: dict, config: dict, ahora: datetime) -> dict:
                 "semana_pasada": sem_pasada, "retomar": retomar,
                 **({"tu_semana": tu_sem} if tu_sem else {}),
                 **({"tu_mes": tu_mes_} if tu_mes_ else {}),
+                **({"mas_larga": mas_larga} if mas_larga else {}),
                 **({"resultado_carrera": rc} if (rc := resultado_carrera(carreras_json)) else {})},
         "ultima_corrida": last_run(data, config, plan),
         "actividades_recientes": actividades_recientes(data, config, plan),
@@ -307,7 +310,7 @@ def _build(data: dict, plan: dict, config: dict, ahora: datetime) -> dict:
         **({"semana_libre": libres[-1], "semanas_libres": libres} if libres else {}),
         "racha": racha_json,
         "celebraciones": celebraciones(hoy, semanas_hoy, data.get("inbody"),
-                                       corridas_l, carreras_json, plan["start"]),
+                                       corridas_l, carreras_json, plan["start"], mas_larga),
         **({"cuenta_regresiva": cr} if (cr := cuenta_regresiva(hoy, config, carreras_json, semanas_hoy, semana_hoy_idx)) else {}),
         "plan": {"inicio": plan["start"], "semana_actual": n, "semanas_repetidas": repetidas,
                  "nivel": (plan.get("meta") or {}).get("nivel"), "largo": len(plan["weeks"]),

@@ -50,7 +50,9 @@ def _ventana(hoy: date) -> set:
 def _sesiones(hoy: date, c: dict) -> list:
     """Sesión hecha hoy o ayer (ayer puede caer en la semana pasada)."""
     semanas, ventana = c["semanas"], _ventana(hoy)
-    return [{"id": i, "tipo": "sesion", "fecha": e["fecha"], "nombre": e["name"], "minutos": round(e["minutos"] or 0)}
+    larga = c["mas_larga"][0] if c.get("mas_larga") else None   # «Tu más larga» (hoy.mas_larga): told on the session done today
+    return [{"id": i, "tipo": "sesion", "fecha": e["fecha"], "nombre": e["name"], "minutos": round(e["minutos"] or 0),
+             **({"mas_larga": larga} if larga and e["fecha"] == hoy.isoformat() else {})}
             for _, e, i in _hechas(semanas) if e["fecha"] in ventana]
 
 
@@ -149,7 +151,7 @@ def _cuerpo(inbody) -> dict | None:
 _DE = {"plan": _planes, "carrera": _carreras, "semana": _semanas, "record": _records, "sesion": _sesiones}
 
 
-def celebraciones(hoy: date, semanas: list, inbody=None, corridas=(), carreras=(), inicio_plan=None) -> dict:
-    c = {"semanas": semanas, "corridas": corridas, "carreras": carreras, "inicio_plan": inicio_plan}
+def celebraciones(hoy: date, semanas: list, inbody=None, corridas=(), carreras=(), inicio_plan=None, mas_larga=()) -> dict:
+    c = {"semanas": semanas, "corridas": corridas, "carreras": carreras, "inicio_plan": inicio_plan, "mas_larga": mas_larga}
     lista = [x for tipo in PRIORIDAD for x in _DE[tipo](hoy, c)]
     return {"hoy": lista, "cuerpo": _cuerpo(inbody)}
