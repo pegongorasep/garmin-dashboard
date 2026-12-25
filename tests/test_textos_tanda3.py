@@ -43,3 +43,10 @@ def test_download_and_delete_descriptions_match_what_the_account_really_has():
 def test_pause_label_covers_not_being_able_to_train():
     es, en = _ambos("plan.viaje_t")
     assert es == "Voy de viaje o no podré entrenar" and "can't train" in en
+
+
+def test_group_arrival_says_who_can_choose_the_next_route():
+    es, en = _ambos("sitio.viaje.g_quien_elige")
+    assert "Cualquiera del grupo" in es and "Anyone in the group" in en
+    es, en = _ambos("notif.grupo_llegaron_x")
+    assert "elegir la siguiente ruta" in es and "next route" in en

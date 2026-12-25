@@ -142,7 +142,7 @@ def test_ciudad_una_sola_vez_y_llegada(m):
     m.textos.clear()
     camina(m, "Carla", 99)   # 293: llegan a Cancún (3 x 80 = 240)
     llegada = [c for _, c, _, _ in m.textos if "Llegaron" in c]
-    assert llegada == ["¡Llegaron a Cancún! Ya tienen su sello."] * 3
+    assert llegada == ["¡Llegaron a Cancún! Ya tienen su sello. Cualquiera del grupo puede elegir la siguiente ruta."] * 3
     assert len([s for s in m.sellos() if s[1] == "cancun"]) == 3   # y el de Chichén, de paso (no es de esta llegada)
 
 

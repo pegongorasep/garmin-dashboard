@@ -131,9 +131,12 @@ const VIAJE = (() => {
     const target = raiz.querySelector("#v-fila-" + id) || raiz.querySelector("#v-datos");
     if (target) target.focus({ preventScroll: true });
   };
-  /** La ruta que se ve al abrir: la del viaje (en curso o recién terminada) y, sin ella, la recomendada. */
-  const rutaInicial = (d) =>
-    (d.ruta || d.rutas.find((x) => x.id === d.recomendada) || d.rutas.find((x) => x.recomendada) || d.rutas[0]).id;
+  /** La ruta que se ve al abrir: la del viaje en curso; recién llegado o sin viaje, la recomendada (la siguiente, no la ya hecha). */
+  const rutaInicial = (d) => {
+    const recomendada = d.rutas.find((x) => x.id === d.recomendada) || d.rutas.find((x) => x.recomendada);
+    const primera = d.estado === "llego" && recomendada ? recomendada : d.ruta || recomendada || d.rutas[0];
+    return primera.id;
+  };
   /** Deja a la vista el botón de la ruta mostrada moviendo solo la fila (nunca la página). */
   function aLaVista(fila, b) {
     if (!fila.clientWidth || !b) return;

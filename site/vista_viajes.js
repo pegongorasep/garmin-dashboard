@@ -94,7 +94,7 @@ function sencilloTarjetaGrupo(x, ranuras) {
       DS.boton(T("sitio.viaje.g_pausa_ir"), { href: `#juntos/${id}`, class: "boton grande ancha" }));
   } else if (hoy && hoy.estado === "llego" && puede) {
     cuerpo = h("div", { class: "sn-sin-ruta ancha" }, tarjetaCamino({ ...hoy, corto: true, monitos: false, titular }),
-      siguiente(`#juntos/${id}/viaje`));
+      h("p", { class: "sn-quien" }, T("sitio.viaje.g_quien_elige")), siguiente(`#juntos/${id}/viaje`));
   } else if (hoy) cuerpo = tarjetaCamino({ ...hoy, corto: true, monitos: false, titular });
   else if (puede) cuerpo = h("div", { class: "sn-sin-ruta ancha" }, titular ? titularNodo(titular, "sn-titular") : null,
     h("p", {}, T("sitio.viaje.g_sin_ruta_admin")),
