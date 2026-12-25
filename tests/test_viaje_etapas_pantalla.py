@@ -28,6 +28,8 @@ def test_the_json_has_pieces_the_map_and_the_lengths_to_start_with(web_ctx):
     assert e["mapa"]["inicio"]["nombre"] == "Tijuana" and len(e["mapa"]["costa"]) >= 3
     assert e["largos"] == {"correr": 36.3, "caminar": 18.2}
     assert e["etapas"][0]["salida"]["dibujo"]
+    assert e["etapas"][1]["largos"] == {"correr": round(sola(ORDEN[1]), 1), "caminar": round(sola(ORDEN[1], True), 1)}
+    assert e["etapas"][0]["version_etapa"] == "correr"
 
 
 def test_the_hoy_card_is_the_current_piece_from_its_start_to_its_goal(web_ctx):

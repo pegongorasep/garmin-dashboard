@@ -311,7 +311,8 @@ def construir(zona: str, idioma: str, *, activo: bool, propios: list[ViajeTramo]
             "estado": estado_etapa, "hecha": sid in done, "veces": veces.get(sid, 0), "accion": oferta.action,
             "terminar_primero": None if oferta.action != "locked" else {
                 "id": oferta.finish_first, "nombre": orden.route(zona, oferta.finish_first, None, idioma)["nombre"]},
-            "km_hechos": round(hecho_km, 1), "faltan": round(restos[sid], 1),
+            "km_hechos": round(hecho_km, 1), "faltan": round(restos[sid], 1), "version_etapa": "caminar" if datos_viaje.es_caminata(rid) else "correr",
+            "largos": {"correr": round(largo_nuevo_de(sid), 1), "caminar": round(largo_nuevo_de(sid + datos_viaje.SUFIJO_CAMINATA), 1)},
             "salida": {k: ruta["salida"][k] for k in ("id", "nombre", "lon", "lat", "dibujo")},
             "pueblos": _pueblos(ruta, hecho_km)})
     actual = base_de(abierto.ruta) if abierto is not None else None
