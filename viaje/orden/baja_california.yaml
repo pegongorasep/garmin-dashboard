@@ -1,0 +1,126 @@
+# Ordered trip: Baja California, Tijuana to Los Cabos (docs/PLAN_VIAJES_EN_ORDEN.md, phase B1).
+# Not a zone of `viaje.PAISES`: ordered trips have their own registry (`viaje.orden`) and nobody sees them until the screens (B2-B4) use them.
+# Same conventions as the zone yamls (`viaje/yucatan.yaml`): a place `id` is fixed forever (stored in the database), the same in every route.
+# A stage `id` is stored forever as the route id: prefix `bc_`, never ending in `__caminata`, never equal to an id of the other zones.
+# Each town: [id, name, longitude, latitude, km from the START OF THE STAGE, drawing, English name]; the last town of a stage is its
+# destination (km = the stage length). The start of a stage is the end of the previous one (the trip `start` for the first): derived.
+# `km` = TEAM running km. Alone and walking come from `dashboard.etapas.stage_km`; the towns are scaled in proportion. The km live only here.
+# `goal: true` = a milestone the screens count down to; the last stage must be one.
+#
+# Sources
+# - Stage and town km: cumulative road miles of the Automobile Club of Southern California table, Highway 1 (Highway 19 La Paz-Cabo San Lucas),
+#   https://math.ucr.edu/~ftm/bajaPages/BajaRoadPages/Route1/DistanceMiles_PrinterFriendly.html (x1.609, rounded to 5 for the stages).
+#   Table miles used: Ensenada 68, Colonet 144, San Quintin 187, El Rosario 223, Catavina 299, LA Bay Jctn (Punta Prieta) 364,
+#   Guerrero Negro 444, San Ignacio 532, Santa Rosalia 577, Mulege 615, Loreto 699, Cd. Constitucion 788, La Paz 922, Cabo San Lucas 1018.
+# - Towns NOT in that table have an estimated km (marked «est.»): Rosarito (Wikipedia: 16 km south of the border, x1.7 by road),
+#   San Vicente, Vizcaino, Ciudad Insurgentes, El Centenario, Todos Santos (Wikipedia: about an hour's drive from La Paz and from Cabo San Lucas),
+#   by interpolating along the road between the two neighbouring towns that are in the table. Punta Prieta: the table's LA Bay junction
+#   (65 mi = 105 km after Catavina), which agrees with its latitude.
+# - Coordinates: Wikipedia (en/es) for Tijuana, Ensenada, San Vicente, San Quintin, Guerrero Negro, San Ignacio, Santa Rosalia, Mulege, Loreto,
+#   Ciudad Insurgentes, La Paz, Todos Santos, Cabo San Lucas; OpenStreetMap (Nominatim) for Rosarito, El Rosario, Catavina, Punta Prieta,
+#   Vizcaino, Ciudad Constitucion, El Centenario; Colonet is the town on Highway 1 next to Punta/Bahia Colonet (OpenStreetMap), approximate.
+# - Coast: Natural Earth 1:10m land (public domain), simplified; the polygon is land and closes on the box (-118.5..-106, ..34.5).
+# - «El Cien» (in the plan) could not be found in any public gazetteer: replaced by El Centenario, a town on the road into La Paz.
+zone: baja_california
+name: {es: Baja California, en: Baja California}
+start: [tijuana, Tijuana, -117.03, 32.525, pueblo, Tijuana]
+coast: [[-108.107, 25.117], [-108.352, 25.17], [-108.361, 25.269], [-108.399, 25.145], [-108.435, 25.261], [-108.766, 25.381], [-108.769, 25.54], [-109.066, 25.485], [-109.116, 25.536], [-108.98, 25.545], [-108.838, 25.805], [-109.062, 25.59], [-109.25, 25.686], [-109.156, 25.557], [-109.41, 25.646], [-109.287, 25.711], [-109.378, 25.762], [-109.41, 25.693], [-109.433, 26.022], [-109.217, 26.344], [-109.109, 26.216], [-109.083, 26.277], [-109.184, 26.379], [-109.25, 26.334], [-109.314, 26.569], [-109.483, 26.743], [-109.553, 26.717], [-109.494, 26.669], [-109.785, 26.719], [-109.966, 27.109], [-110.288, 27.148], [-110.522, 27.29], [-110.426, 27.302], [-110.551, 27.377], [-110.627, 27.641], [-110.548, 27.743], [-110.61, 27.825], [-110.513, 27.873], [-110.849, 27.907], [-110.839, 27.989], [-110.886, 27.839], [-110.999, 27.964], [-111.105, 27.935], [-111.438, 28.387], [-111.708, 28.46], [-111.949, 28.757], [-111.868, 28.803], [-112.167, 28.967], [-112.239, 29.315], [-112.411, 29.345], [-112.378, 29.486], [-112.746, 29.91], [-112.764, 30.212], [-113.08, 30.67], [-113.092, 31.202], [-113.622, 31.326], [-113.66, 31.498], [-113.978, 31.663], [-113.983, 31.532], [-114.159, 31.495], [-115.029, 31.971], [-114.816, 31.719], [-114.781, 31.656], [-114.853, 31.527], [-114.884, 31.121], [-114.813, 31.05], [-114.833, 31.027], [-114.822, 30.989], [-114.72, 30.941], [-114.71, 30.918], [-114.687, 30.745], [-114.705, 30.712], [-114.698, 30.637], [-114.631, 30.495], [-114.653, 30.288], [-114.64, 30.264], [-114.666, 30.2], [-114.533, 29.968], [-114.481, 29.947], [-114.459, 29.91], [-114.428, 29.907], [-114.396, 29.827], [-114.409, 29.815], [-114.381, 29.774], [-114.323, 29.741], [-114.289, 29.748], [-114.281, 29.772], [-114.208, 29.745], [-114.063, 29.629], [-114.046, 29.596], [-113.994, 29.577], [-113.897, 29.486], [-113.839, 29.457], [-113.833, 29.435], [-113.771, 29.408], [-113.636, 29.282], [-113.623, 29.253], [-113.655, 29.207], [-113.536, 29.051], [-113.564, 29.014], [-113.545, 28.976], [-113.558, 28.948], [-113.525, 28.892], [-113.482, 28.893], [-113.479, 28.946], [-113.45, 28.942], [-113.435, 28.96], [-113.413, 28.922], [-113.388, 28.94], [-113.394, 28.913], [-113.367, 28.907], [-113.38, 28.893], [-113.359, 28.874], [-113.371, 28.837], [-113.354, 28.8], [-113.31, 28.802], [-113.26, 28.84], [-113.22, 28.825], [-113.156, 28.658], [-113.127, 28.628], [-113.103, 28.505], [-113.002, 28.456], [-112.902, 28.475], [-112.88, 28.435], [-112.846, 28.441], [-112.872, 28.284], [-112.786, 28.196], [-112.812, 28.121], [-112.79, 28.067], [-112.799, 28.017], [-112.76, 27.998], [-112.773, 27.864], [-112.719, 27.826], [-112.704, 27.755], [-112.598, 27.654], [-112.485, 27.62], [-112.355, 27.547], [-112.324, 27.495], [-112.297, 27.381], [-112.196, 27.25], [-112.213, 27.21], [-112.115, 27.142], [-111.95, 27.093], [-111.944, 27.07], [-112.003, 27.036], [-112.017, 26.979], [-111.952, 26.892], [-111.871, 26.828], [-111.861, 26.784], [-111.878, 26.756], [-111.89, 26.763], [-111.9, 26.715], [-111.798, 26.613], [-111.784, 26.572], [-111.736, 26.54], [-111.677, 26.582], [-111.815, 26.715], [-111.824, 26.82], [-111.851, 26.88], [-111.818, 26.896], [-111.795, 26.884], [-111.648, 26.746], [-111.56, 26.696], [-111.565, 26.558], [-111.482, 26.529], [-111.46, 26.538], [-111.442, 26.518], [-111.469, 26.42], [-111.394, 26.33], [-111.382, 26.277], [-111.397, 26.252], [-111.351, 26.126], [-111.322, 26.098], [-111.319, 26.064], [-111.345, 26.029], [-111.337, 25.988], [-111.36, 25.964], [-111.331, 25.837], [-111.292, 25.812], [-111.315, 25.82], [-111.307, 25.779], [-111.225, 25.724], [-111.192, 25.615], [-111.124, 25.53], [-111.019, 25.515], [-111.025, 25.447], [-110.98, 25.342], [-110.934, 25.291], [-110.947, 25.262], [-110.904, 25.143], [-110.814, 25.033], [-110.758, 25.012], [-110.747, 24.964], [-110.684, 24.883], [-110.657, 24.807], [-110.688, 24.71], [-110.724, 24.681], [-110.739, 24.555], [-110.687, 24.466], [-110.682, 24.361], [-110.61, 24.254], [-110.512, 24.196], [-110.325, 24.176], [-110.369, 24.15], [-110.432, 24.174], [-110.417, 24.109], [-110.361, 24.111], [-110.306, 24.177], [-110.301, 24.217], [-110.322, 24.265], [-110.336, 24.256], [-110.332, 24.329], [-110.297, 24.352], [-110.233, 24.343], [-110.236, 24.32], [-110.173, 24.253], [-110.007, 24.159], [-109.988, 24.046], [-109.931, 24.029], [-109.828, 24.063], [-109.803, 24.022], [-109.833, 23.986], [-109.837, 23.938], [-109.698, 23.798], [-109.711, 23.749], [-109.696, 23.666], [-109.468, 23.555], [-109.478, 23.525], [-109.426, 23.459], [-109.414, 23.392], [-109.429, 23.374], [-109.438, 23.24], [-109.494, 23.152], [-109.577, 23.082], [-109.713, 23.031], [-109.732, 22.988], [-109.803, 22.956], [-109.851, 22.9], [-109.902, 22.89], [-109.895, 22.874], [-109.954, 22.872], [-110, 22.894], [-110.098, 23.018], [-110.167, 23.321], [-110.307, 23.541], [-110.648, 23.734], [-111.04, 24.104], [-111.444, 24.324], [-111.36, 24.29], [-111.596, 24.442], [-111.653, 24.552], [-111.634, 24.548], [-111.679, 24.586], [-111.696, 24.587], [-111.699, 24.536], [-111.803, 24.546], [-111.762, 24.515], [-111.813, 24.506], [-111.815, 24.57], [-111.849, 24.654], [-111.942, 24.744], [-111.913, 24.744], [-111.968, 24.794], [-112.008, 24.875], [-111.967, 24.778], [-111.988, 24.765], [-111.967, 24.744], [-111.995, 24.758], [-112.012, 24.739], [-112.025, 24.756], [-112.036, 24.84], [-112.055, 24.817], [-112.043, 24.753], [-112.088, 24.773], [-112.098, 24.847], [-112.124, 24.874], [-112.09, 24.901], [-112.097, 25], [-112.11, 25.003], [-112.137, 24.946], [-112.123, 24.909], [-112.145, 24.874], [-112.166, 24.954], [-112.142, 24.97], [-112.123, 25.038], [-112.122, 25.073], [-112.143, 25.086], [-112.131, 25.172], [-112.078, 25.259], [-112.087, 25.391], [-112.071, 25.441], [-112.083, 25.444], [-112.031, 25.474], [-112.084, 25.481], [-112.063, 25.495], [-112.081, 25.721], [-112.104, 25.504], [-112.109, 25.784], [-112.179, 25.955], [-112.239, 26.041], [-112.293, 26.05], [-112.309, 26.07], [-112.343, 26.178], [-112.403, 26.24], [-112.453, 26.263], [-112.498, 26.235], [-112.557, 26.272], [-112.56, 26.301], [-112.59, 26.288], [-112.617, 26.32], [-112.689, 26.323], [-112.728, 26.37], [-113.061, 26.599], [-113.057, 26.65], [-113.143, 26.758], [-113.119, 26.794], [-113.164, 26.789], [-113.193, 26.744], [-113.216, 26.744], [-113.238, 26.787], [-113.181, 26.815], [-113.125, 26.886], [-113.146, 26.97], [-113.179, 26.967], [-113.193, 26.945], [-113.204, 26.853], [-113.258, 26.825], [-113.271, 26.752], [-113.364, 26.795], [-113.471, 26.805], [-113.504, 26.793], [-113.543, 26.719], [-113.574, 26.705], [-113.637, 26.726], [-113.666, 26.769], [-113.725, 26.8], [-113.816, 26.949], [-113.91, 26.992], [-113.96, 26.998], [-114.005, 26.977], [-114.114, 27.105], [-114.182, 27.14], [-114.274, 27.149], [-114.294, 27.125], [-114.395, 27.183], [-114.435, 27.176], [-114.43, 27.209], [-114.476, 27.218], [-114.488, 27.238], [-114.484, 27.324], [-114.506, 27.406], [-114.597, 27.477], [-114.734, 27.521], [-114.782, 27.603], [-114.83, 27.631], [-114.845, 27.616], [-114.876, 27.644], [-114.849, 27.641], [-114.862, 27.69], [-114.887, 27.695], [-114.9, 27.664], [-114.932, 27.676], [-114.951, 27.716], [-115.002, 27.716], [-115.023, 27.74], [-115.053, 27.822], [-115.084, 27.851], [-115.056, 27.86], [-115.014, 27.83], [-114.869, 27.831], [-114.692, 27.788], [-114.499, 27.774], [-114.316, 27.875], [-114.291, 27.833], [-114.312, 27.78], [-114.282, 27.736], [-114.151, 27.67], [-114.103, 27.602], [-114.048, 27.653], [-114.043, 27.668], [-114.075, 27.69], [-113.953, 27.656], [-113.919, 27.719], [-113.983, 27.757], [-114.025, 27.75], [-114.059, 27.801], [-114.038, 27.739], [-114.052, 27.72], [-114.105, 27.708], [-114.141, 27.731], [-114.175, 27.816], [-114.131, 27.889], [-114.151, 27.899], [-114.135, 27.912], [-114.153, 27.945], [-114.268, 27.887], [-114.276, 27.901], [-114.262, 27.944], [-114.134, 28.084], [-114.12, 28.086], [-114.117, 28.043], [-114.151, 28.005], [-114.106, 27.928], [-114.092, 27.976], [-114.121, 28.023], [-114.094, 28.024], [-114.068, 27.996], [-114.04, 28.028], [-114.07, 28.055], [-114.1, 28.055], [-114.113, 28.12], [-114.057, 28.206], [-114.078, 28.247], [-114.125, 28.256], [-114.043, 28.458], [-114.071, 28.487], [-114.068, 28.518], [-114.11, 28.562], [-114.16, 28.566], [-114.157, 28.626], [-114.175, 28.658], [-114.272, 28.659], [-114.275, 28.696], [-114.347, 28.731], [-114.362, 28.795], [-114.371, 28.813], [-114.392, 28.807], [-114.419, 28.878], [-114.438, 28.878], [-114.477, 28.929], [-114.543, 28.934], [-114.561, 28.98], [-114.592, 28.965], [-114.631, 29.094], [-114.689, 29.113], [-114.705, 29.096], [-114.744, 29.188], [-114.785, 29.194], [-114.972, 29.378], [-115.187, 29.429], [-115.286, 29.53], [-115.371, 29.557], [-115.452, 29.62], [-115.499, 29.611], [-115.698, 29.756], [-115.686, 29.831], [-115.7, 29.898], [-115.744, 29.947], [-115.811, 29.968], [-115.783, 30.093], [-115.804, 30.151], [-115.807, 30.284], [-115.837, 30.346], [-115.898, 30.387], [-115.975, 30.401], [-115.934, 30.45], [-115.989, 30.497], [-115.962, 30.442], [-115.983, 30.432], [-116.003, 30.45], [-116.015, 30.434], [-115.98, 30.359], [-116.005, 30.359], [-116.049, 30.48], [-116.031, 30.627], [-116.058, 30.802], [-116.176, 30.86], [-116.25, 30.957], [-116.335, 30.956], [-116.309, 31.149], [-116.342, 31.22], [-116.508, 31.419], [-116.676, 31.553], [-116.681, 31.577], [-116.645, 31.58], [-116.664, 31.601], [-116.648, 31.659], [-116.669, 31.697], [-116.715, 31.711], [-116.75, 31.752], [-116.661, 31.723], [-116.644, 31.734], [-116.62, 31.772], [-116.612, 31.843], [-116.755, 31.91], [-116.77, 31.978], [-116.842, 31.987], [-116.875, 32.034], [-116.887, 32.132], [-116.923, 32.219], [-117.025, 32.277], [-117.118, 32.455], [-117.15, 32.646], [-117.188, 32.683], [-117.224, 32.685], [-117.206, 32.713], [-117.168, 32.699], [-117.115, 32.6], [-117.102, 32.62], [-117.119, 32.671], [-117.175, 32.727], [-117.238, 32.707], [-117.237, 32.67], [-117.255, 32.691], [-117.258, 32.784], [-117.284, 32.838], [-117.254, 32.885], [-117.322, 33.109], [-117.509, 33.335], [-117.825, 33.562], [-117.979, 33.636], [-118.091, 33.731], [-118.199, 33.764], [-118.193, 33.732], [-118.222, 33.771], [-118.277, 33.757], [-118.272, 33.715], [-118.291, 33.703], [-118.412, 33.742], [-118.428, 33.774], [-118.391, 33.836], [-118.445, 33.949], [-118.5, 34.5], [-106, 34.5], [-106, 25.117]]
+stages:
+  # Wikipedia, «La Bufadora»: blowhole on the Punta Banda peninsula, ejects water up to 100 ft (30 m), about 27 km south of Ensenada.
+  - id: bc_ensenada
+    name: {es: Tijuana a Ensenada, en: Tijuana to Ensenada}
+    km: 110
+    towns:
+      - [rosarito, Rosarito, -117.056, 32.365, 27, playa]   # est.
+      - [ensenada, Ensenada, -116.606, 31.858, 110, blowhole]
+    fact:
+      es: La Bufadora, a unos 27 km de Ensenada, lanza el agua del mar hasta 30 metros de altura.
+      en: La Bufadora, about 27 km from Ensenada, shoots seawater up to 30 meters high.
+  # Wikipedia, «San Quintín, Baja California»: oyster farming, "produce over 1000 tons annually".
+  - id: bc_san_quintin
+    name: {es: San Quintín, en: San Quintín}
+    km: 190
+    towns:
+      - [san_vicente, San Vicente, -116.25, 31.326, 77, pueblo]   # est.
+      - [colonet, Colonet, -116.12, 30.99, 121, pueblo]   # table: 76 mi after Ensenada
+      - [san_quintin, San Quintín, -115.943, 30.56, 190, clam]
+    fact:
+      es: En San Quintín se cultivan ostiones, y se cosechan más de mil toneladas al año.
+      en: Oysters are farmed in San Quintín, and over a thousand tons are harvested every year.
+  # Wikipedia, «Fouquieria columnaris»: boojum tree or cirio, grows up to 20 m, English name from a Lewis Carroll poem (The Hunting of the Snark).
+  - id: bc_catavina
+    name: {es: Cataviña, en: Cataviña}
+    km: 180
+    goal: true
+    towns:
+      - [el_rosario, El Rosario, -115.725, 30.059, 58, pueblo]   # table: 36 mi after San Quintin
+      - [catavina, Cataviña, -114.721, 29.732, 180, cirio]
+    fact:
+      es: El cirio, el árbol raro que crece por Cataviña, puede medir hasta 20 metros. En inglés se llama «boojum», por un poema de Lewis Carroll.
+      en: The cirio, the odd tree that grows around Cataviña, can reach 20 meters. In English it is called «boojum», from a Lewis Carroll poem.
+  # Wikipedia, «Guerrero Negro»: near a lagoon frequented by gray whales; festival for the whales that calve in the lagoons of Baja California Sur.
+  - id: bc_guerrero_negro
+    name: {es: Guerrero Negro, en: Guerrero Negro}
+    km: 235
+    towns:
+      - [punta_prieta, Punta Prieta, -114.155, 28.929, 105, pueblo]   # table: LA Bay junction, 65 mi after Catavina
+      - [guerrero_negro, Guerrero Negro, -114.056, 27.959, 235, whale]
+    fact:
+      es: Cerca de Guerrero Negro, en las lagunas, llegan cada año las ballenas grises a tener a sus crías.
+      en: Near Guerrero Negro, in the lagoons, gray whales arrive every year to have their calves.
+  # Wikipedia, «Santa Rosalía, Baja California Sur»: the Santa Bárbara church, designed by Gustave Eiffel for the 1889 Paris Exposition,
+  # brought to Mexico in 1897 and installed by the French company El Boleo (the article calls it «metallic»).
+  - id: bc_santa_rosalia
+    name: {es: Santa Rosalía, en: Santa Rosalía}
+    km: 215
+    goal: true
+    towns:
+      - [vizcaino, Vizcaíno, -113.29, 27.465, 96, pueblo, Vizcaíno]   # est.
+      - [san_ignacio, San Ignacio, -112.894, 27.282, 142, iglesia]   # table: 88 mi after Guerrero Negro
+      - [santa_rosalia, Santa Rosalía, -112.267, 27.339, 215, metal_church]
+    fact:
+      es: La iglesia de Santa Bárbara es de metal. Se hizo para la Exposición de París de 1889, se trajo a Santa Rosalía en 1897 y se le atribuye a Gustave Eiffel.
+      en: The Santa Bárbara church is made of metal. It was made for the 1889 Paris Exposition, brought to Santa Rosalía in 1897, and is credited to Gustave Eiffel.
+  # Wikipedia, «Loreto, Baja California Sur»: founded 1697 (Misión de Nuestra Señora de Loreto), first Spanish colonial settlement on the
+  # peninsula, capital of the Province of the Californias until 1777.
+  - id: bc_loreto
+    name: {es: Loreto, en: Loreto}
+    km: 195
+    towns:
+      - [mulege, Mulegé, -111.981, 26.892, 61, laguna]   # table: 38 mi after Santa Rosalia
+      - [loreto, Loreto, -111.343, 26.013, 195, mission]
+    fact:
+      es: Loreto se fundó en 1697 y fue el primer asentamiento español en la península. Después fue capital de las Californias hasta 1777.
+      en: Loreto was founded in 1697 and was the first Spanish settlement on the peninsula. Later it was the capital of the Californias until 1777.
+  # Wikipedia, «Ciudad Constitución»: farming of wheat, chickpea, cotton, asparagus, citrus and vegetables.
+  - id: bc_ciudad_constitucion
+    name: {es: Ciudad Constitución, en: Ciudad Constitución}
+    km: 145
+    goal: true
+    towns:
+      - [ciudad_insurgentes, Ciudad Insurgentes, -111.778, 25.264, 116, pueblo]   # est.
+      - [ciudad_constitucion, Ciudad Constitución, -111.658, 25.032, 145, farm_fields]
+    fact:
+      es: Alrededor de Ciudad Constitución se siembran trigo, garbanzo, algodón, espárragos y cítricos.
+      en: Around Ciudad Constitución they grow wheat, chickpeas, cotton, asparagus and citrus.
+  # Wikipedia, «La Paz, Baja California Sur»: capital of the state; whale-shark snorkeling is its main tourism draw.
+  - id: bc_la_paz
+    name: {es: La Paz, en: La Paz}
+    km: 215
+    towns:
+      - [el_centenario, El Centenario, -110.42, 24.105, 198, pueblo]   # est.; replaces «El Cien» (not found)
+      - [la_paz, La Paz, -110.311, 24.142, 215, sailboat]
+    fact:
+      es: La Paz es la capital de Baja California Sur, y una de sus atracciones es nadar con tiburones ballena.
+      en: La Paz is the capital of Baja California Sur, and one of its attractions is swimming with whale sharks.
+  # Wikipedia, «El Arco de Cabo San Lucas»: «It is here that the Pacific Ocean becomes the Gulf of California.»
+  - id: bc_los_cabos
+    name: {es: Los Cabos, en: Los Cabos}
+    km: 155
+    goal: true
+    towns:
+      - [todos_santos, Todos Santos, -110.225, 23.45, 82, pueblo]   # est.
+      - [los_cabos, Los Cabos, -109.915, 22.895, 155, sea_arch]
+    fact:
+      es: En El Arco de Cabo San Lucas, el océano Pacífico se convierte en el golfo de California.
+      en: At El Arco in Cabo San Lucas, the Pacific Ocean becomes the Gulf of California.
