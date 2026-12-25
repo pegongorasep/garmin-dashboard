@@ -81,3 +81,31 @@ def test_los_textos_dicen_caminar_y_quienes_ya_no_estan():
     assert 'sitio.viaje.esc_ya_x: "Todo lo que corras o camines' in es
     assert 'sitio.viaje.g_otros: "Quienes salieron o están en pausa"' in es
     assert i18n.t("grupos.salida_salio", "en", grupo="X") == "You left X."
+
+
+def test_la_ultima_persona_que_sale_borra_el_grupo_y_se_le_dice(web_ctx):
+    """Sim6 B4: the only member leaving deletes the group row, and the confirmation says so."""
+    m = Mundo(web_ctx)
+    for quien in ("Beto", "Carla"):
+        m.post(quien, f"/grupos/{m.gid}/salir")
+    m.post("Ana", f"/grupos/{m.gid}/salir")
+    with m.ctx.sesiones() as db:
+        assert db.get(Grupo, m.gid) is None
+        assert grupos.salidas_de(db, m.ids["Ana"], "es") == ["Saliste de Los Fieras. El grupo se quedó sin nadie y se borró."]
+        assert grupos.salidas_de(db, m.ids["Ana"], "en") == ["You left Los Fieras. The group was left with nobody and was deleted."]
+        assert grupos.salidas_de(db, m.ids["Carla"], "es") == ["Saliste de Los Fieras."]
+
+
+def test_borrar_la_cuenta_deja_una_linea_neutra_en_cada_grupo(web_ctx):
+    """Sim6 B4 (item 14): a deleted account leaves «Alguien salió del grupo» (no name: the account is gone) in the chat of each group that remains."""
+    from web import chat, cuenta
+    from web.modelos import ChatMensaje, Usuario
+    m = Mundo(web_ctx)
+    with m.ctx.sesiones() as db:
+        cuenta.borrar_cuenta(db, db.get(Usuario, m.ids["Carla"]))
+        lineas = [x for x in db.scalars(sa.select(ChatMensaje).where(ChatMensaje.grupo_id == m.gid, ChatMensaje.tipo == "auto"))]
+        assert [(x.autor_id, x.dato["tipo"]) for x in lineas] == [(None, "salio_cuenta")]
+        assert chat.texto_auto(lineas[0].dato, "es") == "Alguien salió del grupo"
+        assert chat.texto_auto(lineas[0].dato, "en") == "Someone left the group"
+    textos = [x["texto"] for x in m.cl["Ana"].get(f"/api/grupos/{m.gid}/chat").json()["mensajes"]]
+    assert "Alguien salió del grupo" in textos

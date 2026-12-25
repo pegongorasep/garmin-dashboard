@@ -144,7 +144,7 @@ class AvisoOculto(Base):
 
 class SalidaGrupo(Base):
     """Left or was removed from a group: what the person is told when they come back («Saliste de Familia» / «Ya no estás en Familia»).
-    `motivo`: salio | quitado. The name is copied (the group may be gone); it is shown for a few days and dies with the account."""
+    `motivo`: salio | salio_solo (the last member: the group was deleted) | quitado. The name is copied (the group may be gone); it is shown for a few days and dies with the account."""
     __tablename__ = "salidas_grupo"
     id: Mapped[int] = mapped_column(primary_key=True)
     usuario_id: Mapped[int] = mapped_column(sa.ForeignKey("usuarios.id"), index=True)

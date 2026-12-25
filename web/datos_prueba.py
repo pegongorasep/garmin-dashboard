@@ -261,7 +261,7 @@ def llenar(db: Session, u: Usuario, historial: str, partes: set, hoy: date, apel
 def reiniciar(db: Session, u: Usuario) -> None:
     """Como recién creada: borra todo lo suyo menos el correo y las sesiones abiertas (basta recargar). Hace commit."""
     uid = u.id
-    grupos.quitar_de_todos(db, uid)
+    grupos.quitar_de_todos(db, uid, aviso=False)
     viaje_estado.borrar_viaje(db, uid)
     db.execute(sa.delete(Coach).where(sa.or_(Coach.atleta_id == uid, Coach.coach_id == uid)))
     db.execute(sa.delete(Cambio).where(Cambio.atleta_id == uid))

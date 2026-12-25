@@ -91,7 +91,7 @@ def salidas_de(db: Session, usuario_id: int, idioma: str) -> list[str]:
     """The notices of the last `DIAS_SALIDA` days, newest first, as texts («Saliste de Familia», «Ya no estás en Familia»). Nothing else of the group."""
     filas = db.scalars(select(SalidaGrupo).where(SalidaGrupo.usuario_id == usuario_id, SalidaGrupo.creado >= ahora() - timedelta(days=DIAS_SALIDA))
                        .order_by(SalidaGrupo.id.desc())).all()
-    return [i18n.t("grupos.salida_" + f.motivo, idioma, grupo=f.grupo_nombre) for f in filas if f.motivo in ("salio", "quitado")]
+    return [i18n.t("grupos.salida_" + f.motivo, idioma, grupo=f.grupo_nombre) for f in filas if f.motivo in ("salio", "salio_solo", "quitado")]
 
 
 def _salir(db: Session, grupo_id: int, usuario_id: int, linea: bool = False, motivo: str | None = None) -> None:
@@ -121,10 +121,12 @@ def _salir(db: Session, grupo_id: int, usuario_id: int, linea: bool = False, mot
     db.execute(sa.update(Grupo).where(Grupo.id == grupo_id, Grupo.creado_por == usuario_id).values(creado_por=None))
 
 
-def quitar_de_todos(db: Session, usuario_id: int) -> None:
+def quitar_de_todos(db: Session, usuario_id: int, aviso: bool = True) -> None:
     """Para borrar la cuenta: sale de todos sus grupos y no deja referencias."""
     for gid in db.scalars(select(MiembroGrupo.grupo_id).where(MiembroGrupo.usuario_id == usuario_id)).all():
         _salir(db, gid, usuario_id)
+        if aviso and db.get(Grupo, gid) is not None:   # the group goes on: neutral line, the account (and its name) is gone
+            db.add(ChatMensaje(grupo_id=gid, autor_id=None, tipo="auto", dato={"tipo": "salio_cuenta"}))
     invitaciones_persona.borrar_de_persona(db, usuario_id)
     db.execute(sa.delete(ReaccionActividad).where(sa.or_(ReaccionActividad.de_id == usuario_id, ReaccionActividad.dueno_id == usuario_id)))
     db.execute(sa.delete(Comentario).where(sa.or_(Comentario.autor_id == usuario_id, Comentario.dueno_id == usuario_id)))
@@ -559,7 +561,8 @@ def salir(gid: int, request: Request, form=Depends(formulario), usuario=Depends(
         return sin_sesion()
     if propio(request, usuario, db, gid) is None:
         return Response(status_code=404)
-    _salir(db, gid, usuario.id, linea=True, motivo="salio")
+    ultima = db.scalar(select(sa.func.count()).select_from(MiembroGrupo).where(MiembroGrupo.grupo_id == gid)) == 1
+    _salir(db, gid, usuario.id, linea=True, motivo="salio_solo" if ultima else "salio")   # the last one out deletes the group: the notice says so
     db.commit()
     return RedirectResponse("/grupos", 303)
 

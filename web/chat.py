@@ -31,7 +31,7 @@ MAX_POR_MINUTO = 20
 MAX_FOTOS_DIA = 30       # fotos por persona en 24 h (cuentan aunque luego las borre)
 VISTO_CADA_S = 15        # cada cuánto el sondeo renueva `chat_leido.visto` (sin push a quien lo tuvo abierto hace < 30 s); `fuera=1` lo pone en nulo y la siguiente pregunta lo escribe de inmediato
 TIPOS_AUTO = ("corrida", "caminata", "ciudad", "llegada", "semana", "plan", "carrera", "record", "premio", "entro", "salio", "admin", "ruta", "ruta_auto",
-              "crece", "fijo", "volvio", "renombro")
+              "crece", "fijo", "volvio", "renombro", "salio_cuenta")   # «salio_cuenta»: an account was deleted (no author, no name)
 _SIN_AUTOR = ("ciudad", "llegada", "ruta_auto")   # avisos del grupo entero: no necesitan nombre
 MEMBRESIA = ("entro", "volvio", "renombro", "salio", "admin", "ruta", "crece", "fijo")   # «crece»/«fijo»: the trip grew with the person who joined / no longer changes. «ruta»: who chose the group route. Also who joined, left or became admin: about the group, not about activities (no sharing needed)
 
@@ -77,7 +77,7 @@ def texto_auto(dato, idioma: str, nombre: str | None = None) -> str | None:
     if not isinstance(dato, dict) or dato.get("tipo") not in TIPOS_AUTO:
         return None
     tipo = dato["tipo"]
-    if tipo not in _SIN_AUTOR and not nombre:
+    if tipo not in _SIN_AUTOR and tipo != "salio_cuenta" and not nombre:
         return None
     vars = {"nombre": nombre or ""}
     seg = dato.get("tiempo_s")
