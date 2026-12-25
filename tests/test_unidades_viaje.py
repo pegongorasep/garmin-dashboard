@@ -126,3 +126,10 @@ def test_texts_that_carry_a_distance_never_hard_code_km():
         con_u = {k: v for k, v in cat.items() if isinstance(v, str) and "{u}" in v and k.split(".")[0] in ("viaje", "notif", "chat", "monito", "sitio")}
         assert len(con_u) > 60
         assert [k for k, v in con_u.items() if re.search(r"(?<![{\w])km\b", v)] == [], idioma
+
+
+def test_sim6_b2_settings_and_leave_group_texts_name_the_readers_unit():
+    from dashboard import i18n
+    with i18n.usar_unidad("mi"):
+        assert "(mi and time)" in i18n.t("aj.comp_a", "en") and "your mi stay" in i18n.t("grupos.salir_conf", "en", nombre="G")
+    assert "(km y tiempo)" in i18n.t("aj.comp_a", "es") and "tus km se quedan" in i18n.t("grupos.salir_conf", "es", nombre="G")

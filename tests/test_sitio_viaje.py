@@ -1776,3 +1776,9 @@ console.log(JSON.stringify({ antes, despues: foto(), clases, textos, tapada, lib
     assert r["antes"] == r["despues"]   # looking at a closed level never changes the structure
     assert r["clases"][2] == "v-ruta bloqueada" and r["clases"][0] == "v-ruta"
     assert r["textos"][1] == 'nivel_km{"n":2,"km":40}' and r["tapada"] is True and r["libre"] is False
+
+
+def test_sim6_b2_map_stop_labels_use_the_readers_unit():
+    """Sim6 B2 #8: «Dzibilchaltún · 15» was a bare km number for a miles reader; the label converts and names the unit."""
+    fuente = (SITE / "viaje_mapa.js").read_text(encoding="utf-8")
+    assert "` · ${k}`" not in fuente and "U.dist(k, 1)" in fuente and "U.label()" in fuente
