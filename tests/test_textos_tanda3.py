@@ -11,6 +11,7 @@ def test_arrival_share_says_the_rest_counts_toward_the_next_trip():
     assert "próximo viaje" in es and "next trip" in en and "{km}" in es and "{km}" in en
     es, en = _ambos("sitio.viaje.parte_incluye")
     assert "antes de empezar este viaje" in es and "just before this trip began" in en
+    assert "caminaste" not in es and "walked" not in en   # runners see it too: it says «hiciste», not «caminaste»
 
 
 def test_group_invitation_is_not_only_about_walking():
