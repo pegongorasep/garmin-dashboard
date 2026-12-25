@@ -90,7 +90,8 @@ function tarjetaEstaSemana(d, s) {
  *  Closed by default, so nothing changes height until it is opened. */
 function glosarioSemana() {
   const conFc = ui().tiene_fc !== false;   // Python: false when no activity has heart rate (the zone and lpm lines would mean nothing)
-  const terminos = ["z2", "calidad", "descarga", "lpm", "carga"].filter((t) => conFc || !["z2", "lpm"].includes(t));
+  // without heart rate «Z2» still names every easy session: it is explained by feel, and only the lpm line goes
+  const terminos = [conFc ? "z2" : "z2_sin", "calidad", "descarga", "lpm", "carga"].filter((t) => conFc || t !== "lpm");
   const lineas = terminos.map((t) => h("p", { class: "nota" }, T(`sitio.glos.${t}`)));
   return DS.desplegable({ titulo: T("sitio.glos.titulo"), liga: true }, ...lineas);
 }

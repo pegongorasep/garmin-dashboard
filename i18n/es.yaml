@@ -904,6 +904,7 @@ sitio.gc.ritmo_vacio: "Aún no hay corridas al aire libre con el trote en Z2 en 
 sitio.gc.trotaste: " (trotaste a {v} lpm)"
 sitio.glos.titulo: "¿Qué significa?"
 sitio.glos.z2: "Z2: tu zona de pulso suave. Corres lo bastante tranquilo para platicar; es la base de casi todo tu plan."
+sitio.glos.z2_sin: "Z2: correr suave, a un ritmo en el que puedes platicar sin jadear; es la base de casi todo tu plan."
 sitio.glos.calidad: "Calidad: la sesión más intensa de la semana (tramos rápidos o de ritmo fuerte, con calentamiento y enfriamiento)."
 sitio.glos.descarga: "Descarga: una semana más ligera a propósito para que el cuerpo asimile lo trabajado. No es un retroceso."
 sitio.glos.lpm: "lpm: latidos por minuto, tu frecuencia cardiaca. Las zonas se miden con ella."

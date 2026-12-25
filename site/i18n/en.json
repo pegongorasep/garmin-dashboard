@@ -359,6 +359,7 @@
 "sitio.glos.lpm": "bpm (lpm): beats per minute, your heart rate. The zones are measured with it.",
 "sitio.glos.titulo": "What does it mean?",
 "sitio.glos.z2": "Z2: your easy heart-rate zone. You run slowly enough to chat; it is the base of most of your plan.",
+"sitio.glos.z2_sin": "Z2: easy running, at a pace where you can chat without gasping; it is the base of most of your plan.",
 "sitio.gr.adherencia": "{pct} % of sessions in the last 4 weeks",
 "sitio.gr.administrar": "Manage",
 "sitio.gr.ajustes_invitar": "Group settings · Invite",

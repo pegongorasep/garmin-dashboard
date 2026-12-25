@@ -359,6 +359,7 @@
 "sitio.glos.lpm": "lpm: latidos por minuto, tu frecuencia cardiaca. Las zonas se miden con ella.",
 "sitio.glos.titulo": "¿Qué significa?",
 "sitio.glos.z2": "Z2: tu zona de pulso suave. Corres lo bastante tranquilo para platicar; es la base de casi todo tu plan.",
+"sitio.glos.z2_sin": "Z2: correr suave, a un ritmo en el que puedes platicar sin jadear; es la base de casi todo tu plan.",
 "sitio.gr.adherencia": "{pct} % de sesiones en las últimas 4 semanas",
 "sitio.gr.administrar": "Administrar",
 "sitio.gr.ajustes_invitar": "Ajustes del grupo · Invitar",
