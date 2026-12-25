@@ -29,3 +29,7 @@ def test_no_double_period_or_bang_period():
 
 def test_the_group_card_label_uses_it():
     assert "frases([grande ? grande.textContent : titulo, falta, ...avisos, km, T(abrir)])" in (SITE / "app.js").read_text(encoding="utf-8")
+
+
+def test_unchosen_pet_in_a_festejo_row_draws_a_paw_not_the_star():
+    assert "_mascota$/.test" in (SITE / "celebraciones.js").read_text(encoding="utf-8")
