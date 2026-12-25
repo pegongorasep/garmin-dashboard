@@ -151,9 +151,10 @@ const MONITO = (() => {
       verBailar.style.visibility = (d.bailes || []).some((b) => b.estado === "elegido") ? "visible" : "hidden";
       baileRow.replaceChildren(...(d.bailes || []).map((b) => {
         const cand = b.estado === "candado";
+        const libre = b.estado === "libre";   // won and not chosen: says how to use it instead of an empty card
         const boton = h("button", { type: "button", class: "mm-baile-b" + (cand ? " cand" : ""), "data-nivel": String(b.nivel), "aria-pressed": b.estado === "elegido" ? "true" : "false", onclick: () => tocaBaile(b) },
           h("span", { class: "mm-baile-n" }, h("b", {}, b.nombre), cand ? h("span", { class: "mm-candado-c", role: "img", "aria-label": T("sitio.monito.candado") }) : null),
-          h("span", { class: "mm-baile-f" + (b.estado === "libre" ? " libre" : "") }, b.estado === "libre" ? T("sitio.monito.baile_libre") : b.falta || ""),
+          h("span", { class: "mm-baile-f" + (libre ? " libre" : "") }, libre ? T("sitio.monito.baile_libre") : b.falta || ""),
           h("span", { class: "mm-baile-e" }, b.estado === "elegido" ? T("sitio.monito.baile_elegido") : ""));
         const c = boton.querySelector(".mm-candado-c"); if (c) c.innerHTML = CANDADO;
         return boton;

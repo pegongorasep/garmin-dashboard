@@ -116,7 +116,7 @@ def test_sim6_b4_pet_pick_returns_to_the_scene_and_a_free_dance_card_has_a_hint(
     fuente = (SITE / "vista_monito.js").read_text(encoding="utf-8")
     elegir = fuente.split('enviar("/api/monito/mascota"')[1].split("} catch")[0]
     assert "window.scrollTo(0, 0)" in elegir   # the chooser card disappears: the page must not stay scrolled mid-height
-    assert 'b.estado === "libre" ? T("sitio.monito.baile_libre")' in fuente   # the won, unchosen dance said nothing
+    assert 'libre ? T("sitio.monito.baile_libre")' in fuente   # the won, unchosen dance said nothing
     assert "sitio.monito.baile_libre" in (SITE.parent / "i18n" / "es.yaml").read_text(encoding="utf-8")
 
 
