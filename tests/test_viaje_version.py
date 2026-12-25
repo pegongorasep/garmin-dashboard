@@ -501,3 +501,15 @@ def test_zone_finished_text_names_the_next_zone_and_its_first_route():
     assert viaje.texto_zona_terminada(request, "yucatan", pais, en, set(), True) is None   # the zone is not finished: nothing to say
     assert viaje.texto_zona_terminada(request, "yucatan", pais, en, {"a"}, False).startswith("Terminaste Yucatán")
     assert viaje_estado.primera_pendiente(rutas["holanda"])["id"] == "y"
+
+
+def test_proxima_ruta_shortest_picks_the_shortest_pending_route_not_the_recommended_one():
+    """Sim6 F1: a slow family was auto-started on 100-120 km routes; `corta` takes the shortest pending one (still 2x the km carried)."""
+    from web.viaje_estado import proxima_ruta
+    rutas = {"yucatan": [{"id": "a", "km": 30}, {"id": "b", "km": 100}, {"id": "c", "km": 120}, {"id": "d", "km": 40}]}
+    en = lambda p: rutas.get(p, [])   # noqa: E731
+    assert proxima_ruta("yucatan", en, set(), 20.0)[1] == "c"   # today's rule: closest to 6 weeks at 20 km/week
+    assert proxima_ruta("yucatan", en, set(), 20.0, corta=True) == ("yucatan", "a")
+    assert proxima_ruta("yucatan", en, {"a"}, 20.0, corta=True) == ("yucatan", "d")   # the done one is skipped
+    assert proxima_ruta("yucatan", en, set(), 20.0, 18.0, corta=True) == ("yucatan", "d")   # 30 km is under 2x the 18 km carried
+    assert proxima_ruta("yucatan", en, {"a", "b", "c", "d"}, 20.0, corta=True) == ("yucatan", "a")   # all done: the shortest overall

@@ -558,7 +558,7 @@ def auto_iniciar(db: Session, grupo_id: int, hoy: date) -> bool:
                  if f >= desde_lunes)
     abiertos = viaje_niveles.abiertos(db, grupo_id=grupo_id)   # only a level the group has open can start by itself
     pais, ruta = proxima_ruta(viaje.pais, lambda p: viaje_niveles.solo_abiertas(_rutas_del_pais(p, "es", caminar, max(1, len(d.miembros))), abiertos),
-                              hechas, ritmo, traido)
+                              hechas, ritmo, traido, corta=True)
     try:
         elegir(db, grupo_id, pais, ruta, hoy)
     except ValueError:

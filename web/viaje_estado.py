@@ -302,29 +302,32 @@ def elegir(db: Session, usuario: Usuario, ruta: str, hoy: date, sentido: str = "
     return None
 
 
-def _para_auto(rutas: list, ritmo: float, traido: float) -> str:
+def _para_auto(rutas: list, ritmo: float, traido: float, corta: bool = False) -> str:
     """The route to auto-start among `rutas` (all pending): the recommended one among those at least twice as long as the km carried in (so the
     trip starts at 50 % or less and one walk never completes it); with none that long, the longest."""
     from .viaje import SEMANAS_META
     largas = [r for r in rutas if r["km"] >= 2 * traido]
     if largas:
-        return v.recomendada(largas, ritmo, SEMANAS_META)
+        return min(largas, key=lambda r: r["km"])["id"] if corta else v.recomendada(largas, ritmo, SEMANAS_META)
     return max(rutas, key=lambda r: r["km"])["id"]
 
 
-def proxima_ruta(pais_id: str, rutas_en, hechas: set, ritmo: float, traido: float = 0.0) -> tuple[str, str]:
+def proxima_ruta(pais_id: str, rutas_en, hechas: set, ritmo: float, traido: float = 0.0, corta: bool = False) -> tuple[str, str]:
     """(country, route id) the system starts for someone who did not choose: among the routes not done in the same country, those at least twice
     as long as the km that would be carried (`traido`) and, of those, the one the picker marks «Recomendada» (none that long: the longest
     pending one); with none pending, the next country's routes under the same rule (the last country repeats its recommendation).
+    `corta` (group trips): the SHORTEST of those instead of the recommended one (a slow group never gets a route that takes months).
     `rutas_en`: callable returning the routes of a country in the right version."""
     from .viaje import SEMANAS_META
     pendientes = [r for r in rutas_en(pais_id) if r["id"] not in hechas]
     if pendientes:
-        return pais_id, _para_auto(pendientes, ritmo, traido)
+        return pais_id, _para_auto(pendientes, ritmo, traido, corta)
     otra = siguiente_zona(pais_id, rutas_en, hechas)
     if otra is not None:
-        return otra[0], _para_auto(otra[1], ritmo, traido)
+        return otra[0], _para_auto(otra[1], ritmo, traido, corta)
     rutas = rutas_en(pais_id)
+    if corta:
+        return pais_id, min(rutas, key=lambda r: r["km"])["id"]
     return pais_id, v.recomendada(rutas, ritmo, SEMANAS_META)
 
 
