@@ -172,3 +172,22 @@ def test_bj9e_while_you_were_away_never_counts_km_from_before_joining(web_ctx):
     assert "mientras" not in m.cl["Carla"].get("/data.json").json()["ui"]
     m.corre("Beto", 25, 9.0)
     assert m.cl["Carla"].get("/data.json").json()["ui"]["mientras"]["filas"] == ["Los Fieras avanzó 9 km"]
+
+
+def test_bj3_the_passport_of_a_person_with_the_switch_off_shows_the_baja_stamps_won_with_a_group(m, web_ctx):
+    empezar(m)
+    m.corre("Carla", 21, 120)   # Carla has the personal switch off
+    m.dia(21)
+    api(m)
+    pas = m.cl["Carla"].get("/api/viaje").json()["pasaporte"]
+    baja = next(h for h in pas["hojas"] if h["pais"] == ZONA)
+    ganados = [s for s in baja["sellos"] if s["hecho"]]
+    assert [s["ruta"] for s in ganados] == ["bc_ensenada"] and pas["total"] == 1
+    assert "credencial" in baja   # the album that comes with the sheet
+    assert m.cl["Carla"].get("/api/viaje").json().get("orden") is None   # nothing else of Baja shows to her
+
+
+def test_bj3_without_a_stamp_of_an_ordered_trip_the_switch_off_passport_has_no_baja_sheet(web_ctx):
+    from ayudas import listo
+    _, cl = listo(web_ctx, "bj3@x.com", con_plan=False)
+    assert ZONA not in [h["pais"] for h in cl.get("/api/viaje").json()["pasaporte"]["hojas"]]

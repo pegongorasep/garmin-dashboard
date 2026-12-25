@@ -330,10 +330,14 @@ def _sello_oro(request: Request, pais: dict, hecho: bool) -> dict:
             "por_ganar": False, "escenas": {}, "escenas_regreso": {}}
 
 
-def zonas_del_pasaporte(usuario: Usuario) -> tuple:
-    """The zones with a page in the passport of this person: the zones of `PAISES` and, with the switch on, the ordered trips."""
+def zonas_del_pasaporte(usuario: Usuario, db: Session | None = None) -> tuple:
+    """The zones with a page in the passport of this person: the zones of `PAISES` and, with the switch on, the ordered trips. With the switch
+    off, `db` adds the ordered trips of which the person already has a stamp (won with a group): the one thing the switch does not hide."""
     from . import viajes_en_orden
-    return (*datos_viaje.PAISES, *(orden.TRIPS if viajes_en_orden.persona_lo_tiene(usuario) else ()))
+    if viajes_en_orden.persona_lo_tiene(usuario):
+        return (*datos_viaje.PAISES, *orden.TRIPS)
+    ganadas = set(db.scalars(select(Sello.pais).where(Sello.usuario_id == usuario.id, Sello.pais.in_(orden.TRIPS), Sello.idas >= 1))) if db is not None else set()
+    return (*datos_viaje.PAISES, *(z for z in orden.TRIPS if z in ganadas))
 
 
 def pasaporte(db: Session, request: Request, usuario: Usuario, *, hoy: date, inscritas: set, de_regreso: set, viste: dict | None = None, completas: set | None = None) -> dict:
@@ -360,7 +364,7 @@ def pasaporte(db: Session, request: Request, usuario: Usuario, *, hoy: date, ins
     for gid, ruta_id, km_ruta in db.execute(select(Viaje.grupo_id, ViajeTramo.ruta, ViajeTramo.km_ruta).join(Viaje, Viaje.id == ViajeTramo.viaje_id).where(
             ViajeTramo.usuario_id == usuario.id, Viaje.grupo_id.is_not(None), ViajeTramo.km_ruta.is_not(None)).order_by(ViajeTramo.id)):
         km_de_grupo[(f"g{gid}", ruta_id)] = km_ruta
-    for pid in zonas_del_pasaporte(usuario):
+    for pid in zonas_del_pasaporte(usuario, db):
         pais = datos_viaje.cargar(pid, idioma)
         propios = {f.ruta: f for f in filas if f.pais == pid and f.clave == "p"}
         slots = [_sello(request, pais, r, r["id"], propios.get(r["id"]), hoy, inscrita=r["id"] in inscritas,
@@ -413,7 +417,7 @@ def pasaporte(db: Session, request: Request, usuario: Usuario, *, hoy: date, ins
             extra = {"credencial": _album(db, request, usuario, pid, pais, fechas)}
         hojas.append({"pais": pid, "nombre": pais["nombre"], "variante": pais["variante"], "cuenta": _t(request, "viaje.pas_cuenta_destinos", n=hechos, m=total), "completo": pid in completas, "sellos": slots, "oro": _sello_oro(request, pais, pid in con_oro), **extra})
         todos += [x for x in slots if x["hecho"]]
-    en_orden = [f"{f.pais}/{f.ruta}/{f.clave}" for f in filas if f.pais in zonas_del_pasaporte(usuario)]
+    en_orden = [f"{f.pais}/{f.ruta}/{f.clave}" for f in filas if f.pais in zonas_del_pasaporte(usuario, db)]
     return {"total": len(todos),
             "texto_total": (_t(request, "viaje.pas_total_grupo", n=len(todos), g=sum(1 for x in todos if x.get("grupo"))) if any(x.get("grupo") for x in todos)
                             else _t(request, "viaje.pas_total_uno" if len(todos) == 1 else "viaje.pas_total", n=len(todos))),
