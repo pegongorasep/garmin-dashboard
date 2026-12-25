@@ -42,3 +42,19 @@ def test_the_faded_edge_never_shows_the_page_behind_the_fixed_bars():
     css = (SITE / "componentes.css").read_text()
     rule = re.search(r"#barras-fijas \{([^}]*)\}", css).group(1)
     assert "background: var(--page)" in rule
+
+
+@con_node
+def test_tapping_a_card_does_not_recentre_the_strip_but_painting_does():
+    r = _node("""
+Nodo.prototype.replaceChildren = function (...x) { this.hijos = x; };
+const pedidos = [];
+Nodo.prototype.scrollIntoView = function (o) { pedidos.push(o.inline); };
+Nodo.prototype.addEventListener = function (tipo, f) { if (tipo === "click") this.alTocar = f; };
+const items = ["a", "b"].map((id) => ({ id, titulo: id, linea: "", caras: [], mas: 0 }));
+const caja = DS.selectorGrupos({ items, actual: "a", etiqueta: "x", onCambio() {} });
+const painted = pedidos.splice(0);
+caja.hijos.find((c) => c.attrs["data-id"] === "b").alTocar();
+console.log(JSON.stringify([painted, pedidos]));
+""")
+    assert r == [["center"], ["nearest"]]
