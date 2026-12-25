@@ -1,6 +1,6 @@
 """Sim6 B6: a walking group that changes route can pick every route the chooser OFFERS (same country or another), and keeps its walking version."""
 from ayudas import listo
-from test_viaje_version import SUF, grupo_de, token
+from test_viaje_version import grupo_de, token
 
 
 def _elegir_lo_ofrecido(cl, gid, pais_visto):
