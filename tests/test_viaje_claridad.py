@@ -109,3 +109,11 @@ def test_borrar_la_cuenta_deja_una_linea_neutra_en_cada_grupo(web_ctx):
         assert chat.texto_auto(lineas[0].dato, "en") == "Someone left the group"
     textos = [x["texto"] for x in m.cl["Ana"].get(f"/api/grupos/{m.gid}/chat").json()["mensajes"]]
     assert "Alguien salió del grupo" in textos
+
+
+def test_sim6_b7_the_admins_name_keeps_its_capital_after_the_greeting():
+    """After «Teresa, » the headline goes in lower case, but not when it starts with the admin's NAME («Yolanda todavía no elige ruta»)."""
+    for idioma, texto in (("es", "Yolanda Canul todavía no elige ruta"), ("en", "Yolanda Canul has not picked a route yet")):
+        t = viajes_orden.titular("sin_ruta", None, idioma, "km", False, False, "Yolanda Canul")
+        assert t["pre"] == texto and t["pre_n"] == texto
+    assert viajes_orden.titular("sin_ruta", None, "es", "km", False, False)["pre_n"] == "el grupo aún no tiene ruta"

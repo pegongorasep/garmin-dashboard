@@ -1306,6 +1306,7 @@
 "sitio.viaje.fallo": "No se pudo guardar. Intenta otra vez.",
 "sitio.viaje.fister_leyenda": "Recuerdo de la app. La Fisterrana oficial se pide en Fisterra o Muxía.",
 "sitio.viaje.fister_t": "FISTERRANA",
+"sitio.viaje.g_abandonar_no_pasa": "Lo que llevan en esta ruta ({km} {u}) no pasa a la siguiente.",
 "sitio.viaje.g_abandonar_x": "Lo que lleva avanzado el grupo se guarda: si vuelven a esta ruta, siguen donde iban. El grupo se queda sin ruta hasta que escojas una, y lo que corran o caminen mientras tanto no cuenta.",
 "sitio.viaje.g_abrir": "Abrir el viaje del grupo",
 "sitio.viaje.g_cambiar_quien": "Solo quien administra el grupo puede cambiar de ruta, durante la primera semana.",

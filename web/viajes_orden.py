@@ -179,7 +179,8 @@ def titular(estado: str, tarjeta: dict | None, idioma: str = "es", unidad: str =
         if admin_nombre:
             clave = "g_sin_ruta_de"
     pre = i18n.t(f"viaje.titular.{clave}", idioma, nombre=admin_nombre or "")
-    return {"etiqueta": i18n.t(et, idioma), "pre": pre, "pre_n": _minuscula(pre)}
+    # «Yolanda todavía no elige ruta» starts with a NAME: lowering its first letter would write «Teresa, yolanda todavía…»
+    return {"etiqueta": i18n.t(et, idioma), "pre": pre, "pre_n": pre if clave == "g_sin_ruta_de" else _minuscula(pre)}
 
 
 def linea_grupo(estado: str, tarjeta: dict | None, idioma: str = "es", propio: bool = False) -> str:

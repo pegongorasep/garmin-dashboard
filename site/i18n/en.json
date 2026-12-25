@@ -1306,6 +1306,7 @@
 "sitio.viaje.fallo": "Couldn't save. Try again.",
 "sitio.viaje.fister_leyenda": "A keepsake from the app. The official Fisterrana is requested in Fisterra or Muxía.",
 "sitio.viaje.fister_t": "FISTERRANA",
+"sitio.viaje.g_abandonar_no_pasa": "What the group has on this route ({km} {u}) does not carry over to the next one.",
 "sitio.viaje.g_abandonar_x": "The group's progress is saved: if you come back to this route, you pick up where you left off. The group will have no route until you pick one, and what you all run or walk in the meantime does not count.",
 "sitio.viaje.g_abrir": "Open the group trip",
 "sitio.viaje.g_cambiar_quien": "Only the group admin can change the route, during the first week.",
