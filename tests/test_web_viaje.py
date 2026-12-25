@@ -420,10 +420,10 @@ def test_pasaporte_sello_hecho_con_fecha_y_sello_de_grupo_y_ruta_perdida(web_ctx
     por = {(x["ruta"], x["grupo"]): x for x in hoja["sellos"]}
     prog = por[("progreso", False)]
     assert prog["hecho"] and prog["fecha"] == "25 nov 2026" and prog["detalle"] == "Progreso: 30 km. Lo ganaste el 25 nov 2026." and prog["dibujo"]
-    assert prog["cuentas"] == "1 ida · 0 vueltas"
+    assert prog["cuentas"] == "Hecha 1 vez"
     bac = por[("bacalar", True)]
     assert bac["grupo_nombre"] == "Los del domingo" and bac["km"] == 100 and "con Los del domingo" in bac["detalle"] and bac["dibujo"]
-    assert bac["cuentas"] == "1 ida · 0 vueltas"
+    assert bac["cuentas"] == "Hecha 1 vez"
     viejo = por[("ruta_vieja", True)]
     assert viejo["hecho"] and viejo["dibujo"] == "" and viejo["nombre"] == "ruta_vieja" and viejo["km"] == 0
     assert por[("fantasma", False)]["hecho"]
@@ -440,7 +440,7 @@ def test_pasaporte_en_ingles_y_otra_persona_no_ve_mis_sellos(web_ctx):
     x = cl.get("/api/viaje").json()["pasaporte"]
     assert x["texto_total"] == "1 stamp" and x["hojas"][0]["sellos"][0]["fecha"] == "Nov 25, 2026"
     assert x["hojas"][0]["sellos"][0]["detalle"] == "Progreso: 30 km. You earned it on Nov 25, 2026."
-    assert x["hojas"][0]["sellos"][0]["cuentas"] == "1 trip there · 0 trips back"
+    assert x["hojas"][0]["sellos"][0]["cuentas"] == "Done once"
     _, otro = listo(web_ctx, "b@x.com")
     assert otro.get("/api/viaje").json()["pasaporte"]["total"] == 0
 
@@ -743,16 +743,16 @@ def test_sello_dorado_numero_y_cuentas(web_ctx):
     hojas = cl.get("/api/viaje").json()["pasaporte"]["hojas"]
     por = {x["ruta"]: (x["dorado"], x["numero"], x["cuentas"]) for h in hojas for x in h["sellos"] if x["hecho"]}
     assert all("20 nov 2026" in x["detalle"] for h in hojas for x in h["sellos"] if x["hecho"])
-    assert por == {"progreso": (False, None, "1 ida · 0 vueltas"), "izamal": (False, 5, "5 idas · 0 vueltas"),
-                   "chichen": (True, None, "5 idas · 1 vuelta"), "campeche": (True, 3, "5 idas · 3 vueltas"),
-                   "cancun": (True, None, "1 ida · 2 vueltas"), "vuelta": (False, None, "Completada 1 vez"),
+    assert por == {"progreso": (False, None, "Hecha 1 vez"), "izamal": (False, 5, "Hecha 5 veces"),
+                   "chichen": (True, None, "5 de ida · 1 de regreso"), "campeche": (True, 3, "5 de ida · 3 de regreso"),
+                   "cancun": (True, None, "1 de ida · 2 de regreso"), "vuelta": (False, None, "Completada 1 vez"),
                    "vuelta_holanda": (False, 3, "Completada 3 veces")}
     falta = [x for x in hojas[1]["sellos"] if not x["hecho"]][0]
     assert (falta["idas"], falta["regresos"], falta["dorado"], falta["numero"]) == (0, 0, False, None)
     assert "termina la ruta" in falta["detalle"] and falta["cuentas"] == ""
     cl.cookies.set("idioma", "en")
     en = {x["ruta"]: x["cuentas"] for h in cl.get("/api/viaje").json()["pasaporte"]["hojas"] for x in h["sellos"] if x["hecho"]}
-    assert en["chichen"] == "5 trips there · 1 trip back" and en["vuelta"] == "Completed once"
+    assert en["chichen"] == "5 there · 1 back" and en["vuelta"] == "Completed once"
 
 
 def test_migracion_0032_cuenta_las_idas_y_baja(tmp_path):

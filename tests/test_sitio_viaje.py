@@ -703,7 +703,7 @@ console.log(JSON.stringify([s({}), s({ numero: null, dorado: false }), s({ numer
 @con_node
 def test_tocar_un_sello_dice_nombre_fecha_y_cuentas():
     r = _escenario(PASAPORTE + """
-const q = { ...a, detalle: "Progreso: 35 km.", cuentas: "2 idas · 0 vueltas" };
+const q = { ...a, detalle: "Progreso: 35 km.", cuentas: "Hecha 2 veces" };
 const e = libro([q.id, b.id], [{ pais: "yucatan", nombre: "Yucatán", cuenta: "", sellos: [q] },
   { pais: "holanda", nombre: "Holanda", cuenta: "", sellos: [b] }]);
 abrir();
@@ -714,8 +714,8 @@ const con = dice();
 raiz.querySelectorAll(".p-slot")[1].toca("click");
 console.log(JSON.stringify({ etiquetas, con, sin: dice() }));
 """)
-    assert r["etiquetas"] == ["Progreso: 35 km. 2 idas · 0 vueltas", "Gouda"]
-    assert r["con"] == [["p-dice", "Progreso: 35 km."], ["p-cuentas", "2 idas · 0 vueltas"]] and r["sin"] == [["p-dice", "Gouda"]]
+    assert r["etiquetas"] == ["Progreso: 35 km. Hecha 2 veces", "Gouda"]
+    assert r["con"] == [["p-dice", "Progreso: 35 km."], ["p-cuentas", "Hecha 2 veces"]] and r["sin"] == [["p-dice", "Gouda"]]
 
 
 @con_node

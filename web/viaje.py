@@ -176,6 +176,8 @@ def _veces(request: Request, ruta: dict | None, pais: dict, idas: int, regresos:
     numero = min(idas, regresos) if dorado else idas
     if completa:
         cuentas = _t(request, "viaje.sello_completada_una" if idas == 1 else "viaje.sello_completada", n=idas)
+    elif regresos == 0:   # only the way there: «Hecha 3 veces» (nobody understood «3 idas · 0 vueltas»)
+        cuentas = _t(request, "viaje.sello_hecha_una" if idas == 1 else "viaje.sello_hecha", n=idas)
     else:
         cuentas = _t(request, "viaje.sello_veces", idas=_t(request, "viaje.sello_ida" if idas == 1 else "viaje.sello_idas", n=idas),
                      vueltas=_t(request, "viaje.sello_vuelta" if regresos == 1 else "viaje.sello_vueltas", n=regresos))
