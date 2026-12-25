@@ -231,8 +231,8 @@ const U = (() => {
       const r = Math.abs(valor) >= 10 ? Math.round(valor) : Math.round(valor * 10) / 10;
       return fmt(r, r % 1 ? 1 : 0);
     },
-    /** A trip total as text: whole km (50), a decimal in miles (31.1). */
-    total: (km) => fmt(km === null || km === undefined || !mi() ? km : Math.round((km / KM_PER_MI) * 10) / 10, mi() ? 1 : 0),
+    /** A trip total as text, with the same rule as `cuanto`: whole from 10 on (278 mi), one decimal below (6.2 mi). */
+    total: (km) => U.cuanto(km),
     paceLabel: () => `/${unit()}`,
     speedLabel: () => (mi() ? "mph" : "km/h"),
   };
