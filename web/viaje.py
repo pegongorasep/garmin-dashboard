@@ -183,7 +183,8 @@ def _veces(request: Request, ruta: dict | None, pais: dict, idas: int, regresos:
 
 
 def _sello(request: Request, pais: dict, ruta: dict | None, ruta_id: str, fila: Sello | None, hoy: date, *, grupo: bool = False,
-           inscrita: bool = False, con_regreso: bool = False, viste: dict | None = None, km_hecho: float | None = None) -> dict:
+           inscrita: bool = False, con_regreso: bool = False, viste: dict | None = None, km_hecho: float | None = None,
+           nombre_grupo: str | None = None) -> dict:
     """Un hueco del pasaporte. `ruta` es None si la ruta ya no está en el yaml (el sello se conserva igual, sin dibujo). Sin `fila`
     es un hueco pendiente: `candado` o, si ya se inscribió a la ruta, `en_camino`. La fecha sale formateada: solo la ve la propia persona."""
     nombre = ruta["nombre"] if ruta else ruta_id
@@ -191,7 +192,7 @@ def _sello(request: Request, pais: dict, ruta: dict | None, ruta_id: str, fila: 
     hecho = fila is not None
     if hecho and km_hecho:
         km = km_hecho   # a group stamp says the length of the trip the group really did (km per person x people), not the catalog route
-    grupo_nombre = (fila.grupo_nombre or "") if fila is not None and grupo else ""
+    grupo_nombre = (nombre_grupo or fila.grupo_nombre or "") if fila is not None and grupo else ""   # the group's current name wins over the copy
     fecha = _fecha(request, fila.fecha) if hecho else ""
     if not hecho:
         detalle = _t(request, "viaje.sello_falta", ruta=nombre, km=_num(km))
@@ -304,6 +305,8 @@ def pasaporte(db: Session, request: Request, usuario: Usuario, *, hoy: date, ins
                           .join(Viaje, Viaje.grupo_id == Grupo.id)
                           .where(MiembroGrupo.usuario_id == usuario.id, MiembroGrupo.pausado.is_(False), Viaje.ruta.is_not(None))
                           .order_by(Grupo.nombre, Grupo.id)).all()
+    nombres_grupo = {f"g{gid}": nombre for gid, nombre in db.execute(select(Grupo.id, Grupo.nombre).where(
+        Grupo.id.in_([int(f.clave[1:]) for f in filas if f.clave[1:].isdigit() and f.clave[0] == "g"])))}   # a renamed group shows its new name on old stamps
     # the length of each group trip this person walked ({(«g<id>», route): km}): the stamp says that, not the catalog length of the route
     km_de_grupo = {}
     for gid, ruta_id, km_ruta in db.execute(select(Viaje.grupo_id, ViajeTramo.ruta, ViajeTramo.km_ruta).join(Viaje, Viaje.id == ViajeTramo.viaje_id).where(
@@ -317,7 +320,8 @@ def pasaporte(db: Session, request: Request, usuario: Usuario, *, hoy: date, ins
         for f in filas:
             if f.pais == pid and f.clave != "p":
                 r = datos_viaje.ruta_de(pid, f.ruta, grupo=True, idioma=idioma) or datos_viaje.ruta_de(pid, f.ruta, idioma=idioma)
-                slots.append(_sello(request, pais, r, f.ruta, f, hoy, grupo=True, viste=viste, km_hecho=km_de_grupo.get((f.clave, f.ruta))))
+                slots.append(_sello(request, pais, r, f.ruta, f, hoy, grupo=True, viste=viste, km_hecho=km_de_grupo.get((f.clave, f.ruta)),
+                                    nombre_grupo=nombres_grupo.get(f.clave)))
         # the walking version has its own stamps (earned) and its holes only while the person walks it; never a locked hole
         for r in pais["rutas_caminata"]:
             if r["id"] in propios or r["id"] in inscritas:

@@ -10,7 +10,7 @@ import viaje as datos_viaje
 from dashboard import validar
 from dashboard import viaje as v
 from web import cuenta, viaje_estado, viaje_km
-from web.modelos import ActividadManual, DatoGarmin, FotoPerfil, PasoLugar, Sello, Usuario, Viaje, ViajeTramo
+from web.modelos import ActividadManual, DatoGarmin, FotoPerfil, Grupo, MiembroGrupo, PasoLugar, Sello, Usuario, Viaje, ViajeTramo
 from ayudas import crear_usuario
 
 D = date
@@ -1094,3 +1094,20 @@ def test_group_stamp_says_the_km_the_group_really_did_and_pending_holes_do_not_p
     assert sello["km"] == 16.0 and sello["detalle"].startswith("Progreso: 16 km con Las del parque")
     pendientes = [x["detalle"] for x in hoja["sellos"] if not x["hecho"]]
     assert pendientes and all("km" not in d and "termina la ruta" in d for d in pendientes)
+
+
+def test_pasaporte_sello_de_grupo_muestra_el_nombre_actual_del_grupo(web_ctx):
+    """Sim6 B4: the stamp keeps the name the group had when it was earned; after a rename the passport shows the current one."""
+    uid, cl = listo(web_ctx)
+    with web_ctx.sesiones() as db:
+        g = Grupo(nombre="Los Pech")
+        db.add(g)
+        db.flush()
+        db.add(MiembroGrupo(grupo_id=g.id, usuario_id=uid))
+        db.add_all([Sello(usuario_id=uid, pais="yucatan", ruta="bacalar", clave=f"g{g.id}", grupo_nombre="Familia Pech", fecha=date(2026, 11, 25)),
+                    Sello(usuario_id=uid, pais="yucatan", ruta="izamal", clave="g999", grupo_nombre="Borrado", fecha=date(2026, 11, 26))])
+        db.commit()
+    hoja = cl.get("/api/viaje").json()["pasaporte"]["hojas"][0]
+    por = {x["ruta"]: x for x in hoja["sellos"] if x["grupo"]}
+    assert por["bacalar"]["grupo_nombre"] == "Los Pech" and "con Los Pech" in por["bacalar"]["detalle"]
+    assert por["izamal"]["grupo_nombre"] == "Borrado"   # a deleted group keeps the name the stamp copied
