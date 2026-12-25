@@ -332,7 +332,7 @@ function graficaVolumen(d, ancho) {
     ["sitio.vol.txt_camina", s.min_camina],
     ["sitio.vol.txt_corrida", s.min_sin_desglose],
   ].filter(([, v]) => v > 0).map(([k, v]) => T(k, { n: fmt(v, 0) })).join("");
-  const cols = T("sitio.vol.cols").split(",");
+  const cols = Tm("sitio.vol.cols").split(",");
   return h("div", {}, h("p", { class: "nota" }, T("sitio.vol.nota")),
     barChart({ ancho, semanas: barras, clases: ["s1", "walk", "s2"], etiqueta: T("sitio.vol.et"),
       entrenos: semanas.some((s) => (s.entrenos || []).length) ? (b) => b.s.entrenos || [] : null,

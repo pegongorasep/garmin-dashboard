@@ -1423,6 +1423,7 @@
 "sitio.viajes.volver": "Viajes",
 "sitio.vol.camina": "Caminata",
 "sitio.vol.cols": "Semana,Min,Plan,Km,Trote,Caminata",
+"sitio.vol.cols_mi": "Semana,Min,Plan,Mi,Trote,Caminata",
 "sitio.vol.corrida": "Corrida",
 "sitio.vol.et": "Volumen semanal en minutos, con raya del plan y un ícono por entreno",
 "sitio.vol.nota": "Minutos de reloj por semana (lun–dom); la raya marca el plan y arriba van tus entrenos de la semana.",
