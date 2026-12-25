@@ -109,3 +109,11 @@ def test_arrival_card_of_a_goal_has_the_medal_and_the_scene(web_ctx):
         ll = viaje_llegada.de(db, uid, "p", HOY, "es")
     assert ll["ruta_id"] == "bc_catavina" and ll["sello"]["meta"] is True and ll["sello"]["medalla"]["nombre"] == "Medalla de Cataviña"
     assert ll["escena"] == "llegada-catavina"
+
+
+def test_validator_accepts_the_baja_prize_globito():
+    from dashboard import validar
+    for clave in ("baile1", "botas", "oro", "mascota"):
+        paso = {"cosa": f"premio_baja_california_{clave}", "titulo": "t", "dato": "d", "zona": "baja_california"}
+        assert validar._premio_vale(paso), clave
+    assert not validar._premio_vale({"cosa": "premio_baja_california_x", "titulo": "t", "dato": "d", "zona": "baja_california"})

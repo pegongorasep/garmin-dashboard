@@ -68,8 +68,8 @@ def _premio_vale(paso) -> bool:
     """The «new prize» globito that takes the place of `paso` (dances B7): {cosa «premio_<zone>_<clave>», titulo, dato, zona}."""
     return (isinstance(paso, dict) and set(paso) - {"cuando"} == {"cosa", "titulo", "dato", "zona"}
             and ("cuando" not in paso or (isinstance(paso["cuando"], str) and len(paso["cuando"]) <= 30))
-            and re.fullmatch(r"premio_(yucatan|holanda|camino_primitivo)_(baile[123]|mascota|oro)", str(paso["cosa"])) is not None
-            and paso["zona"] in ("yucatan", "holanda", "camino_primitivo") and isinstance(paso["titulo"], str) and isinstance(paso["dato"], str))
+            and re.fullmatch(r"premio_(yucatan|holanda|camino_primitivo|baja_california)_(baile[123]|mascota|oro|paliacate|botas|cinturon|chaleco|sombrero)", str(paso["cosa"])) is not None
+            and paso["zona"] in ("yucatan", "holanda", "camino_primitivo", "baja_california") and isinstance(paso["titulo"], str) and isinstance(paso["dato"], str))
 
 
 def _resumen_vale(x) -> bool:
