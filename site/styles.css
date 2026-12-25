@@ -397,6 +397,7 @@ body:has(#vista-grupo:not([hidden]) > .grupo-panel.chat:not([hidden])) > #app { 
 .mm-baile-n b { font-weight: 400; font-size: var(--text-m); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mm-candado-c { display: grid; place-items: center; flex: none; color: var(--muted); }
 .mm-candado-c svg { width: 14px; height: 14px; }
+.mm-baile-f.libre { color: var(--muted); }
 .mm-baile-f { font-size: var(--text-xs); line-height: 1.25; color: var(--viaje-dorado); overflow: hidden; }
 .mm-ver-bailar { flex: none; }
 .mm-baile-cab { display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); }

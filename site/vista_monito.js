@@ -153,7 +153,7 @@ const MONITO = (() => {
         const cand = b.estado === "candado";
         const boton = h("button", { type: "button", class: "mm-baile-b" + (cand ? " cand" : ""), "data-nivel": String(b.nivel), "aria-pressed": b.estado === "elegido" ? "true" : "false", onclick: () => tocaBaile(b) },
           h("span", { class: "mm-baile-n" }, h("b", {}, b.nombre), cand ? h("span", { class: "mm-candado-c", role: "img", "aria-label": T("sitio.monito.candado") }) : null),
-          h("span", { class: "mm-baile-f" }, b.falta || ""),
+          h("span", { class: "mm-baile-f" + (b.estado === "libre" ? " libre" : "") }, b.estado === "libre" ? T("sitio.monito.baile_libre") : b.falta || ""),
           h("span", { class: "mm-baile-e" }, b.estado === "elegido" ? T("sitio.monito.baile_elegido") : ""));
         const c = boton.querySelector(".mm-candado-c"); if (c) c.innerHTML = CANDADO;
         return boton;
@@ -184,6 +184,7 @@ const MONITO = (() => {
           if (!vive()) return;
           detener();
           pinta(raiz, nuevo, op);
+          window.scrollTo(0, 0);   // the chooser card is gone: do not leave the page scrolled mid-height, show the monito with its pet
           // Hoy drops its «pick your pet» line at once
           window.dispatchEvent(new CustomEvent("viaje:cambio", { detail: { llegada: false } }));
         } catch (e) { si.classList.remove("en-espera"); if (vive()) { pregunta.textContent = textoError(e, "sitio.monito.mascota_error"); no.disabled = false; } }
