@@ -236,3 +236,17 @@ def test_first_card_of_a_new_trip_says_it_counts_from_today(web_ctx):
     assert v["km"] == 0.0 and v["desde_hoy"] is True
     garmin(web_ctx, uid, "b", "2026-11-26", 3)
     assert "desde_hoy" not in viaje(cl)
+
+
+def test_tu_semana_viaje_counts_only_km_on_the_current_trip(web_ctx):
+    """Sim6 B2 #1: the previous trip ended mid-week; «más rumbo a X» counts only what went on the CURRENT trip that week."""
+    from datetime import datetime, timezone
+    uid, cl = listo(web_ctx)
+    empezar(cl)   # progreso (30 km), starts on the 25th
+    garmin(web_ctx, uid, "a", "2026-11-26", 36)   # arrives (30) with 6 km left over
+    empezar(cl, "izamal")
+    garmin(web_ctx, uid, "b", "2026-11-28", 10)
+    web_ctx.app.state.reloj = lambda: datetime(2026, 11, 29, 20, 0, tzinfo=timezone.utc)   # Sunday
+    d = cl.get("/data.json").json()
+    assert d["hoy"]["tu_semana"]["km"] == 46.0
+    assert d["hoy"]["tu_semana"]["viaje"]["km"] == 16.0   # not 46: 30 of them closed the first trip

@@ -13,6 +13,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 
 from plan import motor_v6
 from dashboard.ajustes import ConfigError, crudo_desde_respuestas, normalizar_config
+from dashboard.metricas import comun
 from dashboard.fechas import ZONA_DEFAULT
 from plan.nivel import NIVELES as NIVELES_V6, PISO_NIVEL, UMBRALES as UMBRALES_NIVEL, hay_corrida_garmin, nivel_desde_datos, nivel_sin_reloj
 
@@ -56,9 +57,24 @@ def campos_de(nivel: str, tiene_ajustes: bool, sin_garmin: bool = False) -> list
     return campos
 
 
-def valores_iniciales(nivel: str, ev: dict, crudo: dict | None, hoy: date) -> dict:
+PREVIO_DIAS = 28   # «lo que corres» is read from the last four weeks
+
+
+def previo_de_corridas(actividades: list, hoy: date, config: dict) -> dict:
+    """What the person already does, from ALL their runs of the last 4 weeks (app, phone or manual too): {frecuencia_actual, corrida_larga}
+    for the two questions of a no-Garmin account; {} with fewer than 2 runs. Runs per week = runs / weeks the window really covers (1 to 4)."""
+    corridas = [a for a in actividades if comun.classify(a, config) == "run" and 0 <= (hoy - comun.day_of(a)).days < PREVIO_DIAS]
+    if len(corridas) < 2:
+        return {}
+    semanas = min(4, max(1, -(-((hoy - min(comun.day_of(a) for a in corridas)).days + 1) // 7)))
+    return {"frecuencia_actual": str(min(7, max(1, round(len(corridas) / semanas)))),
+            "corrida_larga": str(max(1, round(max((a.get("duration") or 0) for a in corridas) / 60)))}
+
+
+def valores_iniciales(nivel: str, ev: dict, crudo: dict | None, hoy: date, previo: dict | None = None) -> dict:
     perfil = (crudo or {}).get("perfil") or {}
-    return {"nivel": nivel, "frecuencia_actual": "", "corrida_larga": "", "dias": "3", "intensos": str(min(len(ev.get("dias_intensos", [])), 5)),
+    previo = previo or {}
+    return {"nivel": nivel, "frecuencia_actual": previo.get("frecuencia_actual", ""), "corrida_larga": previo.get("corrida_larga", ""), "dias": "3", "intensos": str(min(len(ev.get("dias_intensos", [])), 5)),
             "objetivo": OBJETIVOS[nivel][0] if OBJETIVOS[nivel] else "", "km": "10", "fecha": "",
             "calidad_desde": CALIDAD_DESDE_DEFECTO.get(nivel, ""), "ajuste_pct": "0",
             "inicio": proximo_lunes(hoy).isoformat(), "edad": str(perfil.get("edad") or ""), "zona": perfil.get("zona_horaria") or ZONA_DEFAULT}
@@ -250,6 +266,8 @@ def vista_previa(plan: dict, t, ajuste: dict | None = None) -> dict:
             clave = "inicio_suave"
         if "pct" in pr:
             pr["pct"] = f"{pr['pct']:g}"
+        if "min" in pr:
+            pr["min"] = minutos_inicio(plan)   # the real week 1 (the engine's param is the requested start, before the caps), one number everywhere
         if "promedio" in pr and pr["promedio"]:
             pr["promedio"] = f"{pr['promedio']:g}"
         porques.append(t("pn.por." + clave, **pr))
@@ -266,12 +284,16 @@ def saltos_volumen(v: dict, nivel: str, calculado: dict, pct: int, lo: int, hi: 
     """A qué `ajuste_pct` lleva cada botón: el siguiente múltiplo de 5 (dentro de [lo, hi]) cuyo plan tiene otros minutos en la semana 1
     (un paso de 5 % a veces no cambia nada: topes por sesión o por nivel). Con `razon` cuando no se puede subir: "dias" si más días
     por semana sí darían más minutos, "nivel" si es el máximo del nivel. Genera un plan por candidato (barato)."""
-    def distintos(c: int, dias: int | None = None) -> bool:
+    def minutos(c: int, dias: int | None = None) -> int | None:
         try:
             w = {**v, "ajuste_pct": str(c), **({"dias": str(dias)} if dias else {})}
-            return minutos_inicio(armar_plan(w, nivel, calculado)) != actual
+            return minutos_inicio(armar_plan(w, nivel, calculado))
         except ErrorT:
-            return False
+            return None
+
+    def distintos(c: int, dias: int | None = None) -> bool:
+        m = minutos(c, dias)
+        return m is not None and m != actual
 
     def buscar(paso: int) -> int | None:
         c = pct + paso
@@ -285,7 +307,15 @@ def saltos_volumen(v: dict, nivel: str, calculado: dict, pct: int, lo: int, hi: 
     if mas is None:
         dias = int(v["dias"])
         razon = "dias" if dias < 5 and distintos(hi, dias + 1) else "nivel"
-    return {"menos": menos, "mas": mas, "razon": razon}
+    return {"menos": menos, "mas": mas, "razon": razon,
+            "menos_min": minutos(menos) if menos is not None else None, "mas_min": minutos(mas) if mas is not None else None}
+
+
+def _etiqueta_salto(sentido: str, n: int, minutos: int | None, t) -> str:
+    """«− 5 %»; when the button skips steps that change nothing (a jump of more than one step), «− 45 % · 300 min»: where it lands."""
+    if n > AJUSTE_PASO and minutos:
+        return t(f"pn.ajuste_{sentido}_min", n=n, min=minutos)
+    return t(f"pn.ajuste_{sentido}", n=n)
 
 
 def volumen_en_palabras(plan: dict, ajuste: dict, t) -> dict:
@@ -304,8 +334,8 @@ def volumen_en_palabras(plan: dict, ajuste: dict, t) -> dict:
     if mas is None:
         maximo = t("pn.ajuste_max_dias", dias=plan["meta"]["dias"]) if ajuste.get("razon") == "dias" else t("pn.ajuste_tope")
     return {"texto": t("pn.volumen", min=minutos_inicio(plan), pct=signo),
-            "menos": {"valor": menos, "etiqueta": t("pn.ajuste_menos", n=pct - menos)} if menos is not None else None,
-            "mas": {"valor": mas, "etiqueta": t("pn.ajuste_mas", n=mas - pct)} if mas is not None else None,
+            "menos": {"valor": menos, "etiqueta": _etiqueta_salto("menos", pct - menos, ajuste.get("menos_min"), t)} if menos is not None else None,
+            "mas": {"valor": mas, "etiqueta": _etiqueta_salto("mas", mas - pct, ajuste.get("mas_min"), t)} if mas is not None else None,
             "etiqueta_menos": t("pn.ajuste_menos", n=AJUSTE_PASO), "etiqueta_mas": t("pn.ajuste_mas", n=AJUSTE_PASO),
             "recomendacion": reco, "maximo": maximo}
 
@@ -337,8 +367,11 @@ def contexto(request, db, usuario, atleta_id):
     fin_hoy = datetime.combine(hoy, time.max)  # las actividades manuales se guardan a mediodía, incluso si se anotan antes
     calculado = nivel_desde_datos(d["activities"], fin_hoy, cfg, d["details"])
     sin_garmin = not hay_corrida_garmin(d["activities"], fin_hoy, cfg)
+    previo = previo_de_corridas(d["activities"], hoy, cfg) if sin_garmin else {}
+    if previo:   # the level suggested is the one those answers indicate, as when the person types them
+        calculado = nivel_indicado(calculado, int(previo["frecuencia_actual"]), int(previo["corrida_larga"]))
     return atleta, {"atleta": atleta, "pref": prefijo(usuario, atleta), "crudo": crudo, "hoy": hoy, "calculado": calculado,
-                    "sin_garmin": sin_garmin, "espera_historial": bool(atleta.repo_id and atleta.historial_pendiente),
+                    "sin_garmin": sin_garmin, "previo": previo, "espera_historial": bool(atleta.repo_id and atleta.historial_pendiente),
                     "niveles": NIVELES_V6, "dias": DIAS, "zonas": sorted(set(ZONAS)), "evidencia": evidencia_en_palabras(calculado, request.state.t),
                     "opciones_km": [(str(d), request.state.t("pn.km_op", km=d)) for d in DISTANCIAS],
                     "error": None, "errores": {}}
@@ -373,7 +406,7 @@ def avisos_nivel(nivel, calculado, t, paso, sin_garmin) -> list[str]:
 def pantalla(request, ctx, paso, nivel=None, valores=None, status=200, **extra):
     nivel = nivel or ctx["calculado"]["nivel"]
     campos = campos_de(nivel, ctx["crudo"] is not None, ctx["sin_garmin"])
-    v = valores or valores_iniciales(nivel, ctx["calculado"]["evidencia"], ctx["crudo"], ctx["hoy"])
+    v = valores or valores_iniciales(nivel, ctx["calculado"]["evidencia"], ctx["crudo"], ctx["hoy"], ctx.get("previo"))
     return render(request, "plan_nuevo.html", status=status, paso=paso, nivel=nivel, campos=campos, v=v,
                   avisos_nivel=avisos_nivel(nivel, ctx["calculado"], request.state.t, paso, ctx["sin_garmin"]) + extra.pop("avisos_extra", []),
                   objetivos=OBJETIVOS[nivel], calidad_semanas=CALIDAD_SEMANAS, **{**ctx, **extra})
@@ -390,7 +423,7 @@ def volver_nivel(request: Request, atleta_id: int | None = None, form=Depends(fo
     if atleta is None:
         return ctx
     nivel = elegido(form, ctx["calculado"])
-    v = valores_iniciales(nivel, ctx["calculado"]["evidencia"], ctx["crudo"], ctx["hoy"])
+    v = valores_iniciales(nivel, ctx["calculado"]["evidencia"], ctx["crudo"], ctx["hoy"], ctx.get("previo"))
     v.update({k: str(form.get(k, "")) for k in v if k != "nivel" and k in form})
     return pantalla(request, ctx, 1, nivel, v, nivel_previo=nivel)
 doble(router, "post", "/plan/nuevo/nivel", volver_nivel)
@@ -403,7 +436,7 @@ def paso2(request: Request, atleta_id: int | None = None, form=Depends(formulari
     if ctx["espera_historial"]:
         return pantalla(request, ctx, 1, status=400, error=texto(ErrorT("err.pn_historial", None), request.state.t))
     nivel = elegido(form, ctx["calculado"])
-    v = valores_iniciales(nivel, ctx["calculado"]["evidencia"], ctx["crudo"], ctx["hoy"])
+    v = valores_iniciales(nivel, ctx["calculado"]["evidencia"], ctx["crudo"], ctx["hoy"], ctx.get("previo"))
     if "dias" in form:   # vuelve de la vista previa: se conservan sus respuestas
         v.update({k: str(form.get(k, "")) for k in v if k != "nivel" and k in form})
     else:
@@ -464,7 +497,7 @@ def vista(request: Request, atleta_id: int | None = None, form=Depends(formulari
     except ConfigError as ex:
         nivel = elegido(form, ctx["calculado"])
         campo = getattr(ex, "campo", None)
-        vals = valores_iniciales(nivel, ctx["calculado"]["evidencia"], ctx["crudo"], ctx["hoy"])
+        vals = valores_iniciales(nivel, ctx["calculado"]["evidencia"], ctx["crudo"], ctx["hoy"], ctx.get("previo"))
         vals.update({k: str(form.get(k, "")) for k in vals if k != "nivel" and k in form})
         return pantalla(request, ctx, 2, nivel, vals, status=400, **({"errores": {campo: texto(ex, t)}} if campo else {"error": texto(ex, t)}))
     return pantalla(request, ctx, 3, nivel, v, prev=paquete(request, db, atleta, ctx, plan, v), avisos_extra=avisos_calidad(nivel, v, ctx, t))

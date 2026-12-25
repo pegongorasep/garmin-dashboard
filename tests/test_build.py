@@ -1462,3 +1462,13 @@ def test_travel_pause_text_says_when_the_plan_comes_back_and_with_which_week():
     assert build.texto_pausa(date(2026, 11, 18), cfg) == texto   # second paused week: same answer
     abierta = {**cfg, "eventos": [{"tipo": "lesion", "modo": "pausa", "desde": "2026-11-10", "hasta": None}]}
     assert "vuelve" not in build.texto_pausa(date(2026, 11, 10), abierta)
+
+
+def test_tu_semana_km_match_the_runs_count_and_walks_come_apart():
+    """Sim6 B2 #2: «1 corrida · 47 km» counted a 3 km walk in the km; with runs, km/minutes are the runs' and the walk is its own figure."""
+    walk = _act(701, "2026-11-05", "walking", minutos=40, distance=3000)
+    ts, _ = _tu_semana(8, lambda d: d["activities"].append(walk))
+    run_km = sum((a.get("distance") or 0) for a in fixture()["activities"]
+                 if a["activityType"]["typeKey"] == "running" and "2026-11-02" <= a["startTimeLocal"][:10] <= "2026-11-08") / 1000
+    assert ts["corridas"] == 1 and ts["caminatas"] == 1 and ts["km_caminatas"] == 3.0
+    assert ts["km"] == round(run_km, 1) and ts["minutos"] == 30

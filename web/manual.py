@@ -1,7 +1,7 @@
 """Actividades registradas a mano (parte 2, E4): tipos, validación y la forma de Garmin con que entran al motor.
 La nota es privada: nunca entra a la actividad que ve el motor (ni, por tanto, a data.json, grupos o feed)."""
 import re
-from datetime import date
+from datetime import date, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -98,14 +98,27 @@ def imposible(datos: dict, unidades="km") -> dict | None:
     return None
 
 
-def sospechosa(datos: dict, unidades="km") -> dict | None:
-    """Summary dict if the values look like a typo (too fast for walking or running, or over 100 km); None if they look fine."""
+MUCHO_KM, MUCHO_VECES, MUCHO_KM_SIN_HISTORIAL, SEMANAS_USUAL = 30, 3, 60, 8   # «far above what this person usually logs»
+
+
+def mayor_reciente_km(db: Session, usuario_id: int, hoy: date) -> float:
+    """The longest single run or walk (km) of the last 8 weeks, from every source; 0 with no history."""
+    from . import viaje_km
+    return max((km for _, km in viaje_km.de_persona(db, usuario_id, hoy - timedelta(weeks=SEMANAS_USUAL))), default=0.0)
+
+
+def sospechosa(datos: dict, unidades="km", usual_km: float | None = None) -> dict | None:
+    """Summary dict if the values look like a typo (too fast for walking or running, over 100 km, or — with `usual_km`, the longest of the last
+    8 weeks, 0 = no history — far above what the person usually logs: over 30 km and 3x that, or over 60 km with no history); None if fine."""
     if not _revisable(datos):
         return None
     km = datos["distancia_m"] / 1000
     limite = RITMO_MIN_S_KM.get(datos["tipo"])
     if km > MAX_KM_SOSPECHOSO or (limite and datos["duracion_s"] / km < limite):
         return _resumen(datos, unidades)
+    if usual_km is not None and datos["tipo"] in ("correr", "caminar", "senderismo"):
+        if km > MUCHO_KM_SIN_HISTORIAL if not usual_km else (km > MUCHO_KM and km > MUCHO_VECES * usual_km):
+            return {**_resumen(datos, unidades), "mucho": True}
     return None
 
 

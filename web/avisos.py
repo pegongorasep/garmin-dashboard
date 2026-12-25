@@ -747,6 +747,9 @@ def texto_domingo(ts: dict, idioma: str) -> tuple[str, str]:
         partes.append(i18n.t("notif.domingo_dias_1" if ts["dias_activos"] == 1 else "notif.domingo_dias_n", idioma, n=ts["dias_activos"]))
     if ts.get("km"):
         partes.append(i18n.t("notif.domingo_km_semana_x" if libre else "notif.domingo_km_x", idioma, km=round(ts["km"], 1)))
+    if ts.get("corridas") and ts.get("caminatas"):   # the walks come apart: «5 corridas · 44 km · + 1 caminata · 3 km»
+        partes.append(i18n.t("sitio.ts.camina_1" if ts["caminatas"] == 1 else "sitio.ts.camina_n", idioma, n=ts["caminatas"],
+                             km=round(ts.get("km_caminatas") or 0, 1)))
     v = ts.get("viaje")
     if v:
         partes.append(i18n.t("sitio.ts.viaje", idioma, km=round(v["km"], 1), lugar=v["lugar"]))

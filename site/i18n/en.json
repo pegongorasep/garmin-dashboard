@@ -1138,6 +1138,8 @@
 "sitio.tit.pasada": "Last week",
 "sitio.titulo_defecto": "ahí la llevas",
 "sitio.trote_pct": "{v} % jogging",
+"sitio.ts.camina_1": "+ 1 walk · {km} {u}",
+"sitio.ts.camina_n": "+ {n} walks · {km} {u}",
 "sitio.ts.carrera": "You ran your {marca} in {tiempo}",
 "sitio.ts.carrera_km": "You ran a {km} km race in {tiempo}",
 "sitio.ts.carrera_km_mi": "You ran a {km} mi race in {tiempo}",

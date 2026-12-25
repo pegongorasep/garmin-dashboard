@@ -1138,6 +1138,8 @@
 "sitio.tit.pasada": "Semana pasada",
 "sitio.titulo_defecto": "ahí la llevas",
 "sitio.trote_pct": "{v} % trote",
+"sitio.ts.camina_1": "+ 1 caminata · {km} {u}",
+"sitio.ts.camina_n": "+ {n} caminatas · {km} {u}",
 "sitio.ts.carrera": "Corriste tu {marca} en {tiempo}",
 "sitio.ts.carrera_km": "Corriste una carrera de {km} km en {tiempo}",
 "sitio.ts.carrera_km_mi": "Corriste una carrera de {km} mi en {tiempo}",

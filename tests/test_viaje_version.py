@@ -455,7 +455,7 @@ def test_personal_change_mode_rows_say_what_each_route_would_start_with(web_ctx)
     assert otras and all("llevaria" in r for r in otras)
     for r in otras:
         assert r["avance_km"] == r["llevaria"]["km"] and r["llevaria"]["total"] == r["km"]
-        assert r["llevaria"]["casi"] == (r["llevaria"]["km"] > r["km"] / 2)
+        assert r["llevaria"]["casi"] == (r["llevaria"]["km"] >= 0.9 * r["km"])
     elegida = min(otras, key=lambda r: r["km"])
     promesa = elegida["llevaria"]
     post(cl, elegida["id"])

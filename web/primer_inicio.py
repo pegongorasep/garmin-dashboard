@@ -12,6 +12,7 @@ from .modelos import ActividadManual, Ajustes, AvisoOculto, DatoGarmin, InBody, 
 AVISO_RELOJ = "paso_reloj"
 # skippable step -> the notice (`avisos_ocultos`) that marks it skipped; in the order they are offered. The first one is the phone
 # step for everybody: the Garmin tube is deprecated, so nobody is asked to connect it.
+SEMANAS_PREGUNTA_RELOJ = 1
 SALTOS = {"reloj": AVISO_RELOJ, "plan": "paso_plan", "grupo": "paso_grupo", "inbody": "paso_inbody"}
 
 
@@ -136,6 +137,8 @@ def _barras(db: Session, u: Usuario, hechos: Hechos) -> dict:
     `llave`: con qué recuerda el teléfono cuántos sellos vio de esta cuenta.
     Someone with no running plan (none, and none being built while the history arrives) gets THREE steps (`_pasos_caminante`, `total` = 3) and no plan step.
     `total` is how many steps there are (5 for everybody else)."""
+    if u.creado and (ahora() - u.creado).days >= SEMANAS_PREGUNTA_RELOJ * 7:   # the big «do you have a watch?» card is for the first week only
+        hechos = hechos._replace(saltados=hechos.saltados | {AVISO_RELOJ})
     saltados = hechos.saltados
     cumplidos, espera = _cumplidos(hechos), esperando_historial(u)
     urls = {"reloj": None, "plan": "/plan/nuevo", "grupo": "/grupos", "inbody": "/cuerpo"}

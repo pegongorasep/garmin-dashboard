@@ -378,7 +378,7 @@ function tarjetaResultadoCarrera(d) {
 
 /** «Tu semana» (domingo desde las 18:00 y todo el lunes): Python manda `hoy.tu_semana` ya decidido; aquí solo se pinta lo que viene.
  *  `desde` es hora local del aparato. El lunes es la misma semana que `hoy.semana_pasada` y la reemplaza (`renderHoy`). */
-function tarjetaTuSemana(d) {
+function tarjetaTuSemana(d, enTuViaje = true) {
   const r = (d.hoy || {}).tu_semana;
   if (!r || new Date() < new Date(r.desde)) return null;
   // The ✕ hides this week's card on this phone; next week's comes back once
@@ -410,7 +410,8 @@ function tarjetaTuSemana(d) {
     r.faltaron ? h("p", { class: "nota" }, r.faltaron) : null,
     h("p", {}, Tm("sitio.ts.cifras", { km: fmt(U.dist(r.km)), t: tiempo })),
     logro ? h("p", {}, logro) : null,
-    v ? h("p", { class: "nota" }, T("sitio.ts.viaje", { km: fmt(U.dist(v.km)), lugar: v.lugar })) : null,
+    r.caminatas ? h("p", { class: "nota" }, Tn("sitio.ts.camina", r.caminatas, { km: fmt(U.dist(r.km_caminatas)) })) : null,
+    v && enTuViaje ? h("p", { class: "nota" }, T("sitio.ts.viaje", { km: fmt(U.dist(v.km)), lugar: v.lugar })) : null,
     // without Entreno there is no week to open
     idx >= 0 && hayEntreno() ? DS.boton(T("sitio.ts.ver"), { variante: "texto", chico: true, onclick: verSemana }) : null);
   return el;

@@ -370,7 +370,10 @@ def tu_semana(hoy: date, data: dict, config: dict, plan: dict, semanas_hoy: list
             "pasada": hoy.weekday() == 0,   # Monday: the week that just ended («Tu semana pasada»)
             "sesiones_hechas": p["hechas"] if total else None, "sesiones_total": total,
             **({"faltaron": p["faltaron"]} if total and p.get("faltaron") else {}),
-            "km": st["km_todo"], "minutos": st.get("minutos_todo", st["minutos"]), "corridas": st["corridas"], "dias_activos": dias_activos,
+            # with runs the km and minutes are the RUNS' (what «5 corridas» counts); the walks come apart in `caminatas`/`km_caminatas`
+            **({"km": st["km"], "minutos": st["minutos"], "caminatas": st["caminatas"], "km_caminatas": st["km_caminatas"]} if st["corridas"]
+               else {"km": st["km_todo"], "minutos": st.get("minutos_todo", st["minutos"])}),
+            "corridas": st["corridas"], "dias_activos": dias_activos,
             "carrera": _carrera_semana(ini, fin, carreras), "destacado": destacado}
 
 

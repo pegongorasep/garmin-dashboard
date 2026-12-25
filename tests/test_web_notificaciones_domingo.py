@@ -181,3 +181,10 @@ def test_texto_abre_con_la_carrera_de_la_semana():
     assert avisos.texto_domingo(ts, "es")[1] == "Corriste tu 10K en 58:00 · 2 de 2 sesiones · 41.3 km · Tu corrida más larga: 10.7 km"
     sin_marca = {**ts, "carrera": {"marca": None, "distancia_km": 12.34, "tiempo_s": 4000, "tiempo": "1:06:40"}}
     assert avisos.texto_domingo(sin_marca, "es")[1].startswith("Corriste una carrera de 12.3 km en 1:06:40 · ")
+
+
+def test_texto_domingo_walk_comes_apart_from_the_runs_km():
+    """Sim6 B2 #2: «5 corridas · 44 km · + 1 caminata · 3 km», never 47 km under «5 corridas»."""
+    ts = {**TS, "sesiones_total": None, "corridas": 5, "km": 44.0, "caminatas": 1, "km_caminatas": 3.0}
+    titulo, cuerpo = avisos.texto_domingo(ts, "es")
+    assert "5 corridas · 44.0 km · + 1 caminata · 3.0 km" in cuerpo

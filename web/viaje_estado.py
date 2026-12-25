@@ -91,7 +91,13 @@ def km_de_semana(db: Session, usuario: Usuario, ini: date, fin: date) -> float:
     ult = _ultimo(db, viaje) if viaje is not None else None
     if ult is None:
         return 0.0
-    return round(sum(km for f, km in _acts(db, usuario.id, ult) if ini <= f <= fin), 1)
+    acts = _acts(db, usuario.id, ult)
+    descuento = viaje_km.descuento_de(ult, acts)   # km spent on the trips before this one: they eat the EARLIEST km of the tramo
+
+    def hasta(dia: date) -> float:
+        return max(0.0, sum(km for f, km in acts if f <= dia) - descuento)
+
+    return round(hasta(fin) - hasta(ini - timedelta(days=1)), 1)
 
 
 def _tramo_nuevo(db: Session, viaje: Viaje, usuario_id: int, ruta: str, hoy: date, sentido: str = "ida") -> ViajeTramo:

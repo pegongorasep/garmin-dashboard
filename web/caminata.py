@@ -101,7 +101,7 @@ def guardar(request: Request, form=Depends(formulario), usuario=Depends(actual),
     alto = manual.imposible(datos, unidades)   # hard stop: cannot be confirmed
     if alto:
         return _pantalla(request, db, usuario, hoy, campos, status=400, imposible=alto)
-    pregunta = manual.sospechosa(datos, unidades)
+    pregunta = manual.sospechosa(datos, unidades, manual.mayor_reciente_km(db, usuario.id, hoy))
     if pregunta and campos.get("confirmar") != manual.firma_confirmacion(datos):   # «¿Seguro?»: once, tied to these exact values
         return _pantalla(request, db, usuario, hoy, campos, pregunta=pregunta, firma=manual.firma_confirmacion(datos))
     firma = manual.firma_confirmacion(datos)
