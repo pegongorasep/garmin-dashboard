@@ -85,6 +85,10 @@ function estadoSesion(est) {
   if (!est) return null;
   if (est.estado === "pendiente") return { clase: "nd", simbolo: "—", texto: T("sitio.ses.pendiente"), etiqueta: T("sitio.ses.pendiente_e") };
   if (est.estado === "no_hecha") return { clase: "nd", simbolo: "✗", texto: T("sitio.nohecha"), etiqueta: T("sitio.nohecha_e") };
+  // the first week back from an injury: an unfinished session is the plan working (easing in), not a reprimand
+  if (est.estado === "incompleta" && ui().regreso) {
+    return { clase: "nd", simbolo: "·", texto: T("sitio.ses.vuelta_suave"), etiqueta: T("sitio.ses.vuelta_suave_e") };
+  }
   if (est.estado === "incompleta") return { clase: "nd", simbolo: "!", texto: T("sitio.ses.incompleta"), etiqueta: T("sitio.ses.incompleta_e") };
   if (est.ajustada) return { clase: "ok", simbolo: "✓", texto: T("sitio.ses.ajustada"), etiqueta: T("sitio.ses.ajustada_e") };
   return { clase: "ok", simbolo: "✓", texto: T("sitio.ses.hecha"), etiqueta: T("sitio.ses.hecha_e") };
