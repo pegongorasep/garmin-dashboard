@@ -544,7 +544,7 @@ const VIAJE = (() => {
         enviando = false;
         raiz.classList.remove("ocupado");
         aviso.textContent = e && e.status === 400 ? T("sitio.viaje.no_se_puede") : textoError(e, "sitio.viaje.fallo");
-        aviso.scrollIntoView({ block: "nearest" });
+        if (aviso.scrollIntoView) aviso.scrollIntoView({ block: "nearest" });
         if (boton) boton.focus();
       }
     }
@@ -692,7 +692,7 @@ const VIAJE = (() => {
           return;
         }
         aviso.textContent = e && e.status === 400 ? T("sitio.viaje.no_se_puede") : textoError(e, "sitio.viaje.fallo");
-        aviso.scrollIntoView({ block: "nearest" });
+        if (aviso.scrollIntoView) aviso.scrollIntoView({ block: "nearest" });
         if (boton) boton.focus();
       }
     }
