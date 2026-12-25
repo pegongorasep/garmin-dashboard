@@ -1292,7 +1292,7 @@
 "sitio.viaje.g_leyenda": "Lo que aportó cada quien",
 "sitio.viaje.g_otros": "Quienes salieron o están en pausa",
 "sitio.viaje.g_paso": "Pasaron por {lugar}",
-"sitio.viaje.g_pausa": "Pausaste lo que compartes en este grupo. Nadie ve tus actividades hasta que lo reanudes. Los km en pausa no cuentan para el viaje del grupo ni se recuperan; al reanudar, vuelve tu parte de antes y suman los km desde ese momento.",
+"sitio.viaje.g_pausa": "Pausaste lo que compartes en este grupo. Nadie ve tus actividades hasta que lo reanudes. Lo que hagas en pausa no cuenta para el viaje del grupo ni se recupera; al reanudar, vuelve tu parte de antes y suma lo que hagas desde ese momento.",
 "sitio.viaje.g_pausa_ir": "Ver el grupo y reanudar",
 "sitio.viaje.g_quien_elige": "Cualquiera del grupo puede elegir la siguiente ruta.",
 "sitio.viaje.g_rutas_miembro": "Toca una ruta para verla en el mapa. Mientras van en camino, solo quien administra el grupo puede cambiarla; al llegar, cualquiera elige la siguiente.",
