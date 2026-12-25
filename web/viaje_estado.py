@@ -321,13 +321,28 @@ def proxima_ruta(pais_id: str, rutas_en, hechas: set, ritmo: float, traido: floa
     pendientes = [r for r in rutas_en(pais_id) if r["id"] not in hechas]
     if pendientes:
         return pais_id, _para_auto(pendientes, ritmo, traido)
-    paises = list(datos_viaje.PAISES)
-    for otro in paises[paises.index(pais_id) + 1:]:
-        rutas = rutas_en(otro)
-        if rutas:
-            return otro, _para_auto(rutas, ritmo, traido)
+    otra = siguiente_zona(pais_id, rutas_en, hechas)
+    if otra is not None:
+        return otra[0], _para_auto(otra[1], ritmo, traido)
     rutas = rutas_en(pais_id)
     return pais_id, v.recomendada(rutas, ritmo, SEMANAS_META)
+
+
+def siguiente_zona(pais_id: str, rutas_en, hechas: set) -> tuple[str, list] | None:
+    """(zone, its routes not done yet) of the first OTHER zone with something pending: the ones after `pais_id` first, then the earlier ones
+    (never back to level 1 of the zone just finished). None when nothing is pending anywhere else."""
+    paises = list(datos_viaje.PAISES)
+    antes = paises.index(pais_id) if pais_id in paises else len(paises)
+    for otro in paises[antes + 1:] + paises[:antes]:
+        pendientes = [r for r in rutas_en(otro) if r["id"] not in hechas]
+        if pendientes:
+            return otro, pendientes
+    return None
+
+
+def primera_pendiente(rutas: list) -> dict:
+    """The route to point at in a zone: the lowest level, then the shortest."""
+    return min(rutas, key=lambda r: (datos_viaje.nivel_de(r["id"]) or 0, r["km"]))
 
 
 def auto_iniciar(db: Session, usuario: Usuario, hoy: date, viaje: Viaje | None = None, ult: ViajeTramo | None = None) -> bool:

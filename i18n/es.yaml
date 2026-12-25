@@ -2847,6 +2847,8 @@ viaje.g_mapa_alt_camino: "Mapa de {pais}. El grupo va de {inicio} a {ruta}: {km}
 viaje.g_mapa_alt_llego: "Mapa de {pais}. El grupo terminó la ruta: {ruta}."
 viaje.g_llego_admin: "Escoge a dónde van ahora."
 viaje.g_llego_miembro: "Cualquiera del grupo puede elegir la siguiente ruta; lo que hagan mientras tanto entra a esa ruta."
+viaje.zona_terminada: "Terminaste {zona}. Siguiente zona: {zona2} · {ruta}"
+viaje.g_zona_terminada: "Terminaron {zona}. Siguiente zona: {zona2} · {ruta}"
 viaje.g_empezar_admin: "Suman las corridas y caminatas de todos; al empezar entra lo que ya llevan esta semana. Elige una ruta para empezar."
 viaje.g_empezar_miembro: "Cualquiera del grupo puede elegir la ruta; en cuanto haya una, suman las corridas y caminatas de todos."
 viaje.g_fila: "{km} {u} · {dur} al ritmo del grupo"

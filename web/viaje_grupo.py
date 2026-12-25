@@ -27,7 +27,8 @@ from . import grupos, hora, perfil, premios, tubo, vestuario, viaje_km, viaje_la
 from .deps import actual, formulario, get_db
 from .moderation.hidden import hidden_for
 from .modelos import Ajustes, Grupo, MiembroGrupo, Sello, Viaje, ViajeTramo
-from .viaje import SEMANAS_META, _lado, _num, _t, filas_viaje, id_de_version, pasaporte, respuesta_viaje, textos_viaje, version_de, version_pedida
+from .viaje import (SEMANAS_META, _lado, _num, _t, filas_viaje, id_de_version, pasaporte, respuesta_viaje, texto_zona_terminada, textos_viaje, version_de,
+                    version_pedida)
 from .viaje_estado import (AUTO_AVISO_DIAS, AUTO_CAMBIO_DIAS, AUTO_DIAS_GRUPO, auto_cambiable, marcar_nuevos, proxima_ruta, rutas_inscritas, sentido_de,
                            trae_de, vista_hoy)
 from .viaje_estado import viaje_de as viaje_personal
@@ -980,6 +981,11 @@ def armar(db: Session, request: Request, usuario, grupo: Grupo, admin: bool, pai
     if ruta and av:
         personas, otros, peloton = _personas(d, tramos_ruta, ruta["km"], usuario.id, av["km"], av["pct"])
     llego = _t(request, "viaje.g_llego_admin" if admin else "viaje.g_llego_miembro")
+    if estado == "llego":   # every route of the zone done: name the next zone and its first route (the picker marks none here)
+        zona = texto_zona_terminada(
+            request, pais_id, pais, lambda p: viaje_niveles.solo_abiertas(_rutas_del_pais(p, idioma, version == "caminar", max(1, len(d.miembros))), abiertos),
+            hechas, True)
+        llego = f"{zona} {llego}" if zona else llego
     textos = textos_viaje(request, pais=pais, ruta=ruta, pv=pv, rv=rv, av=av, estado=estado, sentido=sentido, ritmo=ritmo_texto, siguiente=siguiente,
                           previa=previa, mirando=mirando, g=True, ritmo_llego=llego, ritmo_previa=llego,
                           ritmo_empezar=_t(request, "viaje.g_empezar_admin" if admin else "viaje.g_empezar_miembro"), cambio=cambio)

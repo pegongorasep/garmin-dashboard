@@ -543,6 +543,20 @@ def respuesta_viaje(*, pais_id: str, pais: dict, idioma: str, estado: str, previ
             "faltan": av["faltan"] if av else 0.0, "textos": textos, "rutas": filas}
 
 
+def texto_zona_terminada(request: Request, pais_id: str, pais: dict, rutas_en, hechas: set, g: bool) -> str | None:
+    """«Terminaron {zona}. Siguiente zona: {zona2} · {ruta}» once every route the group (or person) can start in the zone is done and another
+    zone has something pending; None otherwise. `rutas_en(pais_id)` = the routes that can be started there."""
+    propias = rutas_en(pais_id)
+    if not propias or any(r["id"] not in hechas for r in propias):
+        return None
+    otra = viaje_estado.siguiente_zona(pais_id, rutas_en, hechas)
+    if otra is None:
+        return None
+    destino = datos_viaje.cargar(otra[0], request.state.idioma)
+    return _t(request, "viaje.g_zona_terminada" if g else "viaje.zona_terminada", zona=pais["corto"], zona2=destino["corto"],
+              ruta=viaje_estado.primera_pendiente(otra[1])["nombre"])
+
+
 def armar(db: Session, request: Request, usuario: Usuario, pais_id: str | None = None) -> dict:
     """El estado de «Tu viaje» de esta persona (revisa la llegada primero). Es lo único que sale por la API. `pais_id` (de `?pais=`, lista
     blanca; uno raro se ignora) solo se mira para ver las rutas de un país antes de empezar, sin ruta tras abandonar (`sin_ruta`) o, tras
@@ -606,6 +620,11 @@ def armar(db: Session, request: Request, usuario: Usuario, pais_id: str | None =
         if av["siguiente"]:
             siguiente = {"nombre": av["siguiente"]["nombre"], "km": av["siguiente"]["km"], "faltan": round(av["siguiente"]["km"] - km, 1)}
     con_sobrante = _t(request, "viaje.sobrante", km=_num(sobrante)) if sobrante >= 0.1 else _t(request, "viaje.sin_sobrante")
+    if estado == "llego":   # every route of the zone done: say where to go next instead of leaving the picker without a recommendation
+        zona = texto_zona_terminada(
+            request, pais_id, pais, lambda p: viaje_niveles.solo_abiertas(datos_viaje.cargar(p, idioma)["rutas_caminata" if version == "caminar" else "rutas"], abiertos),
+            {s for (s,) in db.execute(select(Sello.ruta).where(Sello.usuario_id == usuario.id, Sello.clave == "p"))}, False)
+        con_sobrante = f"{con_sobrante} {zona}" if zona else con_sobrante
     textos = textos_viaje(request, pais=pais, ruta=ruta, pv=pv, rv=rv, av=av, estado=estado, sentido=sentido, ritmo=ritmo_texto, siguiente=siguiente,
                           previa=previa, mirando=mirando, g=False, ritmo_llego=con_sobrante, ritmo_previa=con_sobrante,
                           ritmo_empezar=_t(request, "viaje.empezar_x"), cambio=cambio)

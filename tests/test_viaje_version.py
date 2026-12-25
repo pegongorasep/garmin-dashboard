@@ -472,3 +472,32 @@ def test_other_countries_wait_for_the_first_arrival(web_ctx):
     garmin(web_ctx, uid, "a", "2026-11-26", datos_viaje.ruta_de("yucatan", "progreso" + SUF)["km"] + 1, "walking")
     assert cl.get("/api/viaje").json()["estado"] == "llego"
     assert [p["id"] for p in cl.get("/api/viaje").json()["paises"]] == ["yucatan", "holanda", "camino_primitivo"]
+
+
+def test_siguiente_zona_goes_to_a_zone_with_pending_routes_not_back_to_level_one_of_the_same_one():
+    """Simulation 6: with every route of the zone done the system wrapped to level 1 of the same zone («Progreso 30 km» again)."""
+    from web import viaje_estado
+    from web.viaje_estado import proxima_ruta, siguiente_zona
+    rutas = {"z1": [{"id": "a", "km": 10}], "z2": [{"id": "b", "km": 30}, {"id": "c", "km": 90}], "z3": [{"id": "d", "km": 20}]}
+    en = lambda p: rutas.get(p, [])   # noqa: E731
+    viaje_estado.datos_viaje.PAISES, viejos = ["z1", "z2", "z3"], viaje_estado.datos_viaje.PAISES
+    try:
+        assert siguiente_zona("z3", en, {"d", "a"}) == ("z2", [{"id": "b", "km": 30}, {"id": "c", "km": 90}])   # wraps to a zone NOT finished
+        assert proxima_ruta("z3", en, {"d", "a"}, 4.0)[0] == "z2"
+        assert siguiente_zona("z1", en, {"a", "b", "c", "d"}) is None   # everything done anywhere: nothing to recommend
+    finally:
+        viaje_estado.datos_viaje.PAISES = viejos
+
+
+def test_zone_finished_text_names_the_next_zone_and_its_first_route():
+    from types import SimpleNamespace
+    from web import viaje, viaje_estado
+    request = SimpleNamespace(state=SimpleNamespace(idioma="es", unidades="km"))
+    rutas = {"yucatan": [{"id": "a", "km": 10, "nombre": "A"}], "holanda": [{"id": "x", "km": 90, "nombre": "Larga"}, {"id": "y", "km": 20, "nombre": "Corta"}]}
+    en = lambda p: rutas.get(p, [])   # noqa: E731
+    pais = {"corto": "Yucatán"}
+    texto = viaje.texto_zona_terminada(request, "yucatan", pais, en, {"a"}, True)
+    assert texto.startswith("Terminaron Yucatán. Siguiente zona: ") and texto.endswith(" · Corta"), texto   # the shortest pending of the next zone
+    assert viaje.texto_zona_terminada(request, "yucatan", pais, en, set(), True) is None   # the zone is not finished: nothing to say
+    assert viaje.texto_zona_terminada(request, "yucatan", pais, en, {"a"}, False).startswith("Terminaste Yucatán")
+    assert viaje_estado.primera_pendiente(rutas["holanda"])["id"] == "y"
