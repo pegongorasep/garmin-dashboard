@@ -1,0 +1,188 @@
+"""Revisa site/data.json antes de publicar: existe, es JSON, trae las claves esperadas y ninguna prohibida.
+
+Uso: python dashboard/validar.py [ruta/data.json]   (sale con código 1 y explica qué falló)
+No corre pytest: eso es del repo de Pedro.
+"""
+import json
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).parent.parent
+# Claves de primer nivel que puede tener data.json (lista blanca).
+CLAVES = {"generado", "datos_al", "zonas", "rhr_promedio_7d", "aviso_zonas", "hoy", "ultima_corrida", "semana",
+          "semanas_hoy", "semana_hoy_idx", "semana_libre", "semanas_libres", "racha", "plan", "progreso", "composicion", "detalles", "ui",
+          "carreras", "mejores_marcas", "tipos", "ayuda", "idioma", "celebraciones", "cuenta_regresiva",
+          "avisos"}   # avisos: solo la web, [{id, texto, fecha, url relativa}]
+# Los de site/iconos.js: los del sistema de diseño (diseno/iconos) más los de siempre por si falta la carpeta.
+ICONOS = {"correr", "medalla", "mancuerna", "rayo", "bici", "nadar", "caminar", "yoga", "punto"} | {
+    f.stem for f in (ROOT / "diseno" / "iconos").glob("*.svg")}
+OBLIGATORIAS = {"generado", "zonas", "hoy", "plan", "progreso", "detalles", "ui", "semanas_hoy"}
+# Nada de esto puede aparecer como clave en ningún nivel: IDs de Garmin, nombres, GPS, tramos crudos.
+PROHIBIDAS = {"activityId", "activityName", "ownerDisplayName", "ownerFullName", "userProfilePk", "userProfilePK",
+              "userProfileId", "uuid", "activityUUID", "displayName", "locationName", "profileImageUrl",
+              "ownerProfileImageUrlSmall", "fullName", "emailAddress", "birthDate", "dateOfBirth",
+              "ritmo_facil", "ritmo_min_km",   # el ritmo real nunca se publica: solo el km estimado (plan_km, km_est)
+              "startLatitude", "startLongitude", "endLatitude", "endLongitude", "splitSummaries", "splits", "serie"}   # `serie` = FC por segundo: nunca se publica
+
+
+# Ligas que el banner `ui.repo_estado` puede traer (a GitHub y a la página de la key de Garmin); ninguna otra URL.
+PREFIJOS_LIGAS = ("https://github.com/", "https://connect.garmin.com/app/settings/")
+
+
+def _lugares_valen(lugares) -> bool:
+    """Los lugares de una tarjeta de Tu viaje en Hoy."""
+    return isinstance(lugares, list) and all(isinstance(x, dict) and {"nombre", "km", "dibujo"} <= set(x) <= {"nombre", "km", "dibujo", "dato", "nota"}
+                                                    and all(isinstance(x[k], str) for k in ("dato", "nota") if k in x) for x in lugares)
+
+
+def _paso_vale(paso) -> bool:
+    """El globito de «cosa nueva» en Hoy: el id de la cosa, su nombre y la frase (nunca el id del lugar ni fechas)."""
+    return (isinstance(paso, dict) and set(paso) == {"cosa", "nombre", "dato"} and re.fullmatch(r"[a-z_]{3,16}", str(paso["cosa"])) is not None
+            and isinstance(paso["nombre"], str) and isinstance(paso["dato"], str))
+
+
+def _zona_vale(zona) -> bool:
+    """El id de la zona (país) del viaje: la usan «Mi monito» y sus entradas. Nunca un id de lugar."""
+    return isinstance(zona, str) and re.fullmatch(r"[a-z_]{3,20}", zona) is not None
+
+
+def _viste_vale(viste) -> bool:
+    """Lo que lleva puesto el monito: ids de cosa, sin repetir (nunca ids de lugar)."""
+    return (isinstance(viste, list) and 0 < len(viste) <= 30 and len(set(map(str, viste))) == len(viste)
+            and all(re.fullmatch(r"[a-z_]{3,16}", str(x)) for x in viste))
+
+
+def _foto_vale(foto) -> bool:
+    return foto is None or bool(re.fullmatch(r"/perfil/foto/\d+", str(foto)))
+
+
+def _viaje_grupo_vale(x) -> bool:
+    """Una tarjeta de `ui.viajes_grupo`: dos formas exactas, sin fechas."""
+    tarjeta = {"estado", "grupo_id", "grupo", "ruta_id", "ruta", "sentido", "km", "total", "lugares", "corredores"}
+    formas = {"en_camino": tarjeta | {"pct", "falta"}, "llego": tarjeta}
+    if not isinstance(x, dict) or set(x) - {"paso", "zona"} != formas.get(str(x.get("estado")), None):
+        return False
+    if "paso" in x and (x["estado"] != "en_camino" or not _paso_vale(x["paso"])):
+        return False
+    corredores = x["corredores"]
+    return (type(x["grupo_id"]) is int and ("zona" not in x or _zona_vale(x["zona"])) and x["sentido"] in ("ida", "regreso") and _lugares_valen(x["lugares"])
+            and ("falta" not in x or (isinstance(x["falta"], dict) and set(x["falta"]) == {"lugar", "km"}))
+            and isinstance(corredores, list) and len(corredores) <= 12
+            and all(isinstance(c, dict) and set(c) - {"reloj", "viste"} in ({"foto", "color"}, {"foto", "color", "turno"}) and type(c.get("reloj", False)) is bool and _foto_vale(c["foto"])
+                    and ("viste" not in c or _viste_vale(c["viste"]))
+                    and type(c["color"]) is int and 1 <= c["color"] <= 12
+                    and ("turno" not in c or (type(c["turno"]) is int and 0 <= c["turno"] < 12)) for c in corredores))
+
+
+def _sencillo_vale(x) -> bool:
+    """`ui.sencillo`: {viajes: [grupo {tipo, grupo_id, estado, admin, linea?} | personal {tipo, estado}], puede_empezar}; nada de nombres."""
+    if not isinstance(x, dict) or set(x) != {"viajes", "puede_empezar"} or type(x["puede_empezar"]) is not bool or not isinstance(x["viajes"], list):
+        return False
+
+    def vale(v):
+        if not isinstance(v, dict):
+            return False
+        if v.get("tipo") == "grupo":
+            return (set(v) - {"linea"} == {"tipo", "grupo_id", "estado", "admin"} and (type(v.get("linea", "")) is str and len(v.get("linea", "")) <= 120) and type(v["grupo_id"]) is int and type(v["admin"]) is bool
+                    and v["estado"] in ("en_camino", "llego", "sin_ruta"))
+        return v.get("tipo") == "personal" and set(v) - {"linea"} == {"tipo", "estado"} and type(v.get("linea", "")) is str and len(v.get("linea", "")) <= 120 and v["estado"] in ("en_camino", "llego")
+    return len(x["viajes"]) <= 200 and all(vale(v) for v in x["viajes"])
+
+
+def problemas(datos: dict) -> list:
+    out = []
+    if not isinstance(datos, dict):
+        return ["data.json no es un objeto"]
+    faltan = OBLIGATORIAS - set(datos)
+    sobran = set(datos) - CLAVES
+    if faltan:
+        out.append(f"faltan claves: {', '.join(sorted(faltan))}")
+    if sobran:
+        out.append(f"claves fuera de la lista blanca: {', '.join(sorted(sobran))}")
+    permitida = (datos.get("ui") or {}).get("acciones_url")
+
+    def recorrer(o, ruta):
+        if isinstance(o, dict):
+            for k, v in o.items():
+                if k in PROHIBIDAS:
+                    out.append(f"clave prohibida: {ruta}/{k}")
+                if k == "icono" and v is not None and v not in ICONOS:
+                    out.append(f"ícono desconocido: {ruta}/{k} = {v!r}")
+                recorrer(v, f"{ruta}/{k}")
+        elif isinstance(o, list):
+            for i, v in enumerate(o):
+                recorrer(v, f"{ruta}[{i}]")
+        elif isinstance(o, str) and o.startswith("http") and o != permitida and not (
+                ruta.startswith("/ui/repo_estado/") and o.startswith(PREFIJOS_LIGAS)) and not re.fullmatch(
+                r"/ui/viajes_grupo\[\d+\]/grupo", ruta):   # el nombre del grupo es texto libre: no puede tumbar Hoy
+            out.append(f"URL en el JSON: {ruta}")
+    recorrer(datos, "")
+    for k, v in ((datos.get("ui") or {}).get("editar_manual") or {}).items():   # liga de editar lo registrado a mano: solo rutas propias
+        if not re.fullmatch(r"m\d+", str(k)) or not re.fullmatch(r"(/a/\d+)?/actividad/\d+", str(v)):
+            out.append(f"editar_manual no vale: {k}")
+    recordatorio = (datos.get("ui") or {}).get("recordatorio_corrida")
+    if recordatorio is not None:
+        if not isinstance(recordatorio, dict) or set(recordatorio) != {"fecha", "url"}:
+            out.append("recordatorio_corrida no vale")
+        elif not re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(recordatorio["fecha"])) or not re.fullmatch(
+                rf"(/a/\d+)?/actividad/nueva\?tipo=correr&fecha={re.escape(str(recordatorio['fecha']))}", str(recordatorio["url"])):
+            out.append("recordatorio_corrida no vale")
+    viaje = (datos.get("ui") or {}).get("viaje")   # Tu viaje en Hoy: tres formas exactas, sin fechas
+    if viaje is not None:
+        tarjeta = {"estado", "ruta_id", "ruta", "sentido", "km", "total", "lugares", "foto"}
+        formas = {"invitar": {"estado", "ocultar"}, "en_camino": tarjeta | {"pct", "falta"}, "llego": tarjeta}
+        if not isinstance(viaje, dict) or set(viaje) - {"reloj", "paso", "viste", "zona"} != formas.get(viaje.get("estado"), None):
+            out.append("ui.viaje no vale")
+        elif "lugares" in viaje and not (
+                _lugares_valen(viaje["lugares"]) and _foto_vale(viaje["foto"])
+                and viaje["sentido"] in ("ida", "regreso")
+                and ("falta" not in viaje or set(viaje["falta"]) == {"lugar", "km"})
+                and ("zona" not in viaje or _zona_vale(viaje["zona"]))
+                and ("paso" not in viaje or _paso_vale(viaje["paso"])) and ("viste" not in viaje or (viaje["estado"] != "invitar" and _viste_vale(viaje["viste"])))):
+            out.append("ui.viaje no vale")
+    de_grupo = (datos.get("ui") or {}).get("viajes_grupo")   # los viajes de grupo en Hoy
+    if de_grupo is not None and not (isinstance(de_grupo, list) and all(_viaje_grupo_vale(x) for x in de_grupo)):
+        out.append("ui.viajes_grupo no vale")
+    sencillo = (datos.get("ui") or {}).get("sencillo")   # modo sencillo: orden y estado de los viajes, solo ids y textos fijos
+    if sencillo is not None and not _sencillo_vale(sencillo):
+        out.append("ui.sencillo no vale")
+    porques = (datos.get("ui") or {}).get("porques")   # ligas «¿Por qué?»: solo rutas propias de Aprende
+    if porques is not None:
+        lectura = lambda v: bool(re.fullmatch(r"/aprende/[a-z0-9-]+", str(v)))   # noqa: E731
+        sesiones = porques.get("sesiones") if isinstance(porques, dict) else None
+        if (not isinstance(sesiones, dict) or set(porques) != {"semaforo", "zonas", "descarga", "sesiones"}
+                or not all(lectura(porques[k]) for k in ("semaforo", "zonas", "descarga"))
+                or not all(re.fullmatch(r"\d+/[\w-]+", str(k)) and lectura(v) for k, v in sesiones.items())):
+            out.append("ui.porques no vale")
+    ui_ = datos.get("ui") or {}   # letra (solo la propia persona): textos fijos, nunca libres
+    if "letra" in ui_ and ui_["letra"] not in ("normal", "grande", "muy_grande"):
+        out.append("ui.letra no vale")
+    plan_ = datos.get("plan") or {}
+    for w in (plan_.get("semanas") or []) + (plan_.get("calendario") or []):   # km estimados del plan: número o nulo, nunca texto ni ritmo
+        for ruta, v in [("plan_km", w.get("plan_km"))] + [("km_est", x.get("km_est")) for x in w.get("sessions") or []]:
+            if v is not None and (isinstance(v, bool) or not isinstance(v, (int, float))):
+                out.append(f"{ruta} debe ser un número o nulo (semana {w.get('n')})")
+    return out
+
+
+def main() -> int:
+    ruta = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "site" / "data.json"
+    if not ruta.exists():
+        print(f"ERROR: no existe {ruta}")
+        return 1
+    try:
+        datos = json.loads(ruta.read_text())
+    except json.JSONDecodeError as e:
+        print(f"ERROR: {ruta} no es JSON válido: {e}")
+        return 1
+    fallas = problemas(datos)
+    for f in fallas:
+        print(f"ERROR: {f}")
+    if not fallas:
+        print(f"OK: {ruta} cumple la lista blanca ({ruta.stat().st_size / 1024:.1f} KB)")
+    return 1 if fallas else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
